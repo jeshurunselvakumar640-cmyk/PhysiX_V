@@ -1,10 +1,10 @@
 /* ==========================================================================
-   PhysiX — Global Simulation Mode, Minimal Basic Panel & Advanced Controls Drawer
-   Consistent Light-Mode Engineering Workbench Across All 14 Experiments
+   PhysiX — Mobile-Only Simulation Mode & Responsive Tour Stylesheet
+   DESKTOP GUARANTEE: No desktop styles are modified; mobile rules activate ONLY
+   inside .sm-right-panel / .sm-floating-corner / body.sim-mode-active (touch mobile).
    ========================================================================== */
 
 :root {
-  --sm-bg-page: #f5f3ff;
   --sm-bg-card: #ffffff;
   --sm-bg-subtle: #f8fafc;
   --sm-border: #e2e8f0;
@@ -14,416 +14,48 @@
   --sm-accent: #6d28d9;
   --sm-accent-hover: #5b21b6;
   --sm-accent-soft: #f5f3ff;
-  --sm-success: #15803d;
-  --sm-success-soft: #dcfce7;
-  --sm-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
 }
 
-/* Uniform Simulation Mode Header Bar */
-.sm-header-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-  padding: 10px 16px;
-  margin: 0 auto 14px;
-  background: var(--sm-bg-card);
-  border: 1px solid var(--sm-border);
-  border-radius: 12px;
-  box-shadow: var(--sm-shadow);
-  color: var(--sm-text);
-  font-family: "Inter", system-ui, sans-serif;
-  position: relative;
-  z-index: 4;
-}
-
-.sm-header-left {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  min-width: 0;
-}
-
-.sm-code-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--sm-accent-soft);
-  border: 1px solid var(--sm-border-accent);
-  color: var(--sm-accent);
-  font: 800 11px "JetBrains Mono", monospace;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-.sm-title {
-  margin: 0;
-  font-size: 15.5px;
-  font-weight: 800;
-  color: var(--sm-text);
-  line-height: 1.25;
-}
-
-.sm-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--sm-success-soft);
-  color: var(--sm-success);
-  border: 1px solid #86efac;
-  font: 700 11.5px "JetBrains Mono", monospace;
-  white-space: nowrap;
-}
-
-.sm-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-}
-
-.sm-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.sm-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 13px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: var(--sm-text);
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-.sm-btn:hover {
-  background: var(--sm-bg-subtle);
-  border-color: var(--sm-accent);
-  color: var(--sm-accent);
-}
-
-.sm-btn:focus-visible {
-  outline: 2px solid var(--sm-accent);
-  outline-offset: 2px;
-}
-
-.sm-btn-primary {
-  background: var(--sm-accent);
-  border-color: var(--sm-accent);
-  color: #ffffff;
-}
-
-.sm-btn-primary:hover {
-  background: var(--sm-accent-hover);
-  border-color: var(--sm-accent-hover);
-  color: #ffffff;
-}
-
-.sm-btn-advanced.is-open {
-  background: #ede9fe;
-  border-color: var(--sm-accent);
-  color: var(--sm-accent);
-}
-
-.sm-btn-exit-sim {
-  display: none;
-  background: #fef2f2;
-  border-color: #fca5a5;
-  color: #b91c1c;
-}
-
-.sm-btn-exit-sim:hover {
-  background: #fee2e2;
-  border-color: #ef4444;
-  color: #991b1b;
-}
-
-body.sim-mode-active .sm-btn-exit-sim {
-  display: inline-flex;
-}
-
-/* Split-Screen Simulation Stage: ~66% Left Apparatus + ~34% Right Basic Controls */
-.sm-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1.92fr) minmax(300px, 1fr);
-  gap: 16px;
-  align-items: start;
-  margin-bottom: 18px;
-  position: relative;
-}
-
-.sm-left-sim {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.sm-basic-panel {
-  min-width: 0;
-  background: var(--sm-bg-card);
-  border: 1px solid var(--sm-border);
-  border-radius: 14px;
-  padding: 14px 16px;
-  box-shadow: var(--sm-shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.sm-basic-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 9px;
-  border-bottom: 1px solid var(--sm-border);
-}
-
-.sm-basic-head h3 {
-  margin: 0;
-  font-size: 14.5px;
-  font-weight: 800;
-  color: var(--sm-text);
-}
-
-.sm-basic-tag {
-  font: 700 10.5px "JetBrains Mono", monospace;
-  color: var(--sm-accent);
-  background: var(--sm-accent-soft);
-  border: 1px solid var(--sm-border-accent);
-  border-radius: 999px;
-  padding: 2px 8px;
-}
-
-.sm-basic-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sm-basic-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 4px;
-}
-
-.sm-basic-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--sm-border);
-}
-
-.sm-summary-chip {
-  background: var(--sm-bg-subtle);
-  border: 1px solid var(--sm-border);
-  border-radius: 8px;
-  padding: 7px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.sm-summary-chip span {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--sm-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.sm-summary-chip strong {
-  font: 800 13px "JetBrains Mono", monospace;
-  color: var(--sm-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sm-basic-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.sm-open-adv-cta {
-  width: 100%;
-  justify-content: center;
-  min-height: 40px;
-  background: var(--sm-accent-soft);
-  border-color: var(--sm-border-accent);
-  color: var(--sm-accent);
-}
-
-.sm-open-adv-cta:hover {
-  background: #ede9fe;
-}
-
-/* Right-Half Expandable Scrollable Advanced Controls Drawer (~48-50% width on desktop/landscape) */
-.sm-adv-drawer {
-  position: fixed;
-  top: 72px;
-  right: 12px;
-  bottom: 12px;
-  width: min(50vw, 660px);
-  max-width: calc(100vw - 24px);
-  background: #ffffff;
-  border: 1px solid var(--sm-border-accent);
-  border-radius: 16px;
-  box-shadow: -12px 10px 38px rgba(15, 23, 42, 0.16);
-  z-index: 1080;
-  display: flex;
-  flex-direction: column;
-  transform: translateX(calc(100% + 28px));
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-}
-
-.sm-adv-drawer.is-open {
-  transform: translateX(0);
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.sm-adv-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--sm-border);
-  background: linear-gradient(135deg, #f5f3ff 0%, #ffffff 100%);
-  border-radius: 16px 16px 0 0;
-  flex-shrink: 0;
-}
-
-.sm-adv-header h3 {
-  margin: 0;
-  font-size: 15.5px;
-  font-weight: 800;
-  color: var(--sm-text);
-}
-
-.sm-adv-header p {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--sm-text-muted);
-}
-
-.sm-adv-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sm-adv-body {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 14px 18px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* Collapsible Categorized Advanced Control Groups */
-.sm-adv-group {
-  border: 1px solid var(--sm-border);
-  border-radius: 12px;
-  background: var(--sm-bg-subtle);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.sm-adv-group > summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 11px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--sm-text);
-  background: #ffffff;
-  border-bottom: 1px solid transparent;
-  user-select: none;
-}
-
-.sm-adv-group[open] > summary {
-  border-bottom-color: var(--sm-border);
-  color: var(--sm-accent);
-}
-
-.sm-adv-group > summary::after {
-  content: "+";
-  font: 700 16px "JetBrains Mono", monospace;
-  color: var(--sm-accent);
-}
-
-.sm-adv-group[open] > summary::after {
-  content: "-";
-}
-
-.sm-adv-group-content {
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: #ffffff;
-}
-
-/* Mobile Simulation Mode Overlay & Landscape Orientation Adaptation */
-body.sim-mode-active .header {
-  padding-top: 6px;
-  padding-bottom: 6px;
-}
-
-body.sim-mode-active .exp-section-wrapper:not(.hidden) {
-  padding-top: 6px !important;
-}
-
+/* Hide bulky global navbar, Ask Vectra FAB & desktop lab banners ONLY when Mobile Simulation Mode is active */
+body.sim-mode-active.light-mode:not(.on-homepage):not(.on-standalone-page) header.header,
+body.sim-mode-active header.header,
+body.sim-mode-active #btn-ai-fab,
+body.sim-mode-active .ai-fab-btn,
 body.sim-mode-active .udm-lab-header,
-body.sim-mode-active .rtd-lab-header {
+body.sim-mode-active .rtd-lab-header,
+body.sim-mode-active .hall-lab-header,
+body.sim-mode-active .dg-lab-header,
+body.sim-mode-active .fa-lab-header,
+body.sim-mode-active .pc-lab-header,
+body.sim-mode-active .wf-lab-header,
+body.sim-mode-active .nr-lab-header,
+body.sim-mode-active .cs-setup-container,
+body.sim-mode-active .diode-setup-container,
+body.sim-mode-active .of-setup-container,
+body.sim-mode-active #vectra-fab-btn {
   display: none !important;
 }
 
+body.sim-mode-active .exp-section-wrapper:not(.hidden) {
+  padding: env(safe-area-inset-top, 4px) env(safe-area-inset-right, 6px) env(safe-area-inset-bottom, 6px) env(safe-area-inset-left, 6px) !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+}
+
+/* Dismissible Portrait Hint Banner */
 .sm-rotate-hint {
   display: none;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  margin-bottom: 10px;
+  gap: 8px;
+  padding: 5px 10px;
+  margin-bottom: 6px;
   background: #fffbeb;
   border: 1px solid #fde68a;
   color: #92400e;
-  border-radius: 10px;
-  font-size: 12px;
+  border-radius: 8px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -437,134 +69,429 @@ body.sim-mode-active.sm-needs-landscape .sm-rotate-hint {
   }
 }
 
-/* Native touch sizing & uniform light-mode styles inside Basic & Advanced panels */
-.sm-basic-panel input[type="range"],
-.sm-adv-drawer input[type="range"] {
-  width: 100%;
-  accent-color: var(--sm-accent);
-  min-height: 28px;
+/* Mobile Simulation Stage — Landscape Default Split (~67% Left Sim, ~33% Right Controls) */
+body.sim-mode-active .exp-section-wrapper .sm-stage {
+  display: grid !important;
+  grid-template-columns: minmax(0, 67fr) minmax(220px, 33fr) !important;
+  gap: 8px !important;
+  align-items: stretch !important;
+  height: calc(100vh - 10px);
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 10px);
+  min-height: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
 }
 
-.sm-basic-panel select,
-.sm-adv-drawer select,
-.sm-basic-panel input[type="number"],
-.sm-adv-drawer input[type="number"] {
-  min-height: 36px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
+@media (orientation: landscape) {
+  body.sim-mode-active .exp-section-wrapper:not(.hidden) .sm-stage ~ * {
+    display: none !important;
+  }
+}
+
+/* Left Side: Scaled Simulation Visualization */
+body.sim-mode-active .sm-left-sim {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px 10px !important;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   background: #ffffff;
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+}
+
+body.sim-mode-active .sm-left-sim canvas {
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 96px);
+  width: 100% !important;
+  height: auto !important;
+  object-fit: contain;
+}
+
+body.sim-mode-active .sm-left-sim > * {
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+body.sim-mode-active .sm-left-sim .rtd-live-readings,
+body.sim-mode-active .sm-left-sim .udm-live-readings {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+
+body.sim-mode-active .sm-left-sim .rtd-live-reading,
+body.sim-mode-active .sm-left-sim .udm-live-reading {
+  min-width: 0 !important;
+  padding: 5px 6px !important;
+}
+
+body.sim-mode-active .sm-left-sim .rtd-live-reading span,
+body.sim-mode-active .sm-left-sim .udm-live-reading span {
+  font-size: 9px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.sim-mode-active .sm-left-sim .rtd-live-reading strong,
+body.sim-mode-active .sm-left-sim .udm-live-reading strong {
+  font-size: 11.5px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Right Side: Compact Independently Scrollable Controls Column (Houses both Basic & Advanced views!) */
+.sm-right-panel {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sm-bg-card);
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
   color: var(--sm-text);
-  padding: 4px 10px;
-  font-size: 13px;
+  font-family: "Inter", system-ui, sans-serif;
 }
 
-.sm-adv-drawer .sm-adv-group-content button:not(.sm-btn) {
-  min-height: 34px;
-  padding: 5px 12px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #0f172a;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
+/* Ultra-Compact Single-Line Top Bar inside Right Controls (~38px, NO oversized header) */
+body.sim-mode-active .sm-right-panel .sm-panel-topbar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px !important;
+  padding: 4px 7px !important;
+  background: #f8fafc !important;
+  border-bottom: 1px solid var(--sm-border) !important;
+  flex-shrink: 0 !important;
+  min-height: 38px !important;
+  height: 38px !important;
+  max-height: 40px !important;
+  box-sizing: border-box !important;
 }
 
-.sm-adv-drawer .sm-adv-group-content button.active,
-.sm-adv-drawer .sm-adv-group-content button.active-pill {
-  background: #6d28d9;
-  border-color: #6d28d9;
-  color: #ffffff;
+body.sim-mode-active .sm-right-panel .sm-mode-tabs {
+  display: inline-flex !important;
+  align-items: center !important;
+  background: #e2e8f0 !important;
+  border-radius: 7px !important;
+  padding: 2px !important;
+  gap: 2px !important;
+  flex-shrink: 0 !important;
 }
 
-.sm-adv-drawer .sm-adv-group-content > div {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 10px 12px;
+body.sim-mode-active .sm-right-panel .sm-tab-btn {
+  border: none !important;
+  background: transparent !important;
+  color: var(--sm-text-muted) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  padding: 4px 7px !important;
+  border-radius: 5px !important;
+  cursor: pointer !important;
+  min-height: 26px !important;
+  height: 26px !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+}
+
+body.sim-mode-active .sm-right-panel .sm-tab-btn.is-active {
+  background: #ffffff !important;
+  color: var(--sm-accent) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
+}
+
+body.sim-mode-active .sm-right-panel .sm-panel-icon-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+body.sim-mode-active .sm-right-panel .sm-mini-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  color: var(--sm-text) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+
+body.sim-mode-active .sm-right-panel .sm-mini-guide {
+  background: var(--sm-accent-soft) !important;
+  border-color: var(--sm-border-accent) !important;
+  color: var(--sm-accent) !important;
+}
+
+body.sim-mode-active .sm-right-panel .sm-mini-exit {
+  background: #fef2f2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+}
+
+/* Scrollable Container holding Basic View & Advanced View seamlessly */
+.sm-right-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 8px 9px calc(24px + env(safe-area-inset-bottom, 12px));
+}
+
+.sm-basic-view,
+.sm-adv-view {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.sm-adv-drawer .sm-adv-group-content label {
+.sm-basic-view.hidden,
+.sm-adv-view.hidden {
+  display: none !important;
+}
+
+.sm-basic-body,
+.sm-adv-body {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sm-basic-actions {
+  display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
+}
+
+.sm-basic-actions > button {
+  flex: 1 1 auto;
+  min-height: 34px !important;
+  font-size: 12px !important;
+  padding: 4px 8px !important;
+}
+
+.sm-basic-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--sm-border);
+}
+
+.sm-summary-chip {
+  background: var(--sm-bg-subtle);
+  border: 1px solid var(--sm-border);
+  border-radius: 7px;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sm-summary-chip span {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sm-text-muted);
+  text-transform: uppercase;
+}
+
+.sm-summary-chip strong {
+  font: 800 11.5px "JetBrains Mono", monospace;
+  color: var(--sm-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sm-view-switch-row {
+  padding-top: 2px;
+}
+
+.sm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--sm-border-accent);
+  background: var(--sm-accent-soft);
+  color: var(--sm-accent);
   font-size: 12px;
   font-weight: 700;
-  color: #334155;
+  cursor: pointer;
+  width: 100%;
 }
 
-/* Responsive Breakpoints */
-@media (max-width: 1024px) {
-  .sm-stage {
-    grid-template-columns: minmax(0, 1.65fr) minmax(270px, 1fr);
-    gap: 12px;
-  }
+.sm-adv-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--sm-border);
 }
 
-@media (max-width: 900px) and (orientation: portrait) {
-  .sm-stage {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sm-adv-drawer {
-    top: 64px;
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-    width: auto;
-    max-width: none;
-  }
+.sm-back-basic-btn {
+  width: auto;
+  flex: 1 1 auto;
+  min-height: 32px;
 }
 
-/* Mobile & Tablet Landscape Fullscreen Simulation Split (70% left, 30% right) */
-@media (max-height: 600px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape) {
-  body.sim-mode-active header.header {
-    display: none !important;
-  }
-  body.sim-mode-active .exp-section-wrapper .sm-stage {
-    grid-template-columns: minmax(0, 70fr) minmax(240px, 30fr) !important;
-    gap: 10px;
-    align-items: start;
-  }
-  body.sim-mode-active .exp-section-wrapper .sm-basic-panel {
-    max-height: calc(100vh - 76px);
-    overflow-y: auto;
-    padding: 10px 12px;
-  }
-  body.sim-mode-active .sm-adv-drawer {
-    top: 10px;
-    right: 10px;
-    bottom: 10px;
-    width: min(52vw, 560px);
-  }
+/* Categorized Collapsible Sections Inside Advanced View */
+.sm-adv-group {
+  border: 1px solid var(--sm-border);
+  border-radius: 9px;
+  background: #ffffff;
+  overflow: hidden;
 }
 
-@media (max-width: 520px) {
-  .sm-header-bar {
-    padding: 10px 12px;
-  }
-  .sm-btn {
-    min-height: 40px;
-    padding: 0 11px;
-    font-size: 12px;
-  }
-  .sm-basic-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.sm-adv-group > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--sm-text);
+  background: #f8fafc;
+  user-select: none;
 }
 
-/* Enhanced Guided Experiment Sub-blocks */
+.sm-adv-group[open] > summary {
+  color: var(--sm-accent);
+  border-bottom: 1px solid var(--sm-border);
+}
+
+.sm-adv-group > summary::after {
+  content: "+";
+  font: 800 14px "JetBrains Mono", monospace;
+  color: var(--sm-accent);
+}
+
+.sm-adv-group[open] > summary::after {
+  content: "-";
+}
+
+.sm-adv-group-content {
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sm-adv-desc {
+  margin: 0;
+  font-size: 11px;
+  color: var(--sm-text-muted);
+}
+
+/* Compact touch styling for native inputs moved into Basic or Advanced views */
+.sm-right-panel input[type="range"] {
+  width: 100%;
+  accent-color: var(--sm-accent);
+  min-height: 26px;
+}
+
+.sm-right-panel select,
+.sm-right-panel input[type="number"] {
+  min-height: 32px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--sm-text);
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.sm-right-panel button:not(.sm-tab-btn):not(.sm-mini-btn):not(.sm-btn) {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--sm-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sm-right-panel button.active,
+.sm-right-panel button.active-pill {
+  background: var(--sm-accent);
+  border-color: var(--sm-accent);
+  color: #ffffff;
+}
+
+/* Floating compact corner pill for non-split hardware screens */
+.sm-floating-corner {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+/* Mobile Portrait Fallback (stacked, proportional height, unclipped scrollable controls) */
+body.sim-mode-active.sm-portrait-fallback .exp-section-wrapper .sm-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  height: auto !important;
+  min-height: calc(100dvh - 50px);
+  overflow: visible !important;
+  gap: 10px !important;
+}
+
+body.sim-mode-active.sm-portrait-fallback .sm-left-sim {
+  height: auto !important;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+
+body.sim-mode-active.sm-portrait-fallback .sm-right-panel {
+  height: auto !important;
+  max-height: 52dvh;
+  min-height: 280px;
+}
+
+/* Responsive Guided Experiment Tour Overlay + Enhanced Mobile Fit */
 .tutorial-principle,
 .tutorial-expected {
-  margin-top: 8px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.42;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 1.38;
 }
 
 .tutorial-principle {
@@ -582,19 +509,19 @@ body.sim-mode-active.sm-needs-landscape .sm-rotate-hint {
 .tutorial-completion-summary {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 12.5px;
-  line-height: 1.45;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.42;
   color: #1e293b;
 }
 
 .tutorial-summary-eq {
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
   background: #f8fafc;
   border: 1px solid #cbd5e1;
   font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .tutorial-btn-skip-step {
@@ -603,6 +530,31 @@ body.sim-mode-active.sm-needs-landscape .sm-rotate-hint {
   border: 1px solid #cbd5e1 !important;
 }
 
-.tutorial-btn-skip-step:hover {
-  background: #e2e8f0 !important;
+/* Mobile Guided Tour Card Constrained Cleanly Inside Short Landscape / Portrait Screens */
+@media (max-height: 600px), (max-width: 920px) {
+  .tutorial-card {
+    width: min(330px, 54vw) !important;
+    max-width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    padding: 12px 14px !important;
+    gap: 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .tutorial-card-body {
+    overflow-y: auto !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding-right: 2px;
+  }
+  .tutorial-card-footer {
+    flex-shrink: 0 !important;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tutorial-btn {
+    padding: 5px 9px !important;
+    font-size: 11.5px !important;
+    min-height: 30px;
+  }
 }

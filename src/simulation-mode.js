@@ -1,8 +1,11 @@
 /**
- * PhysiX — Reusable Global Simulation Mode & Lifecycle Coordinator
- * Provides unified 66/34 Desktop & 70/30 Mobile Landscape Split-Screen Simulation Shell,
- * Categorized Right-Half Scrollable Advanced Controls Drawer, Real-Node Binding (Zero Duplicate State),
- * User-Gesture Fullscreen/Landscape Fallback, and rAF/ResizeObserver Coordinator across all 14 labs.
+ * PhysiX — Mobile-Only Simulation Mode & Global Lifecycle Coordinator
+ * ARCHITECTURE GUARANTEE:
+ * - Desktop / Laptop (!detectMobileDevice): Normal PhysiX simulator UI with ALL controls visible.
+ *   Never mounts Simulation Mode UI, split-screen overrides, Basic Controls, or Advanced Controls.
+ * - Mobile Devices (detectMobileDevice): Compact full-viewport Simulation Mode with:
+ *   Left (65-70%) Simulation Visualization + Right (30-35%) Independently Scrollable Controls Column
+ *   containing slim Basic | Advanced | Guide | Fullscreen | Exit header bar inside the right column.
  */
 
 export function ensureDprCanvas(canvas, ctx, logicalW, logicalH) {
@@ -43,9 +46,9 @@ export function observeElementResize(targetEl, callback) {
 }
 
 /**
- * Device capability detection (Part 6):
- * Uses pointer precision, hover capability, touch points, and UA fallback rather than viewport width alone,
- * so narrow desktop windows NEVER falsely enter Mobile Simulation Mode while real mobile devices always do.
+ * Device capability detection:
+ * Evaluates pointer precision, hover capability, touch points, and mobile UA rather than width alone,
+ * so narrow desktop windows NEVER receive Mobile Simulation Mode while mobile devices always do.
  */
 export function detectMobileDevice() {
   if (typeof window === "undefined") return false;
@@ -58,7 +61,9 @@ export function detectMobileDevice() {
       window.matchMedia?.("(any-hover: none)")?.matches
   );
   const maxTouch = (typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0) > 0;
-  const mobileUa = typeof navigator !== "undefined" && /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || "");
+  const mobileUa =
+    typeof navigator !== "undefined" &&
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || "");
 
   if (coarsePointer && (noHover || maxTouch)) return true;
   if (maxTouch && mobileUa) return true;
@@ -72,30 +77,25 @@ class SimulationModeManager {
     this.configs = new Map();
     this.lifecycles = new Map();
     this.mountedShells = new Map();
-    this.drawerEl = null;
-    this.drawerBodyEl = null;
-    this.drawerTitleEl = null;
-    this.drawerSubEl = null;
-    this.isDrawerOpen = false;
+    this.isAdvancedOpen = false;
     this.isSimModeActive = false;
     this.statusTimer = null;
     this.onStartGuided = null;
     this.onExitSimulation = null;
     this.onShowToast = () => {};
     this._boundGlobalListeners = false;
-    this._placedNodes = []; // [{ node, marker }] for clean drawer restore
   }
 
   init({ onStartGuided, onExitSimulation, showToast } = {}) {
     if (onStartGuided) this.onStartGuided = onStartGuided;
     if (onExitSimulation) this.onExitSimulation = onExitSimulation;
     if (showToast) this.onShowToast = showToast;
-    if (detectMobileDevice()) this._ensureDrawerDom();
     if (!this._boundGlobalListeners) {
       this._boundGlobalListeners = true;
       document.addEventListener("visibilitychange", () => this._handleVisibilityChange());
       document.addEventListener("fullscreenchange", () => this._handleFullscreenChange());
-      window.addEventListener("resize", () => this._updateOrientationHint());
+      window.addEventListener("resize", () => this._handleViewportResize());
+      window.addEventListener("orientationchange", () => this._handleViewportResize());
     }
   }
 
@@ -109,86 +109,27 @@ class SimulationModeManager {
     this.lifecycles.set(expId, { ...prev, ...hooks });
   }
 
-  _ensureDrawerDom() {
-    if (this.drawerEl && document.body.contains(this.drawerEl)) return;
-    const drawer = document.createElement("aside");
-    drawer.id = "physix-advanced-drawer";
-    drawer.className = "sm-adv-drawer";
-    drawer.setAttribute("role", "dialog");
-    drawer.setAttribute("aria-modal", "false");
-    drawer.setAttribute("aria-label", "Advanced Controls Panel");
-    drawer.innerHTML = `
-      <div class="sm-adv-header">
-        <div>
-          <h3 id="sm-adv-title">Advanced Controls</h3>
-          <p id="sm-adv-subtitle">Precision parameters, calibration, and instrument configuration</p>
-        </div>
-        <div class="sm-adv-header-actions">
-          <button type="button" id="sm-adv-reset-btn" class="sm-btn">Reset Defaults</button>
-          <button type="button" id="sm-adv-close-btn" class="sm-btn sm-btn-primary" aria-label="Close Advanced Controls">Close</button>
-        </div>
-      </div>
-      <div id="sm-adv-body" class="sm-adv-body"></div>
-    `;
-    document.body.appendChild(drawer);
-    this.drawerEl = drawer;
-    this.drawerBodyEl = drawer.querySelector("#sm-adv-body");
-    this.drawerTitleEl = drawer.querySelector("#sm-adv-title");
-    this.drawerSubEl = drawer.querySelector("#sm-adv-subtitle");
-
-    drawer.querySelector("#sm-adv-close-btn")?.addEventListener("click", () => this.closeAdvancedDrawer());
-    drawer.querySelector("#sm-adv-reset-btn")?.addEventListener("click", () => {
-      const cfg = this.configs.get(this.activeExpId);
-      if (cfg?.resetSelector) {
-        const resetBtn = document.querySelector(cfg.resetSelector);
-        if (resetBtn) {
-          resetBtn.click();
-          this.onShowToast("Experiment settings restored to defaults.");
-          return;
-        }
-      }
-      if (typeof cfg?.onReset === "function") {
-        cfg.onReset();
-        this.onShowToast("Experiment settings restored to defaults.");
-      }
-    });
-  }
-
-  _restoreDrawerNodes() {
-    while (this._placedNodes.length > 0) {
-      const { node, marker } = this._placedNodes.pop();
-      if (marker && marker.parentNode) {
-        marker.parentNode.insertBefore(node, marker);
-        marker.remove();
-      }
-    }
-  }
-
   activateExperiment(expId, sectionEl) {
     this.init();
     if (!sectionEl) return;
 
-    // Pause previous experiment animation loop cleanly
     if (this.activeExpId && this.activeExpId !== expId) {
       const prevHook = this.lifecycles.get(this.activeExpId);
-      try { prevHook?.pause?.(); } catch {}
-    }
-
-    // Close advanced drawer cleanly and restore moved nodes if switching experiments
-    if (this.activeExpId !== expId) {
-      this.closeAdvancedDrawer();
-      this._restoreDrawerNodes();
+      try {
+        prevHook?.pause?.();
+      } catch {}
     }
 
     this.activeExpId = expId;
     this.activeSection = sectionEl;
+    this.isAdvancedOpen = false;
 
-    // Resume newly active experiment animation if paused (runs on BOTH desktop and mobile)
     const nextHook = this.lifecycles.get(expId);
-    try { nextHook?.resume?.(); } catch {}
+    try {
+      nextHook?.resume?.();
+    } catch {}
 
-    // ARCHITECTURE RULE: Desktop/Laptop keeps the normal simulator UI with ALL controls visible.
-    // Never mount Simulation Mode header, Basic Controls panel, or Advanced Controls drawer on desktop!
+    // Desktop Protection: never mount mobile Simulation Mode UI on desktop/laptop
     if (!detectMobileDevice()) {
       this.teardownMobileShellOnDesktop(expId, sectionEl);
       return;
@@ -198,319 +139,343 @@ class SimulationModeManager {
     if (!cfg) return;
 
     let shell = this.mountedShells.get(expId);
-    if (!shell || !sectionEl.contains(shell.headerEl)) {
-      shell = this._buildExperimentShell(expId, sectionEl, cfg);
+    if (!shell || !sectionEl.contains(shell.rootEl)) {
+      shell = this._buildMobileExperimentShell(expId, sectionEl, cfg);
       this.mountedShells.set(expId, shell);
     }
 
-    // Populate summary values & status immediately and keep lightweight interval synced
-    this.refreshHeaderAndSummary();
+    // Default to Basic view cleanly whenever entering experiment
+    this.showBasicView(expId);
+
+    this.refreshSummary();
     if (this.statusTimer) clearInterval(this.statusTimer);
     this.statusTimer = setInterval(() => {
       if (this.activeExpId === expId && !document.hidden) {
-        this.refreshHeaderAndSummary();
+        this.refreshSummary();
       }
     }, 350);
   }
 
   teardownMobileShellOnDesktop(expId, sectionEl) {
-    document.body.classList.remove("sim-mode-active", "sm-needs-landscape");
+    this.isSimModeActive = false;
+    this.isAdvancedOpen = false;
+    document.body.classList.remove("sim-mode-active", "sm-needs-landscape", "sm-portrait-fallback");
     if (this.statusTimer) {
       clearInterval(this.statusTimer);
       this.statusTimer = null;
     }
-    this.closeAdvancedDrawer();
-    sectionEl?.querySelectorAll(":scope > .sm-header-bar, :scope > .sm-rotate-hint").forEach((el) => el.remove());
-    // Restore original controls panel visibility if previously stripped on mobile
+    sectionEl?.querySelectorAll(":scope > .sm-rotate-hint, .sm-floating-corner").forEach((el) => el.remove());
     const orig = sectionEl?.querySelector('[data-sm-original-controls="true"]');
     if (orig) {
       orig.classList.remove("hidden");
       orig.removeAttribute("data-sm-original-controls");
     }
-    const basicPanel = sectionEl?.querySelector(`#sm-basic-panel-${expId}`);
-    if (basicPanel) basicPanel.remove();
+    document.getElementById(`sm-right-panel-${expId}`)?.remove();
+    document.getElementById("physix-advanced-drawer")?.remove();
   }
 
-  _moveWithPlaceholder(el, targetContainer, recordInDrawer = false) {
-    if (!el || !targetContainer || el.parentElement === targetContainer) return;
-    if (recordInDrawer) {
-      const marker = document.createComment("sm-node-marker");
-      el.parentNode?.insertBefore(marker, el);
-      this._placedNodes.push({ node: el, marker });
-    }
-    targetContainer.appendChild(el);
-  }
-
-  _buildExperimentShell(expId, sectionEl, cfg) {
-    // Remove any stale shell header first
-    sectionEl.querySelectorAll(":scope > .sm-header-bar, :scope > .sm-rotate-hint").forEach((el) => el.remove());
+  _buildMobileExperimentShell(expId, sectionEl, cfg) {
+    // Clean any legacy oversized header/drawer artifacts
+    sectionEl.querySelectorAll(":scope > .sm-header-bar, :scope > .sm-rotate-hint, .sm-floating-corner").forEach((el) => el.remove());
+    document.getElementById("physix-advanced-drawer")?.remove();
 
     const hint = document.createElement("div");
     hint.className = "sm-rotate-hint";
     hint.innerHTML = `
-      <span>For the widest bench view on phones, rotate your device to landscape or use Fullscreen.</span>
-      <button type="button" class="sm-btn" data-sm-dismiss-hint>Dismiss</button>
+      <span>Rotate phone to landscape for widest bench &amp; controls split.</span>
+      <button type="button" class="sm-mini-btn" data-sm-dismiss-hint>OK</button>
     `;
     hint.querySelector("[data-sm-dismiss-hint]")?.addEventListener("click", () => {
       document.body.classList.remove("sm-needs-landscape");
     });
-
-    const header = document.createElement("div");
-    header.className = "sm-header-bar";
-    header.id = `sm-header-${expId}`;
-    header.innerHTML = `
-      <div class="sm-header-left">
-        <span class="sm-code-badge">${cfg.code}</span>
-        <h2 class="sm-title">${cfg.title}</h2>
-        <span class="sm-status-pill" id="sm-status-${expId}">
-          <span class="sm-status-dot"></span>
-          <span class="sm-status-text">Ready</span>
-        </span>
-      </div>
-      <div class="sm-header-actions">
-        <button type="button" class="sm-btn" id="sm-btn-guided-${expId}" data-sm-action="guided">Guided Experiment</button>
-        <button type="button" class="sm-btn sm-btn-advanced" id="sm-btn-adv-${expId}" data-sm-action="advanced" aria-expanded="false">Advanced Controls</button>
-        <button type="button" class="sm-btn" id="sm-btn-fs-${expId}" data-sm-action="fullscreen">Fullscreen</button>
-        <button type="button" class="sm-btn sm-btn-exit-sim" id="sm-btn-exit-${expId}" data-sm-action="exit-sim">Exit Simulation</button>
-      </div>
-    `;
-
-    sectionEl.prepend(header);
     sectionEl.prepend(hint);
 
-    header.querySelector(`[data-sm-action="guided"]`)?.addEventListener("click", () => {
-      this.closeAdvancedDrawer();
-      this.onStartGuided?.(expId);
-    });
-    header.querySelector(`[data-sm-action="advanced"]`)?.addEventListener("click", () => {
-      this.toggleAdvancedDrawer();
-    });
-    header.querySelector(`[data-sm-action="fullscreen"]`)?.addEventListener("click", () => {
-      this.toggleFullscreen(sectionEl);
-    });
-    header.querySelector(`[data-sm-action="exit-sim"]`)?.addEventListener("click", () => {
-      this.exitSimulationMode();
-    });
+    const hasSplitConfig =
+      Boolean(cfg.stageRootSelector && cfg.leftCardSelector && cfg.rightCardSelector) &&
+      Boolean(sectionEl.querySelector(cfg.stageRootSelector)) &&
+      Boolean(sectionEl.querySelector(cfg.leftCardSelector)) &&
+      Boolean(sectionEl.querySelector(cfg.rightCardSelector));
 
-    // If experiment defines an explicit stage reorganization config, mount minimal Basic Panel cleanly
-    if (cfg.stageRootSelector && cfg.leftCardSelector && cfg.rightCardSelector && !sectionEl.querySelector(`#sm-basic-panel-${expId}`)) {
+    if (hasSplitConfig) {
       const stageRoot = sectionEl.querySelector(cfg.stageRootSelector);
       const leftEl = sectionEl.querySelector(cfg.leftCardSelector);
       const rightEl = sectionEl.querySelector(cfg.rightCardSelector);
 
-      if (stageRoot && leftEl && rightEl && Array.isArray(cfg.basicControlSelectors) && cfg.basicControlSelectors.length > 0) {
-        stageRoot.classList.add("sm-stage");
-        leftEl.classList.add("sm-left-sim");
+      stageRoot.classList.add("sm-stage");
+      leftEl.classList.add("sm-left-sim");
 
-        // Build clean minimal right Basic Panel alongside existing full panel (moved to Advanced or preserved)
-        const basicPanel = document.createElement("aside");
-        basicPanel.className = "sm-basic-panel";
-        basicPanel.id = `sm-basic-panel-${expId}`;
-        basicPanel.innerHTML = `
-          <div class="sm-basic-head">
-            <h3>Basic Controls</h3>
-            <span class="sm-basic-tag">Essential</span>
+      // Single compact Right-Hand Panel hosting slim action bar + independently scrollable Basic & Advanced views
+      const rightPanel = document.createElement("aside");
+      rightPanel.className = "sm-right-panel";
+      rightPanel.id = `sm-right-panel-${expId}`;
+      rightPanel.innerHTML = `
+        <div class="sm-panel-topbar">
+          <div class="sm-mode-tabs" role="tablist" aria-label="Controls Mode">
+            <button type="button" role="tab" aria-selected="true" class="sm-tab-btn is-active" id="sm-tab-basic-${expId}" data-sm-tab="basic">Basic</button>
+            <button type="button" role="tab" aria-selected="false" class="sm-tab-btn" id="sm-tab-adv-${expId}" data-sm-tab="adv">Advanced</button>
           </div>
-          <div class="sm-basic-body" id="sm-basic-body-${expId}"></div>
-          <div class="sm-basic-actions" id="sm-basic-actions-${expId}"></div>
-          <div class="sm-basic-summary" id="sm-basic-summary-${expId}"></div>
-          <div class="sm-basic-footer">
-            <button type="button" class="sm-btn sm-open-adv-cta" data-sm-open-adv>Open Advanced Controls</button>
+          <div class="sm-panel-icon-actions">
+            <button type="button" class="sm-mini-btn sm-mini-guide" id="sm-btn-guided-${expId}" data-sm-action="guided" title="Start Guided Experiment">Guide</button>
+            <button type="button" class="sm-mini-btn" id="sm-btn-fs-${expId}" data-sm-action="fullscreen" aria-label="Toggle Fullscreen" title="Fullscreen">&#x26F6;</button>
+            <button type="button" class="sm-mini-btn sm-mini-exit" id="sm-btn-exit-${expId}" data-sm-action="exit-sim" aria-label="Exit Simulation" title="Exit Simulation">&#10005;</button>
           </div>
-        `;
+        </div>
+        <div class="sm-right-scroll" id="sm-right-scroll-${expId}">
+          <div class="sm-basic-view" id="sm-basic-view-${expId}">
+            <div class="sm-basic-body" id="sm-basic-body-${expId}"></div>
+            <div class="sm-basic-actions" id="sm-basic-actions-${expId}"></div>
+            <div class="sm-basic-summary" id="sm-basic-summary-${expId}"></div>
+            <div class="sm-view-switch-row">
+              <button type="button" class="sm-btn sm-open-adv-cta" id="sm-btn-open-adv-${expId}" data-sm-action="open-adv">Advanced Controls</button>
+            </div>
+          </div>
+          <div class="sm-adv-view hidden" id="sm-adv-view-${expId}">
+            <div class="sm-adv-subbar">
+              <button type="button" class="sm-btn sm-back-basic-btn" id="sm-btn-back-basic-${expId}" data-sm-action="back-basic">&larr; Basic Controls</button>
+              <button type="button" class="sm-mini-btn" id="sm-adv-reset-${expId}" data-sm-action="reset-adv">Reset</button>
+            </div>
+            <div class="sm-adv-body" id="sm-adv-body-${expId}"></div>
+          </div>
+        </div>
+      `;
 
-        const basicBody = basicPanel.querySelector(`#sm-basic-body-${expId}`);
-        const basicActions = basicPanel.querySelector(`#sm-basic-actions-${expId}`);
+      const basicBody = rightPanel.querySelector(`#sm-basic-body-${expId}`);
+      const basicActions = rightPanel.querySelector(`#sm-basic-actions-${expId}`);
+      const advBody = rightPanel.querySelector(`#sm-adv-body-${expId}`);
 
-        // Resolve ALL selectors BEFORE moving any DOM nodes (preserves :nth-of-type accuracy)
-        const basicNodes = (cfg.basicControlSelectors || [])
-          .map((sel) => sectionEl.querySelector(sel))
-          .filter(Boolean);
-        const actionNodes = (cfg.basicActionSelectors || [])
-          .map((sel) => sectionEl.querySelector(sel))
-          .filter(Boolean);
-        const advTagMap = [];
-        (cfg.advancedCategories || []).forEach((cat, idx) => {
-          const catId = cat.id || `cat-${idx}`;
-          (cat.selectors || []).forEach((sel) => {
-            const el = sectionEl.querySelector(sel);
-            if (el) advTagMap.push({ el, catId });
-          });
+      // Resolve ALL Basic + Advanced selectors upfront BEFORE moving any node (:nth-of-type accuracy!)
+      const basicNodes = (cfg.basicControlSelectors || [])
+        .map((sel) => sectionEl.querySelector(sel))
+        .filter(Boolean);
+      const actionNodes = (cfg.basicActionSelectors || [])
+        .map((sel) => sectionEl.querySelector(sel))
+        .filter(Boolean);
+
+      const resolvedAdvGroups = (cfg.advancedCategories || [])
+        .map((cat, idx) => {
+          const nodes = (cat.selectors || [])
+            .map((sel) => sectionEl.querySelector(sel))
+            .filter(Boolean);
+          return { ...cat, id: cat.id || `cat-${idx}`, nodes };
+        })
+        .filter((g) => g.nodes.length > 0);
+
+      // Move Basic controls & actions into Basic View
+      const movedSet = new Set();
+      basicNodes.forEach((el) => {
+        movedSet.add(el);
+        basicBody.appendChild(el);
+      });
+      actionNodes.forEach((el) => {
+        movedSet.add(el);
+        basicActions.appendChild(el);
+      });
+
+      // Move Categorized Advanced controls directly into Advanced View (<details> inside right panel!)
+      resolvedAdvGroups.forEach((grp, idx) => {
+        const details = document.createElement("details");
+        details.className = "sm-adv-group";
+        details.setAttribute("data-adv-cat", grp.id);
+        details.open = Boolean(grp.defaultOpen || idx === 0);
+
+        const summary = document.createElement("summary");
+        summary.textContent = grp.title;
+        details.appendChild(summary);
+
+        const content = document.createElement("div");
+        content.className = "sm-adv-group-content";
+        if (grp.description) {
+          const desc = document.createElement("p");
+          desc.className = "sm-adv-desc";
+          desc.textContent = grp.description;
+          content.appendChild(desc);
+        }
+
+        grp.nodes.forEach((n) => {
+          if (!movedSet.has(n)) {
+            movedSet.add(n);
+            content.appendChild(n);
+          }
         });
 
-        basicNodes.forEach((el) => basicBody.appendChild(el));
-        actionNodes.forEach((el) => basicActions.appendChild(el));
-        advTagMap.forEach(({ el, catId }) => el.setAttribute("data-sm-adv-cat", catId));
+        if (content.children.length > (grp.description ? 1 : 0)) {
+          details.appendChild(content);
+          advBody.appendChild(details);
+        }
+      });
 
-        basicPanel.querySelector("[data-sm-open-adv]")?.addEventListener("click", () => {
-          this.openAdvancedDrawer();
-        });
+      // Also capture any extra non-heading interactive control block still in rightEl so ZERO controls are orphaned/hidden
+      const remainingControls = Array.from(rightEl.children).filter((child) => {
+        if (movedSet.has(child)) return false;
+        const tag = child.tagName?.toLowerCase();
+        if (["h1", "h2", "h3", "header"].includes(tag)) return false;
+        if (child.classList.contains("panel-heading") || child.classList.contains("controls-header")) return false;
+        return Boolean(child.querySelector("input, select, button"));
+      });
 
-        // Hide the now-stripped redundant full controls card shell from clogging right column;
-        // remaining controls inside it are rendered inside Advanced Controls when opened!
-        rightEl.classList.add("hidden");
-        rightEl.setAttribute("data-sm-original-controls", "true");
-        rightEl.parentNode?.insertBefore(basicPanel, rightEl);
+      if (remainingControls.length > 0) {
+        const extraDetails = document.createElement("details");
+        extraDetails.className = "sm-adv-group";
+        extraDetails.setAttribute("data-adv-cat", "extra");
+        extraDetails.open = advBody.children.length === 0;
+        const summary = document.createElement("summary");
+        summary.textContent = "Additional Parameters & Actions";
+        extraDetails.appendChild(summary);
+        const content = document.createElement("div");
+        content.className = "sm-adv-group-content";
+        remainingControls.forEach((el) => content.appendChild(el));
+        extraDetails.appendChild(content);
+        advBody.appendChild(extraDetails);
       }
+
+      // If Optical Fibre screen canvas lives inside original panel, keep it visible on Left Bench!
+      if (expId === "optical") {
+        const ofScreenWrap = rightEl.querySelector(".of-target-canvas-wrapper");
+        if (ofScreenWrap) leftEl.appendChild(ofScreenWrap);
+      }
+
+      rightEl.classList.add("hidden");
+      rightEl.setAttribute("data-sm-original-controls", "true");
+      rightEl.parentNode?.insertBefore(rightPanel, rightEl);
+
+      // Bind panel events directly once
+      rightPanel.querySelector(`[data-sm-tab="basic"]`)?.addEventListener("click", () => this.showBasicView(expId));
+      rightPanel.querySelector(`[data-sm-tab="adv"]`)?.addEventListener("click", () => this.showAdvancedView(expId));
+      rightPanel.querySelector(`[data-sm-action="open-adv"]`)?.addEventListener("click", () => this.showAdvancedView(expId));
+      rightPanel.querySelector(`[data-sm-action="back-basic"]`)?.addEventListener("click", () => this.showBasicView(expId));
+      rightPanel.querySelector(`[data-sm-action="guided"]`)?.addEventListener("click", () => {
+        this.onStartGuided?.(expId);
+      });
+      rightPanel.querySelector(`[data-sm-action="fullscreen"]`)?.addEventListener("click", () => {
+        this.toggleFullscreen();
+      });
+      rightPanel.querySelector(`[data-sm-action="exit-sim"]`)?.addEventListener("click", () => {
+        this.exitSimulationMode();
+      });
+      rightPanel.querySelector(`[data-sm-action="reset-adv"]`)?.addEventListener("click", () => {
+        if (cfg.resetSelector) {
+          document.querySelector(cfg.resetSelector)?.click();
+          this.onShowToast("Experiment settings restored to defaults.");
+        }
+      });
+
+      return {
+        rootEl: rightPanel,
+        scrollEl: rightPanel.querySelector(`#sm-right-scroll-${expId}`),
+        basicViewEl: rightPanel.querySelector(`#sm-basic-view-${expId}`),
+        advViewEl: rightPanel.querySelector(`#sm-adv-view-${expId}`),
+        tabBasicEl: rightPanel.querySelector(`#sm-tab-basic-${expId}`),
+        tabAdvEl: rightPanel.querySelector(`#sm-tab-adv-${expId}`),
+        summaryEl: rightPanel.querySelector(`#sm-basic-summary-${expId}`),
+        fsBtnEl: rightPanel.querySelector(`[data-sm-action="fullscreen"]`),
+        leftEl
+      };
     }
 
+    // Fallback compact floating mini-pill for non-split hardware layout (e.g. Diode hardware deck)
+    const miniCorner = document.createElement("div");
+    miniCorner.className = "sm-floating-corner";
+    miniCorner.id = `sm-right-panel-${expId}`;
+    miniCorner.innerHTML = `
+      <button type="button" class="sm-mini-btn sm-mini-guide" data-sm-action="guided">Guide</button>
+      <button type="button" class="sm-mini-btn" data-sm-action="fullscreen" aria-label="Fullscreen">&#x26F6;</button>
+      <button type="button" class="sm-mini-btn sm-mini-exit" data-sm-action="exit-sim" aria-label="Exit Simulation">&#10005;</button>
+    `;
+    sectionEl.prepend(miniCorner);
+    miniCorner.querySelector(`[data-sm-action="guided"]`)?.addEventListener("click", () => this.onStartGuided?.(expId));
+    miniCorner.querySelector(`[data-sm-action="fullscreen"]`)?.addEventListener("click", () => this.toggleFullscreen());
+    miniCorner.querySelector(`[data-sm-action="exit-sim"]`)?.addEventListener("click", () => this.exitSimulationMode());
+
     return {
-      headerEl: header,
-      statusTextEl: header.querySelector(".sm-status-text"),
-      statusPillEl: header.querySelector(".sm-status-pill"),
-      advBtnEl: header.querySelector(`[data-sm-action="advanced"]`),
-      fsBtnEl: header.querySelector(`[data-sm-action="fullscreen"]`),
-      summaryEl: sectionEl.querySelector(`#sm-basic-summary-${expId}`)
+      rootEl: miniCorner,
+      fsBtnEl: miniCorner.querySelector(`[data-sm-action="fullscreen"]`)
     };
   }
 
-  refreshHeaderAndSummary() {
+  showBasicView(expId = this.activeExpId) {
+    const shell = this.mountedShells.get(expId);
+    if (!shell || !shell.basicViewEl || !shell.advViewEl) return;
+    this.isAdvancedOpen = false;
+    shell.basicViewEl.classList.remove("hidden");
+    shell.advViewEl.classList.add("hidden");
+    shell.tabBasicEl?.classList.add("is-active");
+    shell.tabBasicEl?.setAttribute("aria-selected", "true");
+    shell.tabAdvEl?.classList.remove("is-active");
+    shell.tabAdvEl?.setAttribute("aria-selected", "false");
+    if (shell.scrollEl) shell.scrollEl.scrollTop = 0;
+  }
+
+  showAdvancedView(expId = this.activeExpId) {
+    if (!detectMobileDevice()) return;
+    const shell = this.mountedShells.get(expId);
+    if (!shell || !shell.basicViewEl || !shell.advViewEl) return;
+    this.isAdvancedOpen = true;
+    shell.basicViewEl.classList.add("hidden");
+    shell.advViewEl.classList.remove("hidden");
+    shell.tabBasicEl?.classList.remove("is-active");
+    shell.tabBasicEl?.setAttribute("aria-selected", "false");
+    shell.tabAdvEl?.classList.add("is-active");
+    shell.tabAdvEl?.setAttribute("aria-selected", "true");
+    if (shell.scrollEl) shell.scrollEl.scrollTop = 0;
+  }
+
+  // Backward-compatible method aliases
+  openAdvancedDrawer() {
+    this.showAdvancedView();
+  }
+  closeAdvancedDrawer() {
+    this.showBasicView();
+  }
+  toggleAdvancedDrawer() {
+    if (this.isAdvancedOpen) this.showBasicView();
+    else this.showAdvancedView();
+  }
+
+  refreshSummary() {
     if (!this.activeExpId || !this.activeSection) return;
     const cfg = this.configs.get(this.activeExpId);
     const shell = this.mountedShells.get(this.activeExpId);
-    if (!cfg || !shell) return;
+    if (!cfg || !shell?.summaryEl || !Array.isArray(cfg.summaryItems)) return;
 
-    if (shell.statusTextEl && typeof cfg.getStatus === "function") {
-      try {
-        const st = cfg.getStatus(this.activeSection);
-        if (st?.text) shell.statusTextEl.textContent = st.text;
-        if (shell.statusPillEl) {
-          shell.statusPillEl.style.background = st?.active === false ? "#fef2f2" : "var(--sm-success-soft)";
-          shell.statusPillEl.style.color = st?.active === false ? "#b91c1c" : "var(--sm-success)";
-          shell.statusPillEl.style.borderColor = st?.active === false ? "#fca5a5" : "#86efac";
-        }
-      } catch {}
-    }
-
-    if (shell.summaryEl && Array.isArray(cfg.summaryItems)) {
-      shell.summaryEl.innerHTML = cfg.summaryItems
-        .map((item) => {
-          const val = document.querySelector(item.selector)?.textContent?.trim() || "--";
-          return `<div class="sm-summary-chip"><span>${item.label}</span><strong>${val}</strong></div>`;
-        })
-        .join("");
-    }
-  }
-
-  populateAdvancedDrawer() {
-    if (!this.drawerBodyEl || !this.activeExpId || !this.activeSection) return;
-    this._restoreDrawerNodes();
-    this.drawerBodyEl.innerHTML = "";
-
-    const cfg = this.configs.get(this.activeExpId);
-    if (!cfg) return;
-
-    this.drawerTitleEl.textContent = `${cfg.title} — Advanced Controls`;
-    this.drawerSubEl.textContent = "Synchronized directly with live apparatus state and Basic Controls.";
-
-    const categories = Array.isArray(cfg.advancedCategories) ? cfg.advancedCategories : [];
-    let renderedCount = 0;
-
-    categories.forEach((cat, idx) => {
-      const catId = cat.id || `cat-${idx}`;
-      const taggedNodes = Array.from(this.activeSection.querySelectorAll(`[data-sm-adv-cat="${catId}"]`));
-      const fallbackNodes = taggedNodes.length > 0
-        ? taggedNodes
-        : (cat.selectors || []).map((sel) => this.activeSection.querySelector(sel)).filter(Boolean);
-      const nodes = [...new Set(fallbackNodes)];
-      if (nodes.length === 0) return;
-
-      renderedCount += 1;
-      const details = document.createElement("details");
-      details.className = "sm-adv-group";
-      details.setAttribute("data-adv-cat", cat.id || `cat-${idx}`);
-      if (cat.defaultOpen || idx === 0) details.open = true;
-
-      const summary = document.createElement("summary");
-      summary.textContent = cat.title;
-      details.appendChild(summary);
-
-      const content = document.createElement("div");
-      content.className = "sm-adv-group-content";
-      if (cat.description) {
-        const desc = document.createElement("p");
-        desc.style.cssText = "margin:0;font-size:11.5px;color:#475569;";
-        desc.textContent = cat.description;
-        content.appendChild(desc);
-      }
-
-      nodes.forEach((n) => this._moveWithPlaceholder(n, content, true));
-      details.appendChild(content);
-      this.drawerBodyEl.appendChild(details);
-    });
-
-    // Fallback: if experiment doesn't split controls yet, expose its original right control card inside Advanced Drawer
-    if (renderedCount === 0 && cfg.rightCardSelector) {
-      const origRight = this.activeSection.querySelector(cfg.rightCardSelector);
-      if (origRight) {
-        const details = document.createElement("details");
-        details.className = "sm-adv-group";
-        details.open = true;
-        const summary = document.createElement("summary");
-        summary.textContent = "Apparatus & Experiment Parameters";
-        details.appendChild(summary);
-        const content = document.createElement("div");
-        content.className = "sm-adv-group-content";
-        origRight.classList.remove("hidden");
-        this._moveWithPlaceholder(origRight, content, true);
-        details.appendChild(content);
-        this.drawerBodyEl.appendChild(details);
-      }
-    }
-  }
-
-  openAdvancedDrawer() {
-    if (!detectMobileDevice()) return;
-    this._ensureDrawerDom();
-    this.populateAdvancedDrawer();
-    this.isDrawerOpen = true;
-    this.drawerEl.classList.add("is-open");
-    const shell = this.mountedShells.get(this.activeExpId);
-    if (shell?.advBtnEl) {
-      shell.advBtnEl.classList.add("is-open");
-      shell.advBtnEl.setAttribute("aria-expanded", "true");
-    }
-  }
-
-  closeAdvancedDrawer() {
-    this.isDrawerOpen = false;
-    this.drawerEl?.classList.remove("is-open");
-    // Ensure hidden state on any original right wrapper if temporarily shown inside drawer
-    this._restoreDrawerNodes();
-    if (this.activeSection) {
-      const orig = this.activeSection.querySelector('[data-sm-original-controls="true"]');
-      if (orig) orig.classList.add("hidden");
-    }
-    const shell = this.mountedShells.get(this.activeExpId);
-    if (shell?.advBtnEl) {
-      shell.advBtnEl.classList.remove("is-open");
-      shell.advBtnEl.setAttribute("aria-expanded", "false");
-    }
-  }
-
-  toggleAdvancedDrawer() {
-    if (this.isDrawerOpen) this.closeAdvancedDrawer();
-    else this.openAdvancedDrawer();
+    shell.summaryEl.innerHTML = cfg.summaryItems
+      .map((item) => {
+        const val = document.querySelector(item.selector)?.textContent?.trim() || "--";
+        return `<div class="sm-summary-chip"><span>${item.label}</span><strong>${val}</strong></div>`;
+      })
+      .join("");
   }
 
   /**
-   * Called by Guided Experiment Tour whenever a step targets a selector that might live inside
-   * Advanced Controls or a collapsed <details> panel. Automatically opens & scrolls to target!
+   * Automatically switches to Basic or Advanced tab inside the right controls panel,
+   * expands any parent <details.sm-adv-group>, and scrolls target control into view cleanly!
    */
   ensureControlVisible(targetEl) {
     if (!detectMobileDevice() || !targetEl || !this.activeSection) return false;
-    const origControls = targetEl.closest('[data-sm-original-controls="true"]');
-    const inAdv = origControls || this.drawerEl?.contains(targetEl);
-    if (origControls || this.configs.get(this.activeExpId)?.advancedCategories?.some((c) => (c.selectors || []).some((s) => this.activeSection.querySelector(s)?.contains(targetEl) || this.activeSection.querySelector(s) === targetEl))) {
-      if (!this.isDrawerOpen) this.openAdvancedDrawer();
-      const parentDetails = targetEl.closest("details.sm-adv-group");
-      if (parentDetails) parentDetails.open = true;
-      targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    const shell = this.mountedShells.get(this.activeExpId);
+    if (!shell) return false;
+
+    if (shell.advViewEl?.contains(targetEl)) {
+      this.showAdvancedView(this.activeExpId);
+      const group = targetEl.closest("details.sm-adv-group");
+      if (group) group.open = true;
+      try {
+        targetEl.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+      } catch {
+        targetEl.scrollIntoView();
+      }
       return true;
     }
-    if (inAdv && !this.isDrawerOpen) {
-      this.openAdvancedDrawer();
+
+    if (shell.basicViewEl?.contains(targetEl)) {
+      this.showBasicView(this.activeExpId);
+      try {
+        targetEl.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });
+      } catch {
+        targetEl.scrollIntoView();
+      }
+      return true;
     }
+
     return false;
   }
 
@@ -520,14 +485,15 @@ class SimulationModeManager {
       document.body.classList.remove("sim-mode-active", "sm-needs-landscape");
       return;
     }
+
     this.isSimModeActive = true;
     document.body.classList.add("sim-mode-active");
 
     if (fromUserGesture) {
-      const targetEl = this.activeSection || document.documentElement;
+      // Request fullscreen on documentElement so overlay elements (Guided Tour, toasts) stay in Top Layer!
       try {
-        if (targetEl?.requestFullscreen && !document.fullscreenElement) {
-          await targetEl.requestFullscreen();
+        if (document.documentElement?.requestFullscreen && !document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
         }
       } catch {}
       try {
@@ -536,24 +502,22 @@ class SimulationModeManager {
         }
       } catch {}
     }
-    this._updateOrientationHint();
-    const shell = this.mountedShells.get(expId || this.activeExpId);
-    if (shell?.fsBtnEl) {
-      shell.fsBtnEl.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
-    }
+
+    this._handleViewportResize();
   }
 
   async exitSimulationMode({ returnToDetails = true } = {}) {
     const prevExp = this.activeExpId;
     const wasSimActive = this.isSimModeActive;
     this.isSimModeActive = false;
-    document.body.classList.remove("sim-mode-active", "sm-needs-landscape");
-    this.closeAdvancedDrawer();
+    this.isAdvancedOpen = false;
+    document.body.classList.remove("sim-mode-active", "sm-needs-landscape", "sm-portrait-fallback");
 
-    // Pause continuous animation safely without clearing settings/observations
     if (prevExp) {
       const hook = this.lifecycles.get(prevExp);
-      try { hook?.pause?.(); } catch {}
+      try {
+        hook?.pause?.();
+      } catch {}
     }
 
     try {
@@ -568,46 +532,39 @@ class SimulationModeManager {
       screen?.orientation?.unlock?.();
     } catch {}
 
-    const shell = this.mountedShells.get(prevExp);
-    if (shell?.fsBtnEl) shell.fsBtnEl.textContent = "Fullscreen";
-
     if (returnToDetails && wasSimActive && detectMobileDevice() && prevExp && typeof this.onExitSimulation === "function") {
       this.onExitSimulation(prevExp);
     }
   }
 
-  async toggleFullscreen(sectionEl) {
+  async toggleFullscreen() {
     if (document.fullscreenElement) {
-      await this.exitSimulationMode();
-    } else {
-      this.activeSection = sectionEl || this.activeSection;
-      await this.enterSimulationMode(this.activeExpId, { fromUserGesture: true });
       try {
-        const target = sectionEl || document.documentElement;
-        if (target?.requestFullscreen && !document.fullscreenElement) {
-          await target.requestFullscreen();
-        }
+        await document.exitFullscreen();
+      } catch {}
+    } else {
+      try {
+        await document.documentElement?.requestFullscreen?.();
       } catch {}
     }
   }
 
-  _updateOrientationHint() {
-    if (!this.isSimModeActive) {
-      document.body.classList.remove("sm-needs-landscape");
+  _handleViewportResize() {
+    if (!this.isSimModeActive || !detectMobileDevice()) {
+      document.body.classList.remove("sm-needs-landscape", "sm-portrait-fallback");
       return;
     }
-    const isNarrowPortrait = window.innerWidth <= 700 && window.innerHeight > window.innerWidth;
-    document.body.classList.toggle("sm-needs-landscape", isNarrowPortrait);
+    const isPortrait = window.innerHeight > window.innerWidth;
+    document.body.classList.toggle("sm-portrait-fallback", isPortrait);
+    document.body.classList.toggle("sm-needs-landscape", isPortrait);
   }
 
   _handleFullscreenChange() {
     const shell = this.mountedShells.get(this.activeExpId);
     if (shell?.fsBtnEl) {
-      shell.fsBtnEl.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+      shell.fsBtnEl.title = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
     }
-    if (!document.fullscreenElement && this.isSimModeActive && (window.innerWidth <= 960 || window.matchMedia?.("(pointer: coarse)")?.matches)) {
-      this._updateOrientationHint();
-    }
+    this._handleViewportResize();
   }
 
   _handleVisibilityChange() {

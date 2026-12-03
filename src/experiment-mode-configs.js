@@ -63,7 +63,7 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
       "aside.of-screen-panel .of-param-group:nth-of-type(2)", // Cladding n2
       "aside.of-screen-panel .of-param-group:nth-of-type(4)"  // Incident Angle
     ],
-    basicActionSelectors: ["#of-btn-power-switch", "#of-btn-laser-switch", "#of-btn-sim-reset"],
+    basicActionSelectors: ["#of-btn-power-switch", "#of-btn-laser-switch", "#of-btn-record", "#of-btn-sim-reset"],
     summaryItems: [
       { label: "Numerical Aperture", selector: "#of-val-na" },
       { label: "Acceptance Angle", selector: "#of-val-accept" },
@@ -107,7 +107,7 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
       "#cs-controls-panel .cs-distance-section",
       "#cs-controls-panel .cs-power-section"
     ],
-    basicActionSelectors: ["#cs-btn-scan-rgb", "#cs-btn-illum-switch", "#cs-btn-reset"],
+    basicActionSelectors: ["#cs-btn-scan-rgb", "#cs-btn-illum-switch", "#cs-btn-record", "#cs-btn-reset"],
     summaryItems: [
       { label: "Detected", selector: "#cs-detected-color-name" },
       { label: "Red Freq", selector: "#cs-freq-red" },
@@ -437,7 +437,7 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
       "aside.wf-panel .wf-field-group:nth-of-type(1)", // Wavelength
       "aside.wf-panel .wf-field-group:nth-of-type(2)"  // Wedge Geometry
     ],
-    basicActionSelectors: ["#wf-btn-start", "#wf-btn-pause", "#wf-btn-reset"],
+    basicActionSelectors: ["#wf-btn-start", "#wf-btn-pause", "#wf-btn-record-deck", "#wf-btn-reset"],
     summaryItems: [
       { label: "Fringe Width beta", selector: "#wf-res-beta" },
       { label: "Wedge Angle theta", selector: "#wf-res-theta" },
@@ -473,7 +473,7 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
       "#nr-radius-group",
       "[data-tour-id='nr-order-group']"
     ],
-    basicActionSelectors: ["#nr-btn-start", "#nr-btn-pause", "#nr-btn-reset"],
+    basicActionSelectors: ["#nr-btn-start", "#nr-btn-pause", "#nr-btn-record", "#nr-btn-reset"],
     summaryItems: [
       { label: "Ring Diameter D_n", selector: "#nr-res-dn" },
       { label: "Radius R_calc", selector: "#nr-res-radius" },

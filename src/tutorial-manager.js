@@ -1041,7 +1041,7 @@ class TutorialManager {
 
     this.createDomElements();
     window.addEventListener("resize", this.handleViewportChange);
-    window.addEventListener("scroll", this.handleViewportChange, { passive: true });
+    window.addEventListener("scroll", this.handleViewportChange, { passive: true, capture: true });
     window.addEventListener("keydown", this.handleKeyDown);
   }
 
@@ -1282,15 +1282,25 @@ class TutorialManager {
     if (highlightTargetEl) {
       this._activeTargetEl = highlightTargetEl;
       highlightTargetEl.classList.add("tutorial-target-active");
-      highlightTargetEl.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      const inSimMode = document.body.classList.contains("sim-mode-active");
+      highlightTargetEl.scrollIntoView({
+        behavior: inSimMode ? "instant" : "smooth",
+        block: inSimMode ? "nearest" : "center",
+        inline: "nearest"
+      });
     }
 
     this.updatePositioning(highlightTargetEl, step.placement);
+    requestAnimationFrame(() => {
+      if (this.isActive && !this.isCompletedView) {
+        this.updatePositioning(highlightTargetEl, step.placement);
+      }
+    });
     setTimeout(() => {
       if (this.isActive && !this.isCompletedView) {
         this.updatePositioning(highlightTargetEl, step.placement);
       }
-    }, 240);
+    }, 180);
 
     if (isActionRequired && actionTargetEl) {
       this.bindStepAction(step, actionTargetEl);
@@ -1519,8 +1529,19 @@ class TutorialManager {
 
     let cardLeft = 0;
     let cardTop = 0;
+    const isCompactLandscape = (viewportW <= 960 && viewportH <= 620) ||
+      (document.body.classList.contains("sim-mode-active") && viewportW > viewportH);
+    const edgePad = isCompactLandscape ? 10 : 12;
 
-    if (viewportW <= 680) {
+    if (isCompactLandscape) {
+      const spotCenterX = spotLeft + spotWidth / 2;
+      if (spotCenterX > viewportW * 0.52) {
+        cardLeft = edgePad;
+      } else {
+        cardLeft = Math.max(edgePad, viewportW - cardWidth - edgePad);
+      }
+      cardTop = spotTop + spotHeight / 2 - cardHeight / 2;
+    } else if (viewportW <= 680) {
       cardLeft = Math.max(12, (viewportW - cardWidth) / 2);
       const spaceAbove = spotTop;
       const spaceBelow = viewportH - (spotTop + spotHeight);
@@ -1564,8 +1585,8 @@ class TutorialManager {
       }
     }
 
-    const clampedLeft = Math.max(12, Math.min(viewportW - cardWidth - 12, cardLeft));
-    const clampedTop = Math.max(12, Math.min(viewportH - cardHeight - 12, cardTop));
+    const clampedLeft = Math.max(edgePad, Math.min(viewportW - cardWidth - edgePad, cardLeft));
+    const clampedTop = Math.max(edgePad, Math.min(viewportH - cardHeight - edgePad, cardTop));
     this.cardEl.style.left = `${clampedLeft}px`;
     this.cardEl.style.top = `${clampedTop}px`;
   }
