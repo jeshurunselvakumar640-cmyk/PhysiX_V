@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="/src/style.css?v=orbitron-v7" />
   <link rel="stylesheet" href="/src/diode-vi.css" />
   <link rel="stylesheet" href="/src/planck.css" />
+  <link rel="stylesheet" href="/src/plancks-constant.css" />
+  <link rel="stylesheet" href="/src/pof-attenuation.css" />
   <link rel="stylesheet" href="/src/hall-effect.css" />
   <link rel="stylesheet" href="/src/wedge-film.css" />
   <link rel="stylesheet" href="/src/newtons-rings.css" />
@@ -1297,6 +1299,9 @@
               </svg>
             </span>
             <span class="btn-start-text">Start Simulator</span>
+          </button>
+          <button type="button" id="btn-start-guided-detail" class="btn-secondary-back" aria-label="Start Guided Experiment">
+            <span>Guided Experiment</span>
           </button>
           <button type="button" class="btn-secondary-back" data-route="/experiments"
             aria-label="Back to experiments list">
@@ -5402,571 +5407,449 @@
   </div><!-- /#exp-diode-section -->
 
   <!-- =====================================
-       EXPERIMENT 7: PLASTIC OPTICAL FIBER ATTENUATION (POF)
+       EXPERIMENT 7: OPTICAL FIBRE ATTENUATION LABORATORY
   ===================================== -->
   <div id="exp-pof-attenuation-section" class="exp-section-wrapper hidden">
-    <!-- LABORATORY PROCEDURE GUIDE RIBBON -->
-    <section class="of-setup-container">
-      <div class="of-procedure-ribbon pof-procedure-ribbon">
-        <div class="of-proc-step active" id="pof-step-indicator-1">
-          <span class="step-num">1</span>
-          <div class="step-details">
-            <strong>Source Calibration</strong>
-            <span>Power ON &amp; Measure P_in</span>
-          </div>
+    <div class="fa-lab-shell">
+      <header class="fa-lab-header">
+        <div>
+          <span class="fa-eyebrow">EXP-07 &bull; FIBRE OPTICS &amp; PHOTONICS LABORATORY</span>
+          <h1>Optical Fibre Attenuation Laboratory</h1>
+          <p class="fa-subtitle">
+            Measure optical propagation loss (dB), determine attenuation coefficient (<span style="text-transform:none;">&alpha;</span> in dB/km) via Direct and Cutback methods, and isolate connector, coupling, and bend losses.
+          </p>
         </div>
-        <div class="proc-arrow">›</div>
-        <div class="of-proc-step" id="pof-step-indicator-2">
-          <span class="step-num">2</span>
-          <div class="step-details">
-            <strong>POF Coupling</strong>
-            <span>Connect &amp; Align Waveguide</span>
-          </div>
+        <div class="fa-header-actions">
+          <span id="pof-status-pill" class="fa-pill status-on">Laser ON &bull; 650 nm &bull; Direct</span>
+          <button type="button" id="pof-btn-power" class="fa-btn fa-btn-primary active">Laser ON</button>
+          <button type="button" id="pof-btn-connect" class="fa-btn active">Fibre Connected</button>
+          <button type="button" id="pof-btn-reset" class="fa-btn">Reset Bench</button>
         </div>
-        <div class="proc-arrow">›</div>
-        <div class="of-proc-step" id="pof-step-indicator-3">
-          <span class="step-num">3</span>
-          <div class="step-details">
-            <strong>Fiber Geometry</strong>
-            <span>Set Length L &amp; Curvature</span>
-          </div>
-        </div>
-        <div class="proc-arrow">›</div>
-        <div class="of-proc-step" id="pof-step-indicator-4">
-          <span class="step-num">4</span>
-          <div class="step-details">
-            <strong>Telemetry Log</strong>
-            <span>Capture P_out &amp; Compute &alpha;</span>
-          </div>
-        </div>
-      </div>
-    </section>
+      </header>
 
-    <!-- MAIN WORKSTATION DASHBOARD -->
-    <main class="dashboard pof-dashboard">
-      <!-- 1. OPTICAL BENCH PROFILE SIMULATION VIEWPORT -->
-      <section class="simulation-card pof-bench-card">
-        <div class="simulation-top-bar">
-          <div class="current-lab-badge">
-            <span class="live-dot" id="pof-top-live-dot"></span>
-            <span>&bull; PRECISION OPTICAL BENCH &bull; DUAL-RAIL TRANSLATION STAGE</span>
-          </div>
-
-          <div class="pof-top-controls-group">
-            <button type="button" class="pof-master-power-btn" id="pof-top-power-btn"
-              title="Toggle Main Laser Source Power (ON / OFF)">
-              <span class="pof-power-pilot-lamp" id="pof-top-power-lamp"></span>
-              <span class="pof-power-text">MASTER POWER: <strong id="pof-top-power-state">OFF</strong></span>
-            </button>
-            <div class="of-bench-hud-pill">
-              <span>Dual 1000mm Chrome Rails &bull; 650 nm TX</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="pof-bench-viewport" id="pof-bench-viewport">
-          <canvas id="pof-bench-canvas" width="960" height="380"></canvas>
-        </div>
-
-        <!-- Component Inspector Modal Overlay -->
-        <div id="pof-inspector-modal" class="pof-inspector-modal hidden" role="dialog" aria-modal="true">
-          <div class="pof-insp-backdrop"></div>
-          <div class="pof-insp-card">
-            <div class="pof-insp-header">
-              <div class="pof-insp-title-box">
-                <span class="pof-insp-badge" id="pof-insp-badge">COMPONENT SPECIFICATION</span>
-                <h4 id="pof-insp-title">Optical Component</h4>
-              </div>
-              <button type="button" class="pof-insp-close" id="pof-insp-close-btn"
-                aria-label="Close Inspector">&times;</button>
-            </div>
-            <div class="pof-insp-body">
-              <p class="pof-insp-desc" id="pof-insp-desc"></p>
-              <div class="pof-insp-params-block">
-                <h5>Technical Operating Parameters</h5>
-                <div class="pof-insp-params" id="pof-insp-params"></div>
-              </div>
-            </div>
-            <div class="pof-insp-footer">
-              <button type="button" class="btn btn-secondary btn-sm" id="pof-insp-dismiss-btn">Close Inspector</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. HARDWARE DECK GRID & INSTRUMENT CARDS -->
-      <div class="pof-deck-grid">
-        <!-- Instrument 1: Digital Optical Power Meter -->
-        <div class="pof-deck-card pof-meter-card" id="pof-meter-card">
-          <div class="pof-card-header">
-            <h4>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                <line x1="8" y1="21" x2="16" y2="21"></line>
-                <line x1="12" y1="17" x2="12" y2="21"></line>
-              </svg>
-              DIGITAL OPTICAL POWER METER
-            </h4>
-            <span class="pof-meter-status-pill" id="pof-meter-status-pill">READY</span>
-          </div>
-
-          <div class="pof-meter-display-chassis">
-            <div class="pof-meter-lcd">
-              <div class="pof-meter-lcd-top">
-                <span class="pof-meter-mode-lbl" id="pof-screen-mode-lbl">MODE: REFERENCE (P_in)</span>
-                <span class="pof-meter-wl-lbl">CAL: 650 nm</span>
-              </div>
-              <div class="pof-meter-lcd-main">
-                <span class="pof-meter-val" id="pof-meter-val">0.000</span>
-                <span class="pof-meter-unit" id="pof-meter-unit">mW</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Meter Controls -->
-          <div class="pof-meter-controls-bar">
-            <div class="pof-meter-modes">
-              <button type="button" class="btn btn-sm active" id="pof-mode-ref"
-                title="Align detector to optical source for input reference">
-                1. Reference (P_in)
-              </button>
-              <button type="button" class="btn btn-sm" id="pof-mode-out" title="Align detector to fiber output facet">
-                2. POF Output (P_out)
-              </button>
-            </div>
-            <div class="pof-meter-units">
-              <button type="button" class="btn btn-sm active" id="pof-unit-mw">mW</button>
-              <button type="button" class="btn btn-sm" id="pof-unit-uw">&mu;W</button>
-            </div>
-          </div>
-
-          <div class="pof-meter-actions">
-            <button type="button" class="btn btn-primary pof-btn-measure" id="pof-btn-measure">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-              </svg>
-              MEASURE POWER
-            </button>
-          </div>
-        </div>
-
-        <!-- Instrument 2: Transmitter & Coupler Deck -->
-        <div class="pof-deck-card pof-tx-card" id="pof-tx-card">
-          <div class="pof-card-header">
-            <h4>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="5"></circle>
-                <line x1="12" y1="1" x2="12" y2="3"></line>
-                <line x1="12" y1="21" x2="12" y2="23"></line>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                <line x1="1" y1="12" x2="3" y2="12"></line>
-                <line x1="21" y1="12" x2="23" y2="12"></line>
-              </svg>
-              OPTICAL SOURCE &amp; COUPLERS
-            </h4>
-          </div>
-
-          <div class="pof-tx-controls">
-            <!-- Apparent Master Power Toggle Button -->
-            <div class="pof-ctrl-row">
-              <label>Master Optical Source (650 nm Laser Diode):</label>
-              <button type="button" class="pof-btn-power-main" id="pof-btn-power"
-                title="Click to turn Laser Source ON / OFF">
-                <span class="pof-power-indicator" id="pof-deck-power-indicator"></span>
-                <span id="pof-deck-power-text">SOURCE: POWER OFF</span>
-                <span class="pof-power-badge" id="pof-deck-power-badge">CLICK TO START</span>
-              </button>
-            </div>
-
-            <!-- Optical Source Emitted Power Control (P_in) -->
-            <div class="pof-ctrl-row pof-power-setting-row">
-              <div class="pof-align-lbl">
-                <label for="pof-source-power-slider">Laser Emitted Power (P_in):</label>
-                <strong id="pof-val-source-power">3.00 mW</strong>
-              </div>
-              <input type="range" id="pof-source-power-slider" min="0.5" max="10.0" step="0.1" value="3.0"
-                class="pof-slider" aria-label="Laser Emitted Power in mW">
-              <div class="pof-length-presets" style="margin-top:6px;">
-                <span class="pof-preset-lbl">Power Presets:</span>
-                <button type="button" class="pof-preset-chip pof-power-preset-chip" data-power="1.0">1.0 mW</button>
-                <button type="button" class="pof-preset-chip pof-power-preset-chip" data-power="2.0">2.0 mW</button>
-                <button type="button" class="pof-preset-chip pof-power-preset-chip active" data-power="3.0">3.0
-                  mW</button>
-                <button type="button" class="pof-preset-chip pof-power-preset-chip" data-power="5.0">5.0 mW</button>
-                <button type="button" class="pof-preset-chip pof-power-preset-chip" data-power="8.0">8.0 mW</button>
-              </div>
-            </div>
-
-            <div class="pof-ctrl-row">
-              <label>Plastic Optical Fiber (POF) Waveguide Coupling:</label>
-              <button type="button" class="btn btn-secondary btn-sm pof-btn-connect connected" id="pof-btn-connect">
-                <span class="pof-conn-indicator"></span>
-                <span>POF: CONNECTED</span>
-              </button>
-            </div>
-
-            <!-- Precision Micrometer Alignments -->
-            <div class="pof-align-row">
-              <div class="pof-align-col">
-                <div class="pof-align-lbl">
-                  <span>Input Coupler Offset:</span>
-                  <strong id="pof-val-input-align">0.0 mm</strong>
-                </div>
-                <input type="range" id="pof-input-align-slider" min="-2.0" max="2.0" step="0.1" value="0.0"
-                  class="pof-slider" aria-label="Input Coupler Alignment Offset">
-              </div>
-              <div class="pof-align-col">
-                <div class="pof-align-lbl">
-                  <span>Output Coupler Offset:</span>
-                  <strong id="pof-val-output-align">0.0 mm</strong>
-                </div>
-                <input type="range" id="pof-output-align-slider" min="-2.0" max="2.0" step="0.1" value="0.0"
-                  class="pof-slider" aria-label="Output Coupler Alignment Offset">
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Instrument 3: Fiber Parameters & Bending Deck -->
-        <div class="pof-deck-card pof-fiber-card" id="pof-fiber-card">
-          <div class="pof-card-header">
-            <h4>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-              </svg>
-              POF LINK LENGTH &amp; MACROBENDING
-            </h4>
-          </div>
-
-          <div class="pof-fiber-controls">
-            <div class="pof-length-control-box">
-              <div class="pof-length-header">
-                <label for="pof-length-slider">Modeled Fiber Length (L):</label>
-                <strong class="pof-length-val" id="pof-display-length">5.0 m</strong>
-              </div>
-              <input type="range" id="pof-length-slider" min="1.0" max="25.0" step="0.5" value="5.0" class="pof-slider"
-                aria-label="Fiber Length in meters">
-              <div class="pof-length-presets">
-                <span class="pof-preset-lbl">Quick Presets:</span>
-                <button type="button" class="pof-preset-chip" data-length="1.0">1.0 m</button>
-                <button type="button" class="pof-preset-chip active" data-length="5.0">5.0 m</button>
-                <button type="button" class="pof-preset-chip" data-length="10.0">10.0 m</button>
-                <button type="button" class="pof-preset-chip" data-length="15.0">15.0 m</button>
-                <button type="button" class="pof-preset-chip" data-length="20.0">20.0 m</button>
-                <button type="button" class="pof-preset-chip" data-length="25.0">25.0 m</button>
-              </div>
-            </div>
-
-            <!-- Macrobending Condition -->
-            <div class="pof-bend-control-box">
-              <label>Fiber Curvature / Macrobending Mode:</label>
-              <div class="pof-bend-chips">
-                <button type="button" class="pof-bend-chip active" data-bend="straight">
-                  <strong>Straight</strong> (0 dB Loss)
-                </button>
-                <button type="button" class="pof-bend-chip" data-bend="moderate">
-                  <strong>Moderate Bend (R &approx; 25 mm)</strong> (+0.8 dB)
-                </button>
-                <button type="button" class="pof-bend-chip" data-bend="sharp">
-                  <strong>Sharp Bend (R &approx; 10 mm)</strong> (+2.5 dB)
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. REAL-TIME OPTICAL TELEMETRY CARDS -->
-      <section class="results-container pof-results-container">
-        <div class="results-card">
-          <div class="result-box card-distance">
-            <div class="result-icon icon-dist">
-              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2">
-                <circle cx="12" cy="12" r="5"></circle>
-                <line x1="12" y1="1" x2="12" y2="3"></line>
-                <line x1="12" y1="21" x2="12" y2="23"></line>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              </svg>
-            </div>
-            <div class="result-meta">
-              <span class="result-label">Incident Reference (P_in)</span>
-              <span id="pof-hud-pin" class="result-val">-- mW</span>
-              <span class="result-sub">Calibrated optical source power</span>
-            </div>
-          </div>
-
-          <div class="result-box card-spot">
-            <div class="result-icon icon-spot">
-              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2">
-                <polygon
-                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2">
-                </polygon>
-              </svg>
-            </div>
-            <div class="result-meta">
-              <span class="result-label">Transmitted Power (P_out)</span>
-              <span id="pof-hud-pout" class="result-val">-- mW</span>
-              <span class="result-sub">Fiber output facet reading</span>
-            </div>
-          </div>
-
-          <div class="result-box card-na">
-            <div class="result-icon icon-na">
-              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-              </svg>
-            </div>
-            <div class="result-meta">
-              <span class="result-label">Total Attenuation (A_dB)</span>
-              <span id="pof-hud-total-att" class="result-val text-amber">-- dB</span>
-              <span class="result-sub">10 &middot; log10(P_in / P_out)</span>
-            </div>
-          </div>
-
-          <div class="result-box card-angle">
-            <div class="result-icon icon-angle">
-              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-              </svg>
-            </div>
-            <div class="result-meta">
-              <span class="result-label">Attenuation Rate (&alpha;)</span>
-              <span id="pof-hud-alpha" class="result-val text-green">-- dB/km</span>
-              <span class="result-sub">(1000 / L_m) &middot; A_dB</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. WORKSTATION: CHALLENGES, OBSERVATIONS & TELEMETRY -->
-      <section class="lab-workstation-container pof-workstation-container">
-        <!-- 4.1 PLASTIC OPTICAL FIBER MASTERY CHALLENGES -->
-        <div class="workstation-card challenges-card" id="pof-challenges-card">
-          <div class="workstation-header">
-            <div class="workstation-title-group">
-              <div class="workstation-icon-glow challenge-icon-glow">
-                <svg class="svg-icon svg-icon-md" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2">
-                  <polygon
-                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2">
-                  </polygon>
-                </svg>
-              </div>
+      <div class="fa-workspace">
+        <!-- LEFT COLUMN: OPTICAL BENCH APPARATUS & TELEMETRY -->
+        <div class="fa-main-col">
+          <section class="fa-panel">
+            <div class="fa-panel-heading">
               <div>
-                <h3>Plastic Optical Fiber Mastery Challenges</h3>
-                <p>Complete precision optical telemetry missions to earn XP and advance your Photonics Dossier</p>
+                <h2>Dual-Rail Optical Attenuation Bench (Right-to-Left Signal Path)</h2>
+                <span>Laser Source (Right) &rarr; Launch Coupler &rarr; Buffer-Jacketed Fibre &amp; Mandrel &rarr; Photodetector &amp; Digital Meter (Left)</span>
+              </div>
+              <div class="fa-panel-tools">
+                <button type="button" id="pof-btn-fit-view" class="fa-mobile-view-btn">Fit View</button>
               </div>
             </div>
-            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-              <div class="challenge-xp-badge">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
-                <span id="pof-challenges-completed-count">0 / 6 Complete</span>
-                <span class="xp-separator">&bull;</span>
-                <span id="pof-user-total-challenge-xp" class="xp-highlight">+0 XP</span>
-              </div>
-              <button type="button" class="btn btn-secondary btn-sm" id="pof-btn-reset-exp">
-                Reset Apparatus
-              </button>
-            </div>
-          </div>
 
-          <!-- Challenges 3-Column Responsive Grid -->
-          <div class="challenges-grid" id="pof-challenges-grid">
-            <!-- Dynamically populated -->
-          </div>
-          <!-- Hidden fallback list for backwards compatibility -->
-          <div class="pof-challenges-list hidden" id="pof-challenges-list"></div>
+            <div class="fa-canvas-box" id="pof-bench-wrap">
+              <canvas id="pof-bench-canvas" width="940" height="400" aria-label="Interactive Optical Fibre Attenuation Bench"></canvas>
+            </div>
+
+            <div class="fa-action-strip">
+              <div class="fa-action-buttons">
+                <button type="button" id="pof-btn-measure" class="fa-control-btn primary">Measure P_out</button>
+                <button type="button" id="pof-btn-zero" class="fa-control-btn">Zero Reference</button>
+                <button type="button" id="pof-btn-hold" class="fa-control-btn">Hold Reading</button>
+                <button type="button" id="pof-btn-record-obs" class="fa-control-btn primary">Record Observation</button>
+              </div>
+              <span class="fa-helper-note">Tip: Click Laser Switch, FC Coupler, or Digital Meter buttons directly on the bench.</span>
+            </div>
+
+            <div class="fa-meter-strip">
+              <div class="fa-meter-cell">
+                <span>Source Power P_in</span>
+                <strong id="pof-strip-pin">1.0000 mW</strong>
+              </div>
+              <div class="fa-meter-cell">
+                <span>Detected Power P_out</span>
+                <strong id="pof-strip-pout">0.5012 mW</strong>
+              </div>
+              <div class="fa-meter-cell">
+                <span>Total Attenuation</span>
+                <strong id="pof-strip-loss">3.000 dB</strong>
+              </div>
+              <div class="fa-meter-cell">
+                <span>Attenuation Coeff. &alpha;</span>
+                <strong id="pof-strip-alpha">3.000 dB/km</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- 10-CARD EXPERIMENTAL TELEMETRY DASHBOARD -->
+          <section class="fa-panel">
+            <div class="fa-panel-heading">
+              <div>
+                <h2>Optical Power &amp; Attenuation Dashboard</h2>
+                <span>Real-time SI forward &amp; inverse calculations across linear (mW) and logarithmic (dBm, dB) domains</span>
+              </div>
+            </div>
+
+            <div class="fa-results-grid">
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Input Power P_in</span>
+                <strong class="kpi-val" id="pof-kpi-pin">1.0000 mW</strong>
+                <small class="kpi-sub" id="pof-kpi-plaunch">Launched: 1.0000 mW</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Output Power P_out</span>
+                <strong class="kpi-val" id="pof-kpi-pout">0.5012 mW</strong>
+                <small class="kpi-sub">Photodetector reading</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Input Level (dBm)</span>
+                <strong class="kpi-val" id="pof-kpi-indbm">0.000 dBm</strong>
+                <small class="kpi-sub">10 log10(P_in / 1 mW)</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Output Level (dBm)</span>
+                <strong class="kpi-val" id="pof-kpi-outdbm">-3.000 dBm</strong>
+                <small class="kpi-sub">10 log10(P_out / 1 mW)</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Total Loss A(dB)</span>
+                <strong class="kpi-val" id="pof-kpi-loss">3.0000 dB</strong>
+                <small class="kpi-sub" id="pof-kpi-loss-scope">Pure intrinsic fibre loss</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Attenuation Coeff. &alpha;</span>
+                <strong class="kpi-val" id="pof-kpi-alpha">3.000 dB/km</strong>
+                <small class="kpi-sub">Configurable model &alpha;</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Transmission</span>
+                <strong class="kpi-val" id="pof-kpi-trans">50.12%</strong>
+                <small class="kpi-sub">(P_out / P_in) &times; 100%</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Power Loss %</span>
+                <strong class="kpi-val" id="pof-kpi-ploss-pct">49.88%</strong>
+                <small class="kpi-sub">(1 &minus; P_out / P_in) &times; 100%</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Fibre Length L</span>
+                <strong class="kpi-val" id="pof-kpi-len">1.00 km</strong>
+                <small class="kpi-sub">Span 0.10 to 10.00 km</small>
+              </div>
+              <div class="fa-kpi-card">
+                <span class="kpi-label">Extrinsic Loss</span>
+                <strong class="kpi-val" id="pof-kpi-extra">0.000 dB</strong>
+                <small class="kpi-sub">Conn + Coup + Bend</small>
+              </div>
+            </div>
+
+            <!-- CUTBACK METHOD COMPARISON BAR -->
+            <div id="pof-cutback-bar" class="fa-cutback-bar hidden">
+              <div class="fa-cb-item">
+                <span>Long Fibre L_long</span>
+                <strong id="pof-cb-llong">1.00 km</strong>
+              </div>
+              <div class="fa-cb-item">
+                <span>Short Fibre L_short</span>
+                <strong id="pof-cb-lshort">0.20 km</strong>
+              </div>
+              <div class="fa-cb-item">
+                <span>Captured P_long</span>
+                <strong id="pof-cb-plong">Not captured</strong>
+              </div>
+              <div class="fa-cb-item">
+                <span>Captured P_short</span>
+                <strong id="pof-cb-pshort">Not captured</strong>
+              </div>
+              <div class="fa-cb-item">
+                <span>Cutback &Delta;L</span>
+                <strong id="pof-cb-dl">0.800 km</strong>
+              </div>
+              <div class="fa-cb-item">
+                <span>Cutback &alpha;</span>
+                <strong id="pof-cb-alpha">Capture L_long &amp; L_short</strong>
+              </div>
+            </div>
+          </section>
         </div>
 
-        <!-- 4.2 OBSERVATIONS LOGBOOK & TELEMETRY TABLE -->
-        <div class="workstation-card observations-card" id="pof-obs-card">
-          <div class="workstation-header">
-            <div class="workstation-title-group">
-              <div class="workstation-icon-glow obs-icon-glow">
-                <svg class="svg-icon svg-icon-md" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="16" y1="13" x2="8" y2="13"></line>
-                  <line x1="16" y1="17" x2="8" y2="17"></line>
-                </svg>
-              </div>
+        <!-- RIGHT COLUMN: CONTROLS PANEL -->
+        <aside class="fa-side-col">
+          <section class="fa-panel">
+            <div class="fa-panel-heading">
               <div>
-                <h3>Optical Fiber Attenuation Observations</h3>
-                <p>Documented readings of fiber length L, incident power P_in, output power P_out, and computed &alpha;
+                <h2>Laboratory Controls</h2>
+                <span>Source, Fibre Link, Bend Fixture &amp; Meter Settings</span>
+              </div>
+            </div>
+
+            <!-- 5A. OPTICAL SOURCE CONTROLS -->
+            <div class="fa-field-group">
+              <div class="fa-field-header">
+                <span class="fa-sec-tag">1. Source Wavelength (<span style="text-transform:none;">&lambda;</span>)</span>
+                <span class="fa-val-badge" id="pof-val-wl">650 nm</span>
+              </div>
+              <div class="fa-input-row">
+                <input type="range" id="pof-wl-slider" class="fa-slider" min="400" max="700" step="1" value="650" aria-label="Laser Wavelength nm" />
+                <input type="number" id="pof-wl-input" class="fa-num-input" min="400" max="700" step="1" value="650" aria-label="Laser Wavelength Numeric Input" />
+              </div>
+              <div class="fa-presets-bar">
+                <button type="button" class="fa-chip-btn pof-wl-preset-btn" data-wl="450">450 nm</button>
+                <button type="button" class="fa-chip-btn pof-wl-preset-btn" data-wl="532">532 nm</button>
+                <button type="button" class="fa-chip-btn pof-wl-preset-btn" data-wl="589">589 nm</button>
+                <button type="button" class="fa-chip-btn pof-wl-preset-btn active" data-wl="650">650 nm</button>
+                <button type="button" class="fa-chip-btn pof-wl-preset-btn" data-wl="660">660 nm</button>
+              </div>
+            </div>
+
+            <div class="fa-field-group">
+              <div class="fa-field-header">
+                <span class="fa-sec-tag">2. Input Optical Power (P_in)</span>
+                <span class="fa-val-badge" id="pof-val-source-power">1.00 mW</span>
+              </div>
+              <div class="fa-input-row">
+                <input type="range" id="pof-source-power-slider" class="fa-slider" min="0.1" max="10" step="0.1" value="1.0" aria-label="Input Optical Power mW" />
+                <input type="number" id="pof-source-power-input" class="fa-num-input" min="0.1" max="10" step="0.1" value="1.00" aria-label="Input Power Numeric Input" />
+              </div>
+            </div>
+
+            <!-- 5B. OPTICAL FIBRE LINK CONTROLS -->
+            <div class="fa-field-group">
+              <div class="fa-field-header">
+                <span class="fa-sec-tag">3. Fibre Length (L)</span>
+                <span class="fa-val-badge" id="pof-display-length">1.00 km</span>
+              </div>
+              <div class="fa-input-row">
+                <input type="range" id="pof-length-slider" class="fa-slider" min="0.1" max="10" step="0.05" value="1.0" aria-label="Fibre Length km" />
+                <input type="number" id="pof-length-input" class="fa-num-input" min="0.1" max="10" step="0.05" value="1.00" aria-label="Fibre Length Numeric Input" />
+              </div>
+            </div>
+
+            <div class="fa-field-group">
+              <div class="fa-field-header">
+                <span class="fa-sec-tag">4. Attenuation Coefficient (<span style="text-transform:none;">&alpha;</span>)</span>
+                <span class="fa-val-badge" id="pof-val-alpha">3.0 dB/km (Model)</span>
+              </div>
+              <div class="fa-input-row">
+                <input type="range" id="pof-alpha-slider" class="fa-slider" min="0.1" max="100" step="0.1" value="3.0" aria-label="Attenuation Coefficient dB per km" />
+                <input type="number" id="pof-alpha-input" class="fa-num-input" min="0.1" max="100" step="0.1" value="3.0" aria-label="Attenuation Coefficient Numeric Input" />
+              </div>
+              <p class="fa-helper-note">User-adjustable laboratory model parameter (not fixed to one commercial glass/POF datasheet).</p>
+            </div>
+
+            <div class="fa-field-group">
+              <div class="fa-field-header">
+                <span class="fa-sec-tag">5. Connector &amp; Coupling Losses</span>
+                <span class="fa-val-badge"><span id="pof-val-conn">0.00 dB</span> / <span id="pof-val-coup">0.00 dB</span></span>
+              </div>
+              <div class="fa-sub-grid">
+                <div>
+                  <label class="fa-helper-note" for="pof-conn-input">Connector Loss (dB, 0&ndash;5)</label>
+                  <input type="number" id="pof-conn-input" class="fa-num-input" min="0" max="5" step="0.05" value="0.00" />
+                </div>
+                <div>
+                  <label class="fa-helper-note" for="pof-coup-input">Coupling Loss (dB, 0&ndash;5)</label>
+                  <input type="number" id="pof-coup-input" class="fa-num-input" min="0" max="5" step="0.05" value="0.00" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 5C. BEND LOSS CONTROLS -->
+            <div class="fa-field-group">
+              <div class="fa-field-header">
+                <span class="fa-sec-tag">6. Bending &amp; Mandrel Fixture</span>
+                <span class="fa-val-badge" id="pof-val-bend-loss">0.00 dB (0 bends)</span>
+              </div>
+              <div class="fa-presets-bar">
+                <button type="button" class="fa-chip-btn pof-bend-cfg-btn active" data-cfg="straight">Straight Fibre</button>
+                <button type="button" class="fa-chip-btn pof-bend-cfg-btn" data-cfg="bent">Bent (Mandrel)</button>
+              </div>
+              <div class="fa-field-header" style="margin-top:8px;">
+                <span class="fa-helper-note">Mandrel Radius</span>
+                <span class="fa-val-badge" id="pof-val-bend-radius">50 mm</span>
+              </div>
+              <div class="fa-input-row">
+                <input type="range" id="pof-bend-radius-slider" class="fa-slider" min="5" max="100" step="1" value="50" aria-label="Bend Radius mm" />
+              </div>
+              <div class="fa-sub-grid">
+                <div>
+                  <label class="fa-helper-note" for="pof-bend-count-input">Number of Bends (0&ndash;10)</label>
+                  <input type="number" id="pof-bend-count-input" class="fa-num-input" min="0" max="10" step="1" value="0" />
+                </div>
+                <div>
+                  <label class="fa-helper-note" for="pof-bend-loss-input">Explicit Bend Loss (dB, 0&ndash;15)</label>
+                  <input type="number" id="pof-bend-loss-input" class="fa-num-input" min="0" max="15" step="0.1" value="0.00" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 5D. MEASUREMENT MODE & DIGITAL METER UNIT -->
+            <div class="fa-field-group">
+              <div class="fa-field-header">
+                <span class="fa-sec-tag">7. Method &amp; Power Meter Unit</span>
+              </div>
+              <div class="fa-presets-bar" style="margin-bottom:8px;">
+                <button type="button" class="fa-chip-btn pof-method-btn active" data-method="direct">Direct Method</button>
+                <button type="button" class="fa-chip-btn pof-method-btn" data-method="cutback">Cutback Method</button>
+              </div>
+              <select id="pof-unit-select" class="fa-select" aria-label="Optical Power Meter Display Unit">
+                <option value="auto">Auto Range (mW / uW / nW)</option>
+                <option value="mW">Milliwatts (mW)</option>
+                <option value="uW">Microwatts (uW)</option>
+                <option value="nW">Nanowatts (nW)</option>
+              </select>
+
+              <div id="pof-cutback-controls" class="hidden" style="margin-top:10px;">
+                <div class="fa-sub-grid">
+                  <button type="button" id="pof-btn-cap-long" class="fa-control-btn primary">Capture L_long</button>
+                  <button type="button" id="pof-btn-cap-short" class="fa-control-btn primary">Capture L_short</button>
+                </div>
+                <p class="fa-helper-note" style="margin-top:6px;">
+                  1) Set long length L_long &amp; click Capture L_long. 2) Reduce length to L_short (keeping launch coupling unchanged) &amp; click Capture L_short.
                 </p>
               </div>
             </div>
-            <div class="obs-actions-group">
-              <button type="button" id="pof-btn-record-obs" class="btn-obs-action btn-obs-record"
-                title="Capture and Record Current Reading into Observation Table">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="16" y1="13" x2="8" y2="13"></line>
-                  <line x1="16" y1="17" x2="8" y2="17"></line>
-                </svg>
-                Record Observation
-              </button>
-              <button type="button" id="pof-btn-export-pdf" class="btn-obs-action btn-obs-export-pdf"
-                title="Export Official PhysiX Lab Report (PDF)">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="16" y1="13" x2="8" y2="13"></line>
-                  <line x1="16" y1="17" x2="8" y2="17"></line>
-                </svg>
-                Export PDF
-              </button>
-              <button type="button" id="pof-btn-clear-obs" class="btn-obs-action btn-obs-clear"
-                title="Clear All Recorded Observations">
-                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                </svg>
-                Clear Observations
-              </button>
-              <span class="obs-count-pill" id="pof-obs-count-badge">0 Readings</span>
-            </div>
-          </div>
+          </section>
+        </aside>
+      </div>
 
-          <!-- Summary Statistics Bar -->
-          <div class="of-stats-summary-bar">
-            <div class="of-stat-item">
-              <span class="of-stat-lbl">Mean Attenuation Rate (&alpha;)</span>
-              <strong id="pof-mean-alpha" class="of-stat-val text-cyan">--</strong>
-            </div>
-            <div class="of-stat-item">
-              <span class="of-stat-lbl">Incident Reference (P_in)</span>
-              <strong id="pof-stat-pin" class="of-stat-val text-purple">--</strong>
-            </div>
-            <div class="of-stat-item">
-              <span class="of-stat-lbl">Selected Fiber Length (L)</span>
-              <strong id="pof-stat-len" class="of-stat-val text-green">5.0 m</strong>
-            </div>
-            <div class="of-stat-item">
-              <span class="of-stat-lbl">PMMA Core Benchmark</span>
-              <strong class="of-stat-val">180 dB/km</strong>
-            </div>
-          </div>
-
-          <!-- Observation Table Wrapper & Empty State -->
-          <div class="obs-table-wrapper">
-            <div id="pof-obs-empty" class="obs-empty-state">
-              <div class="obs-empty-icon">
-                <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="12" y1="8" x2="12" y2="12"></line>
-                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                </svg>
-              </div>
-              <h4>No Optical Fiber Readings Recorded</h4>
-              <p>Power on the 650 nm source, measure power in Reference and POF Output modes, then click <strong>"Record
-                  Observation"</strong> to log data.</p>
-            </div>
-
-            <div class="obs-table-container">
-              <table class="obs-table" id="pof-obs-table">
-                <thead>
-                  <tr>
-                    <th>S. No.</th>
-                    <th>Fiber Length (m)</th>
-                    <th>Input Power (mW)</th>
-                    <th>Output Power (mW)</th>
-                    <th>Total Loss (dB)</th>
-                    <th>Attenuation &alpha; (dB/km)</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="pof-obs-tbody">
-                  <!-- Dynamically populated -->
-                </tbody>
-              </table>
-            </div>
+      <!-- SECTION 7: SCIENTIFIC GRAPHS (THREE LIVE PLOTS) -->
+      <section class="fa-panel">
+        <div class="fa-panel-heading">
+          <div>
+            <h2>Optical Attenuation Characteristics &amp; Graphs</h2>
+            <span>Live physics-driven curves showing exponential decay, linear decibel attenuation, and output-vs-input linearity</span>
           </div>
         </div>
-
-        <!-- 4.3 TELEMETRY GRAPH & LOSS INTERPRETATION GRID -->
-        <div class="pof-analysis-grid">
-          <!-- Telemetry Graph Card -->
-          <div class="workstation-card pof-graph-card" id="pof-telemetry-graph-card">
-            <div class="workstation-header" style="margin-bottom:12px; padding-bottom:8px;">
-              <div class="workstation-title-group">
-                <div class="workstation-icon-glow"
-                  style="background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35);">
-                  <svg class="svg-icon svg-icon-md" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2">
-                    <line x1="18" y1="20" x2="18" y2="10"></line>
-                    <line x1="12" y1="20" x2="12" y2="4"></line>
-                    <line x1="6" y1="20" x2="6" y2="14"></line>
-                  </svg>
-                </div>
-                <div>
-                  <h3>Dynamic Telemetry Graph</h3>
-                  <p>Attenuation decay and power transmission telemetry</p>
-                </div>
-              </div>
-              <div class="pof-graph-tabs">
-                <button type="button" class="btn btn-sm active" id="pof-graph-tab-power">P_out vs Length</button>
-                <button type="button" class="btn btn-sm" id="pof-graph-tab-att">Attenuation vs Length</button>
-              </div>
-            </div>
-            <div class="pof-graph-canvas-container">
-              <canvas id="pof-graph-canvas" width="600" height="280"></canvas>
-            </div>
+        <div class="fa-graphs-grid">
+          <div class="fa-graph-card">
+            <h3>Output Power vs. Fibre Length</h3>
+            <p>Exponential attenuation curve P_out(L) = P_launch &times; 10^(&minus;&alpha;L/10); marker tracks current operating point.</p>
+            <canvas id="pof-graph-power-length" width="440" height="285" aria-label="Output Power versus Fibre Length graph"></canvas>
           </div>
-
-          <!-- Physical Loss Interpretation Card -->
-          <div class="workstation-card pof-interp-card" id="pof-interp-card">
-            <div class="workstation-header" style="margin-bottom:12px; padding-bottom:8px;">
-              <div class="workstation-title-group">
-                <div class="workstation-icon-glow"
-                  style="background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.35);">
-                  <svg class="svg-icon svg-icon-md" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                  </svg>
-                </div>
-                <div>
-                  <h3>Loss Mechanisms Analysis</h3>
-                  <p>Waveguide scattering &amp; absorption verification</p>
-                </div>
-              </div>
-            </div>
-            <div class="pof-interp-content">
-              <p class="pof-interp-prompt">
-                <strong>Laboratory Analysis Question:</strong> Which of the following statements correctly accounts for
-                the observed optical power loss along the plastic optical fiber?
-              </p>
-              <div class="pof-interp-options">
-                <button type="button" class="pof-interp-opt-btn" data-correct="false">
-                  A. Attenuation is entirely independent of fiber length; loss only occurs at the photodetector surface.
-                </button>
-                <button type="button" class="pof-interp-opt-btn" data-correct="true">
-                  B. Attenuation increases exponentially with fiber length due to intrinsic Rayleigh scattering and C-H
-                  absorption, compounded by coupling misalignment and bending radiation loss.
-                </button>
-                <button type="button" class="pof-interp-opt-btn" data-correct="false">
-                  C. Output power increases with fiber length because core reflections amplify light intensity along the
-                  waveguide.
-                </button>
-              </div>
-              <div class="pof-interp-feedback" id="pof-interp-feedback">
-                Select an interpretation option to verify physical understanding.
-              </div>
-            </div>
+          <div class="fa-graph-card">
+            <h3>Total Attenuation vs. Fibre Length</h3>
+            <p>Linear dB slope &alpha; (dB/km) with y-intercept equal to connector + coupling + bend losses.</p>
+            <canvas id="pof-graph-loss-length" width="440" height="285" aria-label="Total Loss in dB versus Fibre Length graph"></canvas>
+          </div>
+          <div class="fa-graph-card">
+            <h3>Output Power vs. Input Power</h3>
+            <p>Linear proportionality P_out = T &middot; P_in at fixed attenuation L and extrinsic loss.</p>
+            <canvas id="pof-graph-pin-pout" width="440" height="285" aria-label="Output Power versus Input Power graph"></canvas>
           </div>
         </div>
       </section>
-    </main>
+
+      <!-- SECTION 8: OBSERVATION LOGBOOK -->
+      <section class="fa-panel">
+        <div class="fa-panel-heading">
+          <div>
+            <h2>Observation Table &amp; Lab Exports</h2>
+            <span>Record systematic measurements across fibre lengths, wavelengths, and bend states</span>
+          </div>
+          <div class="fa-table-tools">
+            <span class="fa-val-badge" id="pof-obs-count-badge">0 Records</span>
+            <button type="button" id="pof-btn-export-csv" class="fa-btn">Export CSV</button>
+            <button type="button" id="pof-btn-export-pdf" class="fa-btn fa-btn-primary">Export PDF Report</button>
+            <button type="button" id="pof-btn-clear-obs" class="fa-btn">Clear Log</button>
+          </div>
+        </div>
+
+        <div id="pof-obs-empty-state" class="fa-empty-state">
+          No observations logged yet. Adjust fibre parameters, click <strong>Measure P_out</strong>, and click <strong>Record Observation</strong> to build your lab table.
+        </div>
+
+        <div class="fa-table-wrap">
+          <table id="pof-obs-table" class="fa-table hidden">
+            <thead>
+              <tr>
+                <th>Obs #</th>
+                <th>Wavelength</th>
+                <th>Length</th>
+                <th>P_in</th>
+                <th>P_out</th>
+                <th>Input (dBm)</th>
+                <th>Output (dBm)</th>
+                <th>Total Loss</th>
+                <th>Coeff. &alpha;</th>
+                <th>Trans. %</th>
+                <th>Bend Loss</th>
+                <th>Remarks</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="pof-obs-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- EXPERIMENTAL CHALLENGES -->
+      <section class="fa-panel">
+        <div class="fa-panel-heading">
+          <div>
+            <h2>Interactive Experimental Challenges</h2>
+            <span>Verify attenuation principles directly on the optical bench to earn laboratory mastery XP</span>
+          </div>
+        </div>
+        <div id="pof-challenges-grid" class="fa-challenges-grid"></div>
+      </section>
+
+      <!-- SECTION 9 & 11: GUIDED 15-STEP WORKFLOW & EDUCATIONAL LAB MANUAL -->
+      <section class="fa-panel">
+        <div class="fa-panel-heading">
+          <div>
+            <h2>Guided Laboratory Procedure &amp; Theoretical Reference</h2>
+            <span>Step-by-step experimental protocol, Beer-Lambert decibel theory, Cutback derivation, applications, and lab precautions</span>
+          </div>
+        </div>
+
+        <div class="fa-theory-grid">
+          <div class="fa-theory-box">
+            <h3>15-Step Experimental Workflow</h3>
+            <ol class="fa-steps-list">
+              <li>Switch the Semiconductor Laser Source ON and inspect beam emission.</li>
+              <li>Select the operating wavelength (e.g., 650 nm red, 532 nm green, or 450 nm blue).</li>
+              <li>Set the input source power $P_{\text{in}}$ (e.g., $1.00\text{ mW} = 0.00\text{ dBm}$).</li>
+              <li>Select the optical fibre length $L$ (between $0.10\text{ km}$ and $10.00\text{ km}$).</li>
+              <li>Verify or adjust the configurable model attenuation coefficient $\alpha$ (dB/km).</li>
+              <li>Observe laser light launching into the FC connector coupler across the bench gap.</li>
+              <li>Inspect the Digital Optical Power Meter reading $P_{\text{out}}$ in mW/uW/nW and dBm.</li>
+              <li>Verify that intrinsic link attenuation obeys $A_{\text{fibre}} = \alpha L$.</li>
+              <li>Record the reading in the Observation Table using <strong>Record Observation</strong>.</li>
+              <li>Change the fibre length (e.g., $0.5$, $1.0$, $2.0$, $3.0\text{ km}$) and repeat measurements.</li>
+              <li>Add connector or coupling losses ($0$ to $5\text{ dB}$) and verify total link insertion loss rises while fibre-only $\alpha$ cancels in Cutback mode.</li>
+              <li>Switch to <strong>Bent (Mandrel)</strong> configuration, apply explicit bend loss ($0$ to $15\text{ dB}$), and observe the radiation drop in $P_{\text{out}}$.</li>
+              <li>Return to Straight mode and switch to <strong>Cutback Method</strong>.</li>
+              <li>Capture $P_{\text{long}}$ at $L_{\text{long}}$ and $P_{\text{short}}$ at $L_{\text{short}}$ without disturbing the launch coupling.</li>
+              <li>Inspect all three live plots, verify Cutback $\alpha = \frac{10}{L_{\text{long}}-L_{\text{short}}}\log_{10}\left(\frac{P_{\text{short}}}{P_{\text{long}}}\right)$, and export your CSV/PDF lab report.</li>
+            </ol>
+          </div>
+
+          <div class="fa-theory-box">
+            <h3>Aim, Principle &amp; Governing Equations</h3>
+            <p><strong>Aim:</strong> To measure optical power attenuation in an optical fibre and determine the attenuation coefficient $\alpha$ (in dB/km) using the Direct Power Measurement and Cutback methods.</p>
+            <p><strong>Principle:</strong> As monochromatic light propagates through an optical waveguide, optical power decays exponentially with distance due to Rayleigh scattering, material absorption, and extrinsic connector/coupling/bend losses.</p>
+            <div class="fa-formula">
+              $$A_{\text{dB}} = 10\log_{10}\!\left(\frac{P_{\text{in}}}{P_{\text{out}}}\right), \qquad \alpha = \frac{A_{\text{dB}}}{L_{\text{km}}}\;[\text{dB/km}]$$
+              $$P_{\text{out}} = P_{\text{in}}\cdot 10^{-A_{\text{total}}/10}, \qquad P_{\text{dBm}} = 10\log_{10}\!\left(\frac{P_{\text{mW}}}{1\text{ mW}}\right)$$
+              $$\alpha_{\text{cutback}} = \frac{10}{L_{\text{long}} - L_{\text{short}}}\log_{10}\!\left(\frac{P_{\text{short}}}{P_{\text{long}}}\right)$$
+            </div>
+            <p>When fixed connector, launch-coupling, and bend losses exist, a single-length Direct reading gives <em>link insertion loss</em> $A_{\text{total}} = \alpha L + A_{\text{conn}} + A_{\text{coup}} + A_{\text{bend}}$, whereas the Cutback Method cancels input coupling loss cleanly.</p>
+          </div>
+
+          <div class="fa-theory-box">
+            <h3>Applications &amp; Laboratory Precautions</h3>
+            <p><strong>Applications:</strong></p>
+            <ul>
+              <li>Long-haul optical telecommunications link budgeting and repeater spacing design.</li>
+              <li>Optical Time-Domain Reflectometry (OTDR) link health validation and splice audit.</li>
+              <li>Fibre-optic sensor systems (strain, temperature, bend transducers) and FTTH access networks.</li>
+            </ul>
+            <p style="margin-top:8px;"><strong>Precautions:</strong></p>
+            <ul>
+              <li>Never look directly into an active laser output port or un-terminated optical connector.</li>
+              <li>Keep FC connectors clean and aligned on the dual-rail optical bench to avoid artificial coupling loss.</li>
+              <li>Do not alter laser output or launch alignment between $L_{\text{long}}$ and $L_{\text{short}}$ captures during the Cutback experiment.</li>
+              <li>Maintain bend radii larger than the critical macrobend limit during baseline straight measurements.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
   </div><!-- /#exp-pof-attenuation-section -->
 
   <!-- =====================================
@@ -6626,281 +6509,248 @@
        ULTRASONIC SENSOR (UDM) COMPONENT MARKUP
        ========================================== -->
   <div id="exp-ultrasonic-sensor-section" class="exp-section-wrapper hidden">
-    <div class="simulation-container">
-      <!-- 1. Workstation Header -->
-      <div class="workstation-header-card">
-        <div class="header-content-left">
-          <h2 class="workstation-title">
-            <span class="title-grad">Ultrasonic Sensor (UDM)</span> — Distance Calibration Laboratory
-          </h2>
-          <p class="workstation-subtitle">Analyze acoustic transducer time-of-flight, wave propagation, and pulse distance calibration</p>
+    <div class="udm-shell">
+      <header class="udm-panel udm-lab-header" style="flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+        <div>
+          <span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;font:800 11px 'JetBrains Mono',monospace;">EXP-10 &bull; ACOUSTIC TRANSDUCERS</span>
+          <h1 style="margin:6px 0 3px;font-size:21px;font-weight:800;color:#0f172a;">Ultrasonic Sensor (UDM) Distance Calibration Laboratory</h1>
+          <p class="udm-helper">Determine target distance $d = \frac{v \cdot t}{2}$ via HC-SR04 40 kHz pulse-echo time-of-flight and air-temperature sound velocity.</p>
         </div>
-        <div class="workstation-actions-right">
-          <div class="udm-status-pill" title="Hardware Transceiver Ready">
-            <span class="status-beacon"></span>
-            <span>40 kHz TRANSDUCER ACTIVE</span>
+        <div class="udm-action-bar">
+          <button type="button" class="udm-btn" data-tour-exp="ultrasonic-sensor">Guided Experiment</button>
+        </div>
+      </header>
+      <div class="udm-stage-grid" id="udm-stage-root">
+        <!-- LEFT: APPARATUS BENCH & OSCILLOSCOPE -->
+        <div class="udm-panel" id="udm-left-stage">
+          <div class="udm-panel-head">
+            <h3>HC-SR04 Ultrasonic Time-of-Flight Bench</h3>
+            <span class="udm-status-pill" id="udm-top-status-pill">40 kHz • 50.0 cm</span>
           </div>
-        </div>
-      </div>
 
-      <!-- 2. Simulation Viewports Card (Dual Canvas & Live Telemetry Strip) -->
-      <div class="workstation-sub-card udm-viewports-card">
-        <div class="udm-canvases-container">
-          <!-- Canvas 1: Acoustic Rail Bench -->
-          <div class="udm-canvas-box udm-bench-box">
-            <div class="canvas-header-tag">
-              <span class="tag-dot cyan"></span> Acoustic Propagation Rail &amp; Movable Reflector Target
+          <div class="udm-canvases-grid">
+            <div class="udm-canvas-box">
+              <div class="udm-canvas-tag">TX/RX Module (VCC, TRIG, ECHO, GND), MCU Timer &amp; Movable Target (Drag along rail)</div>
+              <canvas id="udm-bench-canvas" width="920" height="300" aria-label="Ultrasonic Time-of-Flight Apparatus Bench"></canvas>
             </div>
-            <canvas id="udm-bench-canvas" width="760" height="260"></canvas>
-          </div>
-
-          <!-- Canvas 2: Oscilloscope & Timing Trace -->
-          <div class="udm-canvas-box udm-osc-box">
-            <div class="canvas-header-tag">
-              <span class="tag-dot green"></span> Digital Storage Oscilloscope (CH1: Trig • CH2: Echo)
+            <div class="udm-canvas-box">
+              <div class="udm-canvas-tag">Digital Timing Oscilloscope (CH1: TRIG • CH2: ECHO Pulse Width)</div>
+              <canvas id="udm-osc-canvas" width="440" height="270" aria-label="Trigger and Echo Timing Oscilloscope"></canvas>
             </div>
-            <canvas id="udm-osc-canvas" width="340" height="340"></canvas>
+          </div>
+
+          <div class="udm-action-bar">
+            <button type="button" class="udm-btn primary" id="udm-btn-trigger-ping">Measure Distance (Pulse)</button>
+            <button type="button" class="udm-btn active" id="udm-btn-continuous-ping">Continuous: ON</button>
+            <button type="button" class="udm-btn" id="udm-btn-pause-anim">Pause Wave</button>
+            <button type="button" class="udm-btn" id="udm-btn-record-deck">Record Reading</button>
+            <button type="button" class="udm-btn" id="udm-btn-calibrate-reset">Reset Baseline</button>
           </div>
         </div>
 
-        <!-- Digital Telemetry Strip -->
-        <div class="udm-telemetry-strip">
-          <div class="udm-telemetry-item">
-            <span class="udm-t-label">Echo Time-of-Flight ($t$)</span>
-            <span class="udm-t-val" id="udm-hud-tof">--</span>
+        <!-- RIGHT: FULL CONTROLS CONTAINER (REORGANIZED BY SIMULATION MODE INTO BASIC + ADVANCED) -->
+        <aside class="udm-panel" id="udm-controls-container">
+          <div class="udm-panel-head">
+            <h3>Controls &amp; Sensor Parameters</h3>
           </div>
-          <div class="udm-telemetry-item">
-            <span class="udm-t-label">Sound Velocity ($v$)</span>
-            <span class="udm-t-val" id="udm-hud-speed">--</span>
-          </div>
-          <div class="udm-telemetry-item">
-            <span class="udm-t-label">Target Distance ($d_{\text{ref}}$)</span>
-            <span class="udm-t-val" id="udm-hud-ref-dist">--</span>
-          </div>
-          <div class="udm-telemetry-item">
-            <span class="udm-t-label">Calculated Dist ($d_{\text{meas}}$)</span>
-            <span class="udm-t-val" id="udm-hud-meas-dist">--</span>
-          </div>
-          <div class="udm-telemetry-item">
-            <span class="udm-t-label">Error %</span>
-            <span class="udm-t-val" id="udm-hud-error">--</span>
-          </div>
-        </div>
-      </div>
 
-      <!-- 3. Interactive Transducer & Environmental Control Console (Swapped to upper position) -->
-      <div class="workstation-sub-card udm-deck-card">
-        <div class="sub-card-header">
-          <h3>
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-              <line x1="8" y1="21" x2="16" y2="21"></line>
-              <line x1="12" y1="17" x2="12" y2="21"></line>
-            </svg>
-            Interactive Transducer &amp; Environmental Control Console
-          </h3>
-        </div>
-
-        <div class="udm-deck-grid">
-          <!-- Col 1: Target Distance Slider & Presets -->
-          <div class="deck-group">
-            <div class="group-label-row">
+          <!-- BASIC CONTROL 1: Target Distance -->
+          <div class="udm-field" id="udm-ctrl-dist">
+            <div class="udm-field-top">
               <label for="udm-slider-dist">Target Distance ($d_{\text{ref}}$)</label>
-              <span class="val-pill" id="udm-val-dist">50.0 cm</span>
+              <span class="udm-val-pill" id="udm-val-dist">50.0 cm</span>
             </div>
-            <input type="range" id="udm-slider-dist" min="5.0" max="300.0" step="0.5" value="50.0">
-            <div class="pill-presets-row">
-              <button type="button" class="pill-btn" id="udm-preset-10">10cm</button>
-              <button type="button" class="pill-btn" id="udm-preset-30">30cm</button>
-              <button type="button" class="pill-btn active-pill" id="udm-preset-50">50cm</button>
-              <button type="button" class="pill-btn" id="udm-preset-100">100cm</button>
-              <button type="button" class="pill-btn" id="udm-preset-150">150cm</button>
-              <button type="button" class="pill-btn" id="udm-preset-200">200cm</button>
-              <button type="button" class="pill-btn" id="udm-preset-250">250cm</button>
+            <div class="udm-input-row">
+              <input type="range" id="udm-slider-dist" min="2" max="400" step="0.5" value="50" />
+              <input type="number" id="udm-input-dist" min="2" max="400" step="0.5" value="50" aria-label="Target Distance cm" />
+            </div>
+            <div class="udm-presets">
+              <button type="button" class="pill-btn" id="udm-preset-10">10 cm</button>
+              <button type="button" class="pill-btn" id="udm-preset-30">30 cm</button>
+              <button type="button" class="pill-btn active-pill" id="udm-preset-50">50 cm</button>
+              <button type="button" class="pill-btn" id="udm-preset-100">100 cm</button>
+              <button type="button" class="pill-btn" id="udm-preset-150">150 cm</button>
+              <button type="button" class="pill-btn" id="udm-preset-200">200 cm</button>
+              <button type="button" class="pill-btn" id="udm-preset-250">250 cm</button>
             </div>
           </div>
 
-          <!-- Col 2: Ambient Temperature Slider -->
-          <div class="deck-group">
-            <div class="group-label-row">
-              <label for="udm-slider-temp">Ambient Air Temperature ($T$)</label>
-              <span class="val-pill" id="udm-val-temp">20.0 °C</span>
+          <!-- BASIC CONTROL 2: Air Temperature -->
+          <div class="udm-field" id="udm-ctrl-temp">
+            <div class="udm-field-top">
+              <label for="udm-slider-temp">Air Temperature ($T$)</label>
+              <span class="udm-val-pill" id="udm-val-temp">20.0 °C</span>
             </div>
-            <input type="range" id="udm-slider-temp" min="-10.0" max="50.0" step="0.5" value="20.0">
-            <p class="deck-hint">Speed of sound in air: $v \approx 331.3 \sqrt{1 + T/273.15}\text{ m/s}$.</p>
+            <div class="udm-input-row">
+              <input type="range" id="udm-slider-temp" min="-20" max="60" step="0.5" value="20" />
+              <input type="number" id="udm-input-temp" min="-40" max="85" step="0.5" value="20" aria-label="Air Temperature C" />
+            </div>
+            <p class="udm-helper">Approximate air model: $v = 331.3 + 0.606\,T\;\text{m/s}$.</p>
           </div>
 
-          <!-- Col 3: Pulse Modes & Actions -->
-          <div class="deck-group deck-group-actions">
-            <div class="group-label-row">
-              <label>Transducer Mode &amp; Ping Controls</label>
-            </div>
-            <div class="deck-actions-stack">
-              <button type="button" class="btn-toggle-source active" id="udm-btn-continuous-ping">Continuous: ON</button>
-              <button type="button" class="btn-align-fringe" id="udm-btn-trigger-ping">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon>
-                </svg>
-                Trigger Single Acoustic Ping
-              </button>
-              <button type="button" class="btn-ctrl-secondary" id="udm-btn-calibrate-reset">
-                Restore Baseline (50cm @ 20°C)
-              </button>
+          <!-- BASIC CONTROL 3: Sensor Power -->
+          <div class="udm-field" id="udm-ctrl-power">
+            <div class="udm-field-top">
+              <label>Module 5 V Excitation Supply</label>
+              <button type="button" class="udm-btn active" id="udm-btn-power">Sensor Power: ON</button>
             </div>
           </div>
-        </div>
 
-        <button type="button" class="btn-record-gradient" id="udm-btn-record-deck">
-          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-            <line x1="10" y1="9" x2="8" y2="9"></line>
-          </svg>
-          RECORD OBSERVATION
-        </button>
+          <!-- ADVANCED 1: Apparatus & Sensor Model -->
+          <div class="udm-field" id="udm-adv-model">
+            <div class="udm-field-top">
+              <label for="udm-select-model">Sensor Hardware Model</label>
+            </div>
+            <select id="udm-select-model">
+              <option value="hcsr04" selected>HC-SR04 Educational Default (40 kHz, 2-400 cm, 8 cycles)</option>
+              <option value="jsn_sr04t">JSN-SR04T Waterproof Transducer (40 kHz, 20-450 cm)</option>
+              <option value="custom">Custom Configurable Module</option>
+            </select>
+            <div class="udm-input-row">
+              <label style="font-size:11.5px;flex:1;" for="udm-input-freq">Frequency (kHz)</label>
+              <input type="number" id="udm-input-freq" min="20" max="100" step="1" value="40" />
+            </div>
+            <div class="udm-input-row">
+              <label style="font-size:11.5px;flex:1;" for="udm-input-min-range">Min Range (cm)</label>
+              <input type="number" id="udm-input-min-range" min="1" max="100" step="1" value="2" />
+            </div>
+            <div class="udm-input-row">
+              <label style="font-size:11.5px;flex:1;" for="udm-input-max-range">Max Range (cm)</label>
+              <input type="number" id="udm-input-max-range" min="50" max="600" step="10" value="400" />
+            </div>
+          </div>
+
+          <!-- ADVANCED 2: Trigger & Timing -->
+          <div class="udm-field" id="udm-adv-timing">
+            <div class="udm-input-row">
+              <label style="font-size:11.5px;flex:1;" for="udm-input-trig-us">Trigger Pulse Duration (us, &ge; 10)</label>
+              <input type="number" id="udm-input-trig-us" min="1" max="200" step="1" value="10" />
+            </div>
+            <div class="udm-input-row">
+              <label style="font-size:11.5px;flex:1;" for="udm-input-timeout-ms">Measurement Timeout (ms)</label>
+              <input type="number" id="udm-input-timeout-ms" min="2" max="60" step="1" value="30.0" />
+            </div>
+            <div class="udm-input-row">
+              <label style="font-size:11.5px;flex:1;" for="udm-input-interval-ms">Ping Interval (ms)</label>
+              <input type="number" id="udm-input-interval-ms" min="300" max="3000" step="100" value="1100" />
+            </div>
+            <div class="udm-input-row">
+              <label style="font-size:11.5px;flex:1;" for="udm-input-avg">Averaging Samples (N)</label>
+              <input type="number" id="udm-input-avg" min="1" max="32" step="1" value="1" />
+            </div>
+          </div>
+
+          <!-- ADVANCED 3: Target Reflectivity & Angle -->
+          <div class="udm-field" id="udm-adv-target">
+            <div class="udm-field-top">
+              <label for="udm-select-surface">Target Material / Presence</label>
+            </div>
+            <select id="udm-select-surface">
+              <option value="metal" selected>Flat Aluminum Plate (100% Reflectivity)</option>
+              <option value="wood">Painted Acrylic / Wood (85% Reflectivity)</option>
+              <option value="cardboard">Textured Cardboard (60% Reflectivity)</option>
+              <option value="foam">Acoustic Absorbent Foam (Low Echo)</option>
+              <option value="none">No Target / Open Space (Echo Timeout)</option>
+            </select>
+            <div class="udm-field-top">
+              <label for="udm-slider-angle">Target Incidence Angle</label>
+              <span class="udm-val-pill" id="udm-val-angle">0°</span>
+            </div>
+            <input type="range" id="udm-slider-angle" min="-50" max="50" step="1" value="0" />
+            <div class="udm-field-top">
+              <label for="udm-slider-noise">Noise / Jitter Std Dev (cm)</label>
+              <span class="udm-val-pill" id="udm-val-noise">0.00 cm</span>
+            </div>
+            <input type="range" id="udm-slider-noise" min="0" max="3" step="0.05" value="0" />
+          </div>
+        </aside>
       </div>
 
-      <!-- 4. Sensor Distance Calibration Curve + Calibration Model Fit Parameters (Swapped to lower position) -->
+      <!-- 9 OUTPUT TELEMETRY CARDS -->
+      <div class="udm-panel">
+        <div class="udm-panel-head">
+          <h3>Live Acoustic &amp; Time-of-Flight Telemetry</h3>
+        </div>
+        <div class="udm-kpi-grid">
+          <div class="udm-kpi-card"><span>Actual Target Distance</span><strong id="udm-hud-ref-dist">50.0 cm</strong></div>
+          <div class="udm-kpi-card"><span>Calculated Distance</span><strong id="udm-hud-meas-dist">50.00 cm</strong></div>
+          <div class="udm-kpi-card"><span>Round-Trip Echo Time</span><strong id="udm-hud-tof">2911.89 us</strong></div>
+          <div class="udm-kpi-card"><span>Speed of Sound</span><strong id="udm-hud-speed">343.42 m/s</strong></div>
+          <div class="udm-kpi-card"><span>Measurement Error</span><strong id="udm-hud-error">0.00%</strong></div>
+          <div class="udm-kpi-card"><span>Burst Frequency</span><strong id="udm-hud-freq">40.0 kHz</strong></div>
+          <div class="udm-kpi-card"><span>Trigger Pulse Width</span><strong id="udm-hud-trig">10 us</strong></div>
+          <div class="udm-kpi-card"><span>Echo Detection</span><strong id="udm-hud-echo">Detected (94%)</strong></div>
+          <div class="udm-kpi-card" style="grid-column: span 2;"><span>Measurement Status</span><strong id="udm-hud-status">Echo Locked (Strong Return)</strong></div>
+        </div>
+      </div>
+
+      <!-- GRAPH & LINEAR CALIBRATION FIT -->
       <div class="udm-lower-grid">
-        <!-- Dynamic Calibration Graph -->
-        <div class="workstation-sub-card udm-graph-card">
-          <div class="sub-card-header">
-            <h4>
-              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2">
-                <line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line>
-              </svg>
-              Sensor Distance Calibration Curve ($d_{\text{meas}}$ vs $d_{\text{ref}}$)
-            </h4>
+        <div class="udm-panel">
+          <div class="udm-panel-head">
+            <h3>Distance Calibration Curve ($d_{\text{meas}}$ vs $d_{\text{ref}}$)</h3>
           </div>
-          <canvas id="udm-graph-canvas" width="480" height="260"></canvas>
+          <canvas id="udm-graph-canvas" width="480" height="260" aria-label="Ultrasonic calibration curve"></canvas>
         </div>
-
-        <!-- Calibration Model & Result Card -->
-        <div class="workstation-sub-card udm-result-card">
-          <div class="sub-card-header">
-            <h4>
-              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
-              </svg>
-              Calibration Model Fit Parameters
-            </h4>
+        <div class="udm-panel">
+          <div class="udm-panel-head">
+            <h3>Linear Calibration &amp; Principle Summary</h3>
           </div>
-          <div class="udm-result-stats">
-            <div class="udm-stat-row">
-              <span>Sensitivity Slope ($a$):</span>
-              <strong class="val-accent" id="udm-hud-calib-slope">--</strong>
-            </div>
-            <div class="udm-stat-row">
-              <span>Zero-Distance Offset ($b$):</span>
-              <strong id="udm-hud-calib-offset">--</strong>
-            </div>
+          <p class="udm-helper"><strong>Principle:</strong> The 40 kHz transmitter emits an 8-cycle ultrasonic burst after a $\ge 10\,\mu\text{s}$ trigger pulse. Because the echo covers outbound and return paths, distance obeys $d = \frac{v \cdot t}{2}$, where $v = 331.3 + 0.606\,T\;\text{m/s}$ in laboratory air.</p>
+          <div class="udm-kpi-grid" style="grid-template-columns: repeat(2, minmax(0,1fr));">
+            <div class="udm-kpi-card"><span>Sensitivity Slope (a)</span><strong id="udm-hud-calib-slope">--</strong></div>
+            <div class="udm-kpi-card"><span>Zero Offset (b)</span><strong id="udm-hud-calib-offset">--</strong></div>
           </div>
-          <p class="udm-result-note">Model: $d_{\text{meas}} = a \cdot d_{\text{ref}} + b$. Ideal sensor has $a = 1.0000$ and $b = 0.0\text{ cm}$.</p>
+          <p class="udm-helper">Note: HC-SR04 specifications (40 kHz, 2–400 cm, 5 V) describe this educational module configuration rather than all commercial ultrasonic transducers.</p>
         </div>
       </div>
 
-      <!-- 5. Distance Calibration Logbook Table -->
-      <div class="workstation-card observations-card udm-logbook-card">
-        <div class="workstation-header">
-          <div class="workstation-title-group">
-            <div class="workstation-icon-glow obs-icon-glow">
-              <svg class="svg-icon svg-icon-md" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-                <polyline points="10 9 9 9 8 9"></polyline>
-              </svg>
-            </div>
-            <div>
-              <h3>Ultrasonic Distance Calibration Observations</h3>
-              <p>Reference distances, acoustic echo time-of-flight, and sensor linearity calibration</p>
-            </div>
+      <!-- OBSERVATION LOGBOOK -->
+      <div class="udm-panel">
+        <div class="udm-panel-head">
+          <div>
+            <h3>Distance Calibration Observation Table</h3>
+            <span class="udm-val-pill" id="udm-obs-count-badge">0 Readings</span>
           </div>
-          <div class="obs-actions-group">
-            <button type="button" class="btn-obs-action btn-obs-record" id="udm-btn-record" title="Record Current Distance Echo Reading">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
-              Record Reading
-            </button>
-            <button type="button" class="btn-obs-action btn-obs-export" id="udm-btn-export-csv" title="Export Readings as CSV">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              Export CSV
-            </button>
-            <button type="button" class="btn-obs-action btn-obs-export-pdf" id="udm-btn-export-pdf" title="Export Official PhysiX Lab Report (PDF)">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-              Export PDF
-            </button>
-            <button type="button" class="btn-obs-action btn-obs-clear" id="udm-btn-clear" title="Clear all recorded observations">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-              Clear Observations
-            </button>
-            <span class="obs-count-pill" id="udm-obs-count-badge">0 Readings</span>
+          <div class="udm-action-bar">
+            <button type="button" class="udm-btn primary" id="udm-btn-record">Record Reading</button>
+            <button type="button" class="udm-btn" id="udm-btn-export-csv">Export CSV</button>
+            <button type="button" class="udm-btn" id="udm-btn-export-pdf">Export PDF</button>
+            <button type="button" class="udm-btn" id="udm-btn-clear">Clear Log</button>
           </div>
         </div>
-
-        <!-- 4-panel Summary Statistics Row -->
-        <div class="of-stats-summary-bar">
-          <div class="of-stat-item">
-            <span class="of-stat-lbl">Total Readings Logged</span>
-            <strong id="udm-total-obs" class="of-stat-val text-cyan">0</strong>
-          </div>
-          <div class="of-stat-item">
-            <span class="of-stat-lbl">Mean Sound Speed (v)</span>
-            <strong id="udm-stat-v" class="of-stat-val text-purple">--</strong>
-          </div>
-          <div class="of-stat-item">
-            <span class="of-stat-lbl">Calibration Slope (a)</span>
-            <strong id="udm-stat-slope" class="of-stat-val text-green">--</strong>
-          </div>
-          <div class="of-stat-item">
-            <span class="of-stat-lbl">Zero Offset Error (b)</span>
-            <strong id="udm-stat-offset" class="of-stat-val text-yellow">--</strong>
-          </div>
+        <div class="udm-kpi-grid" style="grid-template-columns: repeat(4, minmax(0,1fr));">
+          <div class="udm-kpi-card"><span>Logged Trials</span><strong id="udm-total-obs">0</strong></div>
+          <div class="udm-kpi-card"><span>Mean Sound Speed</span><strong id="udm-stat-v">--</strong></div>
+          <div class="udm-kpi-card"><span>Fit Slope (a)</span><strong id="udm-stat-slope">--</strong></div>
+          <div class="udm-kpi-card"><span>Fit Offset (b)</span><strong id="udm-stat-offset">--</strong></div>
         </div>
-
-        <div class="obs-table-wrapper">
-          <!-- Empty State -->
-          <div class="obs-empty-state" id="udm-obs-empty">
-            <div class="obs-empty-icon">
-              <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-            </div>
-            <h4>No Distance Calibration Readings Recorded</h4>
-            <p>Adjust the target reflector plate on the acoustic rail and click <strong>"Record Reading"</strong> to log echo telemetry.</p>
-          </div>
-
+        <div id="udm-obs-empty" class="udm-helper" style="padding:14px;text-align:center;">
+          No readings recorded yet. Position the reflector target and click <strong>Record Reading</strong>.
+        </div>
+        <div class="udm-table-wrap">
           <table class="obs-table hidden" id="udm-obs-table">
             <thead>
               <tr>
-                <th>Reading #</th>
-                <th>Ref Distance $d_{\text{ref}}$ (cm)</th>
-                <th>Echo Time $t$ (µs)</th>
-                <th>Sound Speed $v$ (m/s)</th>
-                <th>Measured Dist $d_{\text{meas}}$ (cm)</th>
-                <th>Error $\Delta d$ (cm)</th>
+                <th>#</th>
+                <th>Ref Dist (cm)</th>
+                <th>Echo Time (us)</th>
+                <th>Sound Speed (m/s)</th>
+                <th>Meas Dist (cm)</th>
+                <th>Error (cm)</th>
                 <th>Error (%)</th>
               </tr>
             </thead>
-            <tbody id="udm-obs-table-body">
-            </tbody>
+            <tbody id="udm-obs-table-body"></tbody>
           </table>
         </div>
       </div>
 
-      <!-- 6. Full-Width Challenges Section (Below Logbook) -->
-      <section class="workstation-card challenges-card udm-challenges-card">
-        <div class="workstation-header">
-          <div class="workstation-title-group">
-            <div class="workstation-icon-glow challenge-icon-glow">
-              <svg class="svg-icon svg-icon-md" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2">
-                <circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
-              </svg>
-            </div>
-            <div>
-              <h3>Ultrasonic Distance Calibration Challenges</h3>
-              <p>Achieve acoustic measurement precision benchmarks and earn student achievement XP</p>
-            </div>
+      <!-- CHALLENGES -->
+      <section class="workstation-card challenges-card udm-challenges-card udm-panel">
+        <div class="workstation-header udm-panel-head">
+          <div>
+            <h3>Ultrasonic Calibration Challenges</h3>
           </div>
           <div class="challenge-xp-badge">
             <span class="xp-progress" id="udm-challenges-completed-count">0 / 3 Complete</span>
@@ -6908,56 +6758,26 @@
             <span class="xp-highlight" id="udm-user-total-challenge-xp">+0 XP</span>
           </div>
         </div>
-
         <div class="challenges-grid">
-          <!-- Challenge 1 -->
           <div class="challenge-item" id="udm-ch-1">
-            <div class="challenge-badge-icon">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
-            </div>
             <div class="challenge-info">
-              <div class="challenge-title-row">
-                <h4>Acoustic Echo Locator</h4>
-                <span class="challenge-reward-pill">+50 XP</span>
-              </div>
-              <p>Record at least 3 distinct target distance echo readings across the acoustic rail.</p>
-              <div class="challenge-footer">
-                <span class="challenge-status-tag pending" id="udm-ch-tag-1">0 / 3 Readings</span>
-              </div>
+              <div class="challenge-title-row"><h4>Acoustic Echo Locator</h4><span class="challenge-reward-pill">+50 XP</span></div>
+              <p>Record at least 3 distinct target distance echo readings across the rail.</p>
+              <div class="challenge-footer"><span class="challenge-status-tag pending" id="udm-ch-tag-1">0 / 3 Readings</span></div>
             </div>
           </div>
-
-          <!-- Challenge 2 -->
           <div class="challenge-item" id="udm-ch-2">
-            <div class="challenge-badge-icon">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-            </div>
             <div class="challenge-info">
-              <div class="challenge-title-row">
-                <h4>Calibration Master</h4>
-                <span class="challenge-reward-pill">+100 XP</span>
-              </div>
-              <p>Log 6+ distances to generate the linear calibration model fit ($d_{\text{meas}} = a \cdot d_{\text{ref}} + b$).</p>
-              <div class="challenge-footer">
-                <span class="challenge-status-tag pending" id="udm-ch-tag-2">0 / 6 Readings</span>
-              </div>
+              <div class="challenge-title-row"><h4>Calibration Master</h4><span class="challenge-reward-pill">+100 XP</span></div>
+              <p>Log 6+ distinct distances to compute linear calibration regression fit.</p>
+              <div class="challenge-footer"><span class="challenge-status-tag pending" id="udm-ch-tag-2">0 / 6 Readings</span></div>
             </div>
           </div>
-
-          <!-- Challenge 3 -->
           <div class="challenge-item" id="udm-ch-3">
-            <div class="challenge-badge-icon">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>
-            </div>
             <div class="challenge-info">
-              <div class="challenge-title-row">
-                <h4>Thermal Velocity Study</h4>
-                <span class="challenge-reward-pill">+75 XP</span>
-              </div>
-              <p>Adjust temperature away from 20°C and log an observation to examine acoustic velocity temperature dependence.</p>
-              <div class="challenge-footer">
-                <span class="challenge-status-tag pending" id="udm-ch-tag-3">Pending</span>
-              </div>
+              <div class="challenge-title-row"><h4>Thermal Velocity Study</h4><span class="challenge-reward-pill">+75 XP</span></div>
+              <p>Adjust air temperature away from 20°C (&ge; 3°C difference) and log a measurement.</p>
+              <div class="challenge-footer"><span class="challenge-status-tag pending" id="udm-ch-tag-3">Pending</span></div>
             </div>
           </div>
         </div>
@@ -7746,193 +7566,235 @@
        ========================================== -->
   <div id="exp-rtd-sensor-section" class="exp-section-wrapper hidden">
     <div class="rtd-lab-shell">
-      <!-- HEADER BAR -->
-      <div class="rtd-lab-header">
+      <header class="rtd-panel rtd-lab-header" style="flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap;">
         <div>
-          <span class="rtd-eyebrow">SENSORS &amp; THERMOMETRY • EXP 13</span>
-          <h1>Resistance Temperature Detector (RTD) Laboratory</h1>
-          <p>Investigate the temperature-resistance characteristics of platinum RTD sensors (Pt100 and Pt1000) using the Callendar–Van Dusen relation, examine 2-wire, 3-wire, and 4-wire lead compensation, and extract the temperature coefficient of resistance (α).</p>
+          <span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;font:800 11px 'JetBrains Mono',monospace;">EXP-13 &bull; THERMAL INSTRUMENTATION</span>
+          <h1 style="margin:6px 0 3px;font-size:21px;font-weight:800;color:#0f172a;">Resistance Temperature Detector (RTD) Laboratory</h1>
+          <p class="rtd-helper">Study Callendar–Van Dusen characteristics for Pt100/Pt1000/Custom probes, 2/3/4-wire compensation, $V = I \cdot R$, and numerical $R \to T$ inversion.</p>
         </div>
-        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-          <span class="rtd-live-reading" style="padding: 0.35rem 0.65rem; border-radius: 9999px;">
-            <span style="font-size: 0.65rem;">Standard</span>
-            <strong style="font-size: 0.78rem; margin: 0; color: #14b8a6;">DIN EN 60751</strong>
-          </span>
-          <span class="rtd-live-reading" style="padding: 0.35rem 0.65rem; border-radius: 9999px;">
-            <span style="font-size: 0.65rem;">Engine</span>
-            <strong style="font-size: 0.78rem; margin: 0; color: #38bdf8;">Callendar–Van Dusen</strong>
-          </span>
+        <div class="rtd-actions">
+          <button type="button" class="rtd-action-btn" data-tour-exp="rtd-sensor">Guided Experiment</button>
         </div>
-      </div>
-
-      <!-- MASTER WORKSPACE (DUAL PANEL) -->
-      <div class="rtd-workspace">
-        <!-- Left Panel: Immersion Apparatus Viewport -->
-        <div class="rtd-panel">
+      </header>
+      <div class="rtd-workspace" id="rtd-stage-root">
+        <!-- LEFT: THERMAL BATH, IMMERSION PROBE, 2/3/4-WIRE BRIDGE & DMM -->
+        <div class="rtd-panel" id="rtd-left-stage">
           <div class="rtd-panel-heading">
-            <h2>Temperature Bath &amp; RTD Probe Chamber</h2>
+            <h2>Temperature Bath, Immersion Probe &amp; DMM Excitation Bench</h2>
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <span class="rtd-live-reading" style="padding: 0.25rem 0.55rem; font-size: 0.7rem;">Live Apparatus</span>
+              <span class="rtd-live-reading" style="padding: 0.25rem 0.65rem; font-size: 0.75rem;">IEC 60751 Model</span>
             </div>
           </div>
 
-          <!-- Apparatus Canvas Viewport -->
           <div class="rtd-apparatus-frame">
-            <canvas id="rtd-apparatus-canvas" width="640" height="270"></canvas>
+            <canvas id="rtd-apparatus-canvas" width="860" height="300" aria-label="RTD Thermal Bath and Excitation Circuit Apparatus"></canvas>
           </div>
 
-          <!-- Live In-Situ Telemetry Readings -->
+          <div class="rtd-actions">
+            <button type="button" id="rtd-btn-record" class="rtd-action-btn active" data-cursor="play">Measure &amp; Record Reading</button>
+            <button type="button" id="rtd-btn-power" class="rtd-action-btn active">Supply ON</button>
+            <span id="rtd-power-led" class="rtd-power-indicator active" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;"></span>
+          </div>
+
           <div class="rtd-live-readings">
             <div class="rtd-live-reading">
               <span>Bath Temp (T)</span>
               <strong id="rtd-current-temp">25.0 °C</strong>
             </div>
             <div class="rtd-live-reading">
-              <span>Measured (R_raw)</span>
-              <strong id="rtd-current-resistance">109.73 Ω</strong>
+              <span>RTD Element (R_RTD)</span>
+              <strong id="rtd-current-rtd-ohm">109.735 Ω</strong>
             </div>
             <div class="rtd-live-reading">
-              <span>Lead Offset (R_lead)</span>
-              <strong id="rtd-current-lead">0.000 Ω</strong>
+              <span>Measured (R_meas)</span>
+              <strong id="rtd-current-resistance">109.74 Ω</strong>
             </div>
             <div class="rtd-live-reading">
-              <span>Self-Heating (ΔT)</span>
-              <strong id="rtd-self-heating">0.055 °C</strong>
+              <span>Lead / Self-Heat</span>
+              <strong><span id="rtd-current-lead">0.000 Ω</span> / <span id="rtd-self-heating">0.000 °C</span></strong>
             </div>
           </div>
         </div>
 
-        <!-- Right Panel: Instrumentation Controls -->
-        <div class="rtd-panel">
+        <!-- RIGHT: FULL CONTROLS CONTAINER (REORGANIZED BY SIMULATION MODE INTO BASIC + ADVANCED) -->
+        <aside class="rtd-panel" id="rtd-controls-container">
           <div class="rtd-panel-heading">
-            <h2>Instrumentation &amp; Bath Controls</h2>
-            <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <button type="button" id="rtd-btn-power" class="rtd-action-btn active" style="min-height: 1.8rem; padding: 0.2rem 0.6rem; font-size: 0.72rem;">Supply ON</button>
-              <span id="rtd-power-led" class="rtd-power-indicator active" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #14b8a6; box-shadow: 0 0 8px #14b8a6;"></span>
-            </div>
+            <h2>RTD Instrumentation Controls</h2>
           </div>
 
           <div class="rtd-control-stack">
-            <!-- Sensor Selection -->
-            <div class="rtd-field">
+            <!-- BASIC 1: RTD Type -->
+            <div class="rtd-field" id="rtd-ctrl-sensor">
               <label for="rtd-sensor-select">
-                <span>Active Sensor Model</span>
-                <strong>Pt100 / Pt1000</strong>
+                <span>RTD Sensor Type</span>
+                <strong>Pt100 / Pt1000 / Custom</strong>
               </label>
               <select id="rtd-sensor-select">
-                <option value="pt100" selected>Pt100 (R₀ = 100 Ω, α = 0.00385 °C⁻¹)</option>
-                <option value="pt1000">Pt1000 (R₀ = 1000 Ω, α = 0.00385 °C⁻¹)</option>
+                <option value="pt100" selected>Pt100 (R0 = 100 Ohm at 0 °C)</option>
+                <option value="pt1000">Pt1000 (R0 = 1000 Ohm at 0 °C)</option>
+                <option value="custom">Custom Platinum Probe (Custom R0)</option>
               </select>
+              <div id="rtd-custom-r0-wrap" class="hidden" style="margin-top:4px;">
+                <div class="rtd-input-row">
+                  <label style="font-size:11.5px;flex:1;" for="rtd-input-r0">Custom R0 (Ohm, uses IEC Pt coeffs)</label>
+                  <input type="number" id="rtd-input-r0" min="1" max="10000" step="1" value="500" />
+                </div>
+              </div>
             </div>
 
-            <!-- Bath Temperature Slider -->
-            <div class="rtd-field">
+            <!-- BASIC 2: Bath Temperature -->
+            <div class="rtd-field" id="rtd-ctrl-temp">
               <label for="rtd-temp-slider">
-                <span>Bath Temperature</span>
+                <span>Bath Temperature ($T$)</span>
                 <strong id="rtd-temp-slider-val">25.0 °C</strong>
               </label>
-              <input type="range" id="rtd-temp-slider" min="-50" max="250" step="0.5" value="25" class="rtd-slider" />
+              <div class="rtd-input-row">
+                <input type="range" id="rtd-temp-slider" min="-200" max="600" step="0.5" value="25" class="rtd-slider" />
+                <input type="number" id="rtd-input-temp" min="-200" max="850" step="0.5" value="25.0" aria-label="Bath Temperature Celsius" />
+              </div>
+              <p class="rtd-helper">Callendar–Van Dusen uses full $C(T-100)T^3$ term below $0^\circ\text{C}$.</p>
             </div>
 
-            <!-- Excitation Current Slider -->
-            <div class="rtd-field">
-              <label for="rtd-current-slider">
-                <span>Excitation Current (I_ex)</span>
-                <strong id="rtd-current-slider-val">1.0 mA</strong>
-              </label>
-              <input type="range" id="rtd-current-slider" min="0.5" max="5.0" step="0.1" value="1.0" class="rtd-slider" />
-            </div>
-
-            <!-- Lead Wire Configuration -->
-            <div class="rtd-field">
+            <!-- BASIC 3: Wiring Configuration -->
+            <div class="rtd-field" id="rtd-ctrl-wiring">
               <label for="rtd-wiring-select">
                 <span>Wiring Configuration</span>
-                <strong>Lead Compensation</strong>
+                <strong>Lead Resistance Model</strong>
               </label>
               <select id="rtd-wiring-select">
-                <option value="4-wire" selected>4-Wire (Kelvin / Full Compensation - 0.000 Ω)</option>
-                <option value="3-wire">3-Wire (Industrial Bridge / Symmetrical - 0.015 Ω)</option>
-                <option value="2-wire">2-Wire (Uncompensated / Series Lead - +0.700 Ω)</option>
+                <option value="4-wire" selected>4-Wire (Kelvin / Zero Ideal Lead Loss)</option>
+                <option value="3-wire">3-Wire (Bridge Lead-Compensated Model)</option>
+                <option value="2-wire">2-Wire (Uncompensated Series Leads)</option>
               </select>
             </div>
 
-            <!-- Control Actions -->
-            <div class="rtd-actions" style="margin-top: 0.4rem;">
-              <button type="button" id="rtd-btn-record" class="rtd-action-btn active" data-cursor="play" style="flex: 1;">
-                Record Reading
-              </button>
+            <!-- ADVANCED 1: Mode A/B & Unit -->
+            <div class="rtd-field" id="rtd-adv-mode">
+              <label for="rtd-mode-select"><span>Calculation Mode</span><strong>Mode A / Mode B</strong></label>
+              <select id="rtd-mode-select">
+                <option value="temp_to_res" selected>Mode A: Temperature to Resistance (T -> R)</option>
+                <option value="res_to_temp">Mode B: Resistance to Temperature Inversion (R -> T)</option>
+              </select>
+              <div id="rtd-mode-b-wrap" class="hidden" style="margin-top:4px;">
+                <div class="rtd-input-row">
+                  <label style="font-size:11.5px;flex:1;" for="rtd-input-res-ohm">Measured R Input (Ohm)</label>
+                  <input type="number" id="rtd-input-res-ohm" min="1" max="50000" step="0.01" value="109.735" />
+                </div>
+              </div>
+              <div class="rtd-input-row">
+                <label style="font-size:11.5px;flex:1;" for="rtd-unit-select">Voltage Display Unit</label>
+                <select id="rtd-unit-select">
+                  <option value="mV" selected>Millivolts (mV)</option>
+                  <option value="V">Volts (V)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- ADVANCED 2: Excitation & Lead Parameters -->
+            <div class="rtd-field" id="rtd-adv-excitation">
+              <label for="rtd-current-slider">
+                <span>Excitation Current ($I_{\text{ex}}$)</span>
+                <strong id="rtd-current-slider-val">1.0 mA</strong>
+              </label>
+              <input type="range" id="rtd-current-slider" min="0.1" max="5.0" step="0.1" value="1.0" class="rtd-slider" />
+              <div class="rtd-input-row">
+                <label style="font-size:11.5px;flex:1;" for="rtd-input-lead-ohm">Per-Wire Lead Resistance (Ohm)</label>
+                <input type="number" id="rtd-input-lead-ohm" min="0" max="10" step="0.05" value="0.35" />
+              </div>
+            </div>
+
+            <!-- ADVANCED 3: Calibration, Noise, Self-Heating & Response -->
+            <div class="rtd-field" id="rtd-adv-calibration">
+              <div class="rtd-input-row">
+                <label style="font-size:11.5px;flex:1;" for="rtd-input-cal-offset">Calibration Offset (Ohm)</label>
+                <input type="number" id="rtd-input-cal-offset" min="-10" max="10" step="0.05" value="0.0" />
+              </div>
+              <div class="rtd-input-row">
+                <label style="font-size:11.5px;flex:1;" for="rtd-slider-noise">Noise Std Dev (Ohm)</label>
+                <input type="range" id="rtd-slider-noise" min="0" max="1.0" step="0.05" value="0.0" class="rtd-slider" />
+              </div>
+              <div class="rtd-input-row">
+                <label style="font-size:11.5px;flex:1;" for="rtd-select-adc">ADC Quantization</label>
+                <select id="rtd-select-adc">
+                  <option value="0" selected>Continuous Ideal</option>
+                  <option value="12">12-Bit ADC</option>
+                  <option value="16">16-Bit ADC</option>
+                </select>
+              </div>
+              <div class="rtd-input-row">
+                <label style="font-size:11.5px;flex:1;" for="rtd-select-thermal-mode">Thermal Probe Response</label>
+                <select id="rtd-select-thermal-mode">
+                  <option value="immediate" selected>Immediate Equilibrium</option>
+                  <option value="first_order">First-Order Response (tau = 1.5 s)</option>
+                </select>
+              </div>
+              <label style="font-size:11.5px;justify-content:flex-start;gap:8px;cursor:pointer;">
+                <input type="checkbox" id="rtd-chk-selfheat" /> Enable Self-Heating ($I^2 R$) Model
+              </label>
             </div>
           </div>
-        </div>
+        </aside>
       </div>
 
-      <!-- KPI METRICS STRIP -->
-      <div class="rtd-kpi-grid">
-        <div class="rtd-kpi">
-          <span>Active Sensor</span>
-          <strong id="rtd-kpi-sensor">Pt100</strong>
+      <!-- 10 REQUIRED KPI METRICS -->
+      <div class="rtd-panel">
+        <div class="rtd-panel-heading">
+          <h2>Thermometric &amp; Electrical Telemetry ($V = I \cdot R$)</h2>
         </div>
-        <div class="rtd-kpi">
-          <span>Bath Temp</span>
-          <strong id="rtd-kpi-temp">25.0 °C</strong>
+        <div class="rtd-kpi-grid">
+          <div class="rtd-kpi"><span>Active Sensor</span><strong id="rtd-kpi-sensor">Pt100</strong></div>
+          <div class="rtd-kpi"><span>Actual Temp ($T$)</span><strong id="rtd-kpi-temp">25.0 °C</strong></div>
+          <div class="rtd-kpi"><span>RTD Resistance ($R_{\text{RTD}}$)</span><strong id="rtd-kpi-rtd-ohm">109.735 Ω</strong></div>
+          <div class="rtd-kpi"><span>Measured R ($R_{\text{meas}}$)</span><strong id="rtd-kpi-resistance">109.735 Ω</strong></div>
+          <div class="rtd-kpi"><span>Nominal $R_0$ ($0^\circ\text{C}$)</span><strong id="rtd-kpi-r0">100.0 Ω</strong></div>
+          <div class="rtd-kpi"><span>Resistance Change ($\Delta R$)</span><strong id="rtd-kpi-delta-r">+9.735 Ω</strong></div>
+          <div class="rtd-kpi"><span>Excitation Current</span><strong id="rtd-kpi-current">1.00 mA</strong></div>
+          <div class="rtd-kpi"><span>Sensor Voltage ($V = IR$)</span><strong id="rtd-kpi-voltage">109.735 mV</strong></div>
+          <div class="rtd-kpi"><span>Configuration / Fitted TCR</span><strong><span id="rtd-kpi-wiring">4-wire</span> | <span id="rtd-kpi-tcr">—</span></strong></div>
+          <div class="rtd-kpi"><span>Temp Error / Trials</span><strong><span id="rtd-kpi-error">0.000 °C</span> (<span id="rtd-kpi-count">0 readings</span>)</strong></div>
         </div>
-        <div class="rtd-kpi">
-          <span>Measured R</span>
-          <strong id="rtd-kpi-resistance">109.73 Ω</strong>
-        </div>
-        <div class="rtd-kpi">
-          <span>Fitted TCR (α)</span>
-          <strong id="rtd-kpi-tcr" style="color: #2dd4bf;">—</strong>
-        </div>
-        <div class="rtd-kpi">
-          <span>Relative Error</span>
-          <strong id="rtd-kpi-error" style="color: #38bdf8;">—</strong>
-        </div>
-        <div class="rtd-kpi">
-          <span>Total Trials</span>
-          <strong id="rtd-kpi-count">0 readings</strong>
-        </div>
+        <p class="rtd-helper">Status: <strong id="rtd-kpi-status">Measuring (4-wire, Pt100)</strong></p>
       </div>
 
-      <!-- DUAL ANALYSIS & CHALLENGES GRID -->
-      <div class="rtd-analysis-grid">
-        <!-- Left: Graph Card -->
-        <div class="rtd-panel">
-          <div class="rtd-panel-heading">
-            <h2>Callendar–Van Dusen Calibration &amp; Linear Fit</h2>
-            <span style="font: 600 0.72rem 'JetBrains Mono', monospace; color: #5eead4;">R(T) vs Temperature</span>
+      <!-- THREE SCIENTIFIC GRAPHS -->
+      <div class="rtd-panel">
+        <div class="rtd-panel-heading">
+          <h2>Callendar–Van Dusen Characteristics &amp; Error Curves</h2>
+        </div>
+        <div class="rtd-graphs-grid">
+          <div class="rtd-graph-frame">
+            <canvas id="rtd-graph-canvas" width="460" height="275" aria-label="RTD Resistance versus Temperature"></canvas>
           </div>
           <div class="rtd-graph-frame">
-            <canvas id="rtd-graph-canvas" width="600" height="320"></canvas>
+            <canvas id="rtd-graph-inv-canvas" width="460" height="275" aria-label="Estimated Temperature versus Resistance"></canvas>
           </div>
-        </div>
-
-        <!-- Right: Laboratory Missions -->
-        <div class="rtd-panel">
-          <div class="rtd-panel-heading">
-            <h2>Laboratory Challenges &amp; Accreditations</h2>
-            <span style="font: 600 0.72rem 'JetBrains Mono', monospace; color: #4ade80;">Active</span>
-          </div>
-          <div class="rtd-missions" id="rtd-missions-list">
-            <!-- Populated by JS -->
+          <div class="rtd-graph-frame">
+            <canvas id="rtd-graph-err-canvas" width="460" height="275" aria-label="Measurement Error versus Temperature"></canvas>
           </div>
         </div>
       </div>
 
-      <!-- OBSERVATION TABLE & LOGBOOK -->
+      <!-- CHALLENGES -->
+      <div class="rtd-panel">
+        <div class="rtd-panel-heading">
+          <h2>Laboratory Challenges &amp; Accreditations</h2>
+        </div>
+        <div class="rtd-missions" id="rtd-missions-list"></div>
+      </div>
+
+      <!-- OBSERVATION LOGBOOK -->
       <div class="rtd-panel">
         <div class="rtd-panel-heading">
           <div>
             <h2>Observation Logbook &amp; Telemetry Data</h2>
-            <span id="rtd-obs-count-badge" style="display: inline-block; margin-top: 0.25rem; font: 600 0.72rem 'JetBrains Mono', monospace; color: #5eead4;">0 readings</span>
+            <span id="rtd-obs-count-badge" style="font:700 12px 'JetBrains Mono', monospace; color:#6d28d9;">0 readings</span>
           </div>
           <div class="rtd-actions">
             <button type="button" class="rtd-action-btn" id="rtd-btn-export-csv">Export CSV</button>
             <button type="button" class="rtd-action-btn" id="rtd-btn-export-pdf">Generate PDF</button>
-            <button type="button" class="rtd-action-btn" id="rtd-btn-clear" style="color: #f87171; border-color: rgba(248, 113, 113, 0.3);">Clear Logbook</button>
+            <button type="button" class="rtd-action-btn" id="rtd-btn-clear">Clear Logbook</button>
           </div>
         </div>
-
         <div class="rtd-table-wrap">
           <table class="rtd-table">
             <thead>
@@ -7946,17 +7808,394 @@
                 <th>Wiring</th>
               </tr>
             </thead>
-            <tbody id="rtd-obs-table-body">
-              <!-- Rendered by JS -->
-            </tbody>
+            <tbody id="rtd-obs-table-body"></tbody>
           </table>
-          <div id="rtd-obs-empty" class="rtd-empty" style="text-align: center; padding: 1.5rem; color: #94a3b8;">
-            No readings recorded yet. Set the bath temperature and click <strong>Record Reading</strong>.
+          <div id="rtd-obs-empty" style="text-align:center; padding:1.2rem; color:#475569;">
+            No readings recorded yet. Set the bath temperature and click <strong>Measure &amp; Record Reading</strong>.
           </div>
         </div>
       </div>
     </div>
   </div><!-- /#exp-rtd-sensor-section -->
+
+  <!-- =====================================
+       EXPERIMENT 14: PLANCK'S CONSTANT USING LEDS
+  ===================================== -->
+  <div id="exp-plancks-constant-section" class="exp-section-wrapper hidden">
+    <div class="pc-lab-shell">
+
+      <!-- HEADER -->
+      <header class="pc-lab-header">
+        <div>
+          <span class="pc-eyebrow">Experiment 14 &bull; Quantum Optoelectronics &amp; Semiconductors</span>
+          <h1>Determination of Planck's Constant Using LEDs</h1>
+          <p>Investigate electroluminescence turn-on thresholds across multi-wavelength LEDs in a series Shockley circuit and extract h from V<sub>th</sub> versus optical frequency f.</p>
+        </div>
+        <div class="pc-header-actions">
+          <span id="pc-status-pill" class="pc-pill status-on">Power ON &bull; Green (525 nm)</span>
+          <button type="button" id="pc-btn-power" class="pc-btn active">Power Supply ON</button>
+          <button type="button" id="pc-btn-reset" class="pc-btn">Reset Bench</button>
+        </div>
+      </header>
+
+      <!-- MAIN WORKSPACE -->
+      <div class="pc-workspace">
+
+        <!-- LEFT: REALISTIC ELECTRICAL APPARATUS -->
+        <section class="pc-panel">
+          <div class="pc-panel-heading">
+            <h2>Semiconductor LED &amp; DC Measurement Bench</h2>
+            <div class="pc-action-strip">
+              <span class="pc-pill">Series: DC+ &rarr; Ammeter &rarr; R &rarr; LED &rarr; DC&minus; | Voltmeter || LED</span>
+              <button type="button" id="pc-btn-fit-view" class="pc-control-btn pc-mobile-view-btn">Fit Apparatus</button>
+            </div>
+          </div>
+
+          <div id="pc-bench-wrap" class="pc-canvas-box">
+            <canvas id="pc-bench-canvas" width="880" height="470" aria-label="Planck's Constant Using LEDs Laboratory Apparatus"></canvas>
+          </div>
+
+          <div class="pc-circuit-readout-bar">
+            <div class="pc-bench-stat">
+              <span>DC Supply (V<sub>s</sub>)</span>
+              <strong id="pc-strip-vs">2.600 V</strong>
+            </div>
+            <div class="pc-bench-stat">
+              <span>Voltmeter (V<sub>LED</sub>)</span>
+              <strong id="pc-strip-vled">2.345 V</strong>
+            </div>
+            <div class="pc-bench-stat">
+              <span>Ammeter (I<sub>LED</sub>)</span>
+              <strong id="pc-strip-iled">1.16 mA</strong>
+            </div>
+            <div class="pc-bench-stat">
+              <span>Resistor Drop (IR)</span>
+              <strong id="pc-strip-vr">0.255 V</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT: APPARATUS CONTROLS -->
+        <aside class="pc-panel">
+          <div class="pc-panel-heading">
+            <h2>Bench Controls &amp; Sweep Settings</h2>
+            <span class="pc-pill">Shockley + Load Solver</span>
+          </div>
+
+          <div id="pc-warning-box" class="pc-warning-box hidden"></div>
+
+          <!-- LED Selection -->
+          <div class="pc-field-group">
+            <div class="pc-field-header">
+              <label class="pc-sec-tag" for="pc-wl-slider">LED Wavelength <span style="text-transform:none;">(&lambda;)</span></label>
+              <div class="pc-val-badge">
+                <span class="pc-led-chip" id="pc-led-chip" style="background:#16a34a;"></span>
+                <strong id="pc-wl-val">525 nm (Green)</strong>
+              </div>
+            </div>
+            <div class="pc-input-row">
+              <input type="range" id="pc-wl-slider" class="pc-slider" min="400" max="700" step="1" value="525" />
+              <input type="number" id="pc-wl-input" class="pc-num-input" min="400" max="700" step="1" value="525" aria-label="Custom LED wavelength nm" />
+              <span class="pc-helper-note">nm</span>
+            </div>
+            <div class="pc-presets-bar">
+              <button type="button" class="pc-led-preset-btn" data-wl="405">Violet 405</button>
+              <button type="button" class="pc-led-preset-btn" data-wl="450">Blue 450</button>
+              <button type="button" class="pc-led-preset-btn active" data-wl="525">Green 525</button>
+              <button type="button" class="pc-led-preset-btn" data-wl="590">Yellow 590</button>
+              <button type="button" class="pc-led-preset-btn" data-wl="610">Orange 610</button>
+              <button type="button" class="pc-led-preset-btn" data-wl="650">Red 650</button>
+            </div>
+          </div>
+
+          <!-- Supply Voltage -->
+          <div class="pc-field-group">
+            <div class="pc-field-header">
+              <label class="pc-sec-tag" for="pc-vs-slider">Applied DC Voltage (V<sub>s</sub>)</label>
+              <strong id="pc-vs-val" class="pc-val-badge">2.60 V</strong>
+            </div>
+            <div class="pc-input-row">
+              <input type="range" id="pc-vs-slider" class="pc-slider" min="0" max="5" step="0.01" value="2.60" />
+              <input type="number" id="pc-vs-input" class="pc-num-input" min="0" max="5" step="0.01" value="2.60" aria-label="Applied voltage in volts" />
+              <span class="pc-helper-note">V</span>
+            </div>
+            <div class="pc-step-row">
+              <button type="button" class="pc-control-btn" data-vs-step="-0.10">&minus;0.10 V</button>
+              <button type="button" class="pc-control-btn" data-vs-step="-0.01">&minus;0.01 V</button>
+              <button type="button" class="pc-control-btn" data-vs-step="0.01">+0.01 V</button>
+              <button type="button" class="pc-control-btn" data-vs-step="0.10">+0.10 V</button>
+            </div>
+          </div>
+
+          <!-- Series Resistance -->
+          <div class="pc-field-group">
+            <div class="pc-field-header">
+              <span class="pc-sec-tag">Current-Limiting Resistor (R)</span>
+              <strong id="pc-res-val" class="pc-val-badge">220 Ohm</strong>
+            </div>
+            <div class="pc-presets-bar">
+              <button type="button" class="pc-res-preset-btn" data-res="100">100 &Omega;</button>
+              <button type="button" class="pc-res-preset-btn active" data-res="220">220 &Omega;</button>
+              <button type="button" class="pc-res-preset-btn" data-res="330">330 &Omega;</button>
+              <button type="button" class="pc-res-preset-btn" data-res="470">470 &Omega;</button>
+              <button type="button" class="pc-res-preset-btn" data-res="680">680 &Omega;</button>
+              <button type="button" class="pc-res-preset-btn" data-res="1000">1 k&Omega;</button>
+            </div>
+          </div>
+
+          <!-- Temperature -->
+          <div class="pc-field-group">
+            <div class="pc-field-header">
+              <label class="pc-sec-tag" for="pc-temp-slider">Junction Temperature (T)</label>
+              <strong id="pc-temp-val" class="pc-val-badge">300 K</strong>
+            </div>
+            <div class="pc-input-row">
+              <input type="range" id="pc-temp-slider" class="pc-slider" min="200" max="350" step="1" value="300" />
+              <input type="number" id="pc-temp-input" class="pc-num-input" min="200" max="350" step="1" value="300" aria-label="Temperature in Kelvin" />
+              <span class="pc-helper-note">K</span>
+            </div>
+          </div>
+
+          <!-- Threshold Criterion & Automatic Sweep -->
+          <div class="pc-field-group">
+            <div class="pc-field-header">
+              <label class="pc-sec-tag" for="pc-threshold-method">Threshold Extraction Method</label>
+            </div>
+            <select id="pc-threshold-method" class="pc-select">
+              <option value="current_criterion">Forward Current Criterion (V at I_th)</option>
+              <option value="tangent_intercept">Linear Tangent Extrapolation (I-V Intercept)</option>
+            </select>
+            <div id="pc-criterion-wrap" class="pc-input-row">
+              <span class="pc-helper-note">Criterion Current I<sub>th</sub>:</span>
+              <input type="number" id="pc-criterion-ma" class="pc-num-input" min="0.1" max="10" step="0.1" value="1.0" />
+              <span class="pc-helper-note">mA</span>
+            </div>
+
+            <div class="pc-sweep-grid">
+              <label>Start (V)<input type="number" id="pc-sweep-start" class="pc-num-input" value="0" min="0" max="4.5" step="0.1" /></label>
+              <label>Stop (V)<input type="number" id="pc-sweep-stop" class="pc-num-input" value="5" min="0.5" max="5" step="0.1" /></label>
+              <label>Step (V)<input type="number" id="pc-sweep-step" class="pc-num-input" value="0.05" min="0.02" max="0.5" step="0.01" /></label>
+              <label>Delay (ms)<input type="number" id="pc-sweep-delay" class="pc-num-input" value="35" min="10" max="200" step="5" /></label>
+            </div>
+            <div class="pc-action-strip">
+              <button type="button" id="pc-btn-sweep" class="pc-btn">Run Automatic Sweep</button>
+              <button type="button" id="pc-btn-record" class="pc-btn btn-primary">Record Reading</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- LIVE MEASUREMENT DASHBOARD (ALL REQUESTED READINGS) -->
+      <section class="pc-results-grid" aria-label="Live Electrical and Optical Telemetry">
+        <div class="pc-kpi-card">
+          <span>Selected LED</span>
+          <strong id="pc-kpi-led">Green</strong>
+          <small>Representative diode model</small>
+        </div>
+        <div class="pc-kpi-card">
+          <span>Wavelength (&lambda;)</span>
+          <strong id="pc-kpi-wl">525 nm</strong>
+          <small>Range 400&ndash;700 nm</small>
+        </div>
+        <div class="pc-kpi-card">
+          <span>Optical Frequency (f)</span>
+          <strong id="pc-kpi-freq">571.03 THz</strong>
+          <small>f = c / &lambda;</small>
+        </div>
+        <div class="pc-kpi-card">
+          <span>Ideal Theoretical Voltage</span>
+          <strong id="pc-kpi-videal">2.362 V</strong>
+          <small>Reference V<sub>ideal</sub> = hf/e</small>
+        </div>
+        <div class="pc-kpi-card">
+          <span>Applied Voltage (V<sub>s</sub>)</span>
+          <strong id="pc-kpi-vs">2.600 V</strong>
+          <small>Regulated DC source output</small>
+        </div>
+        <div class="pc-kpi-card is-primary">
+          <span>Actual LED Voltage (V<sub>LED</sub>)</span>
+          <strong id="pc-kpi-vled">2.345 V</strong>
+          <small>Parallel voltmeter across LED</small>
+        </div>
+        <div class="pc-kpi-card is-primary">
+          <span>LED Current (I)</span>
+          <strong id="pc-kpi-current">1.16 mA</strong>
+          <small>Series ammeter reading</small>
+        </div>
+        <div class="pc-kpi-card">
+          <span>Resistor Voltage Drop (V<sub>R</sub>)</span>
+          <strong id="pc-kpi-vdrop">0.255 V</strong>
+          <small>V<sub>R</sub> = I &times; R (KVL verified)</small>
+        </div>
+        <div class="pc-kpi-card">
+          <span>LED Electrical Power</span>
+          <strong id="pc-kpi-power">2.72 mW</strong>
+          <small>P<sub>LED</sub> = V<sub>LED</sub> &times; I</small>
+        </div>
+        <div class="pc-kpi-card">
+          <span>Photon Energy (E = hf)</span>
+          <strong id="pc-kpi-energy">2.362 eV</strong>
+          <small id="pc-kpi-energy-j">3.784e-19 J</small>
+        </div>
+        <div class="pc-kpi-card is-primary">
+          <span>Threshold Voltage (V<sub>th</sub>)</span>
+          <strong id="pc-kpi-vth">2.330 V</strong>
+          <small id="pc-kpi-vth-sub">At criterion current</small>
+        </div>
+        <div class="pc-kpi-card">
+          <span>Accepted Planck h</span>
+          <strong id="pc-reg-hacc">6.6261e-34 J*s</strong>
+          <small>SI CODATA benchmark</small>
+        </div>
+      </section>
+
+      <!-- LINEAR REGRESSION OUTPUT BANNER -->
+      <section class="pc-regression-summary" aria-label="Experimental Linear Regression Results">
+        <div class="pc-reg-stat">
+          <span>OLS Slope (h / e)</span>
+          <strong id="pc-reg-slope">Need &ge; 2 LEDs</strong>
+        </div>
+        <div class="pc-reg-stat">
+          <span>Intercept (V<sub>0</sub>)</span>
+          <strong id="pc-reg-intercept">--</strong>
+        </div>
+        <div class="pc-reg-stat">
+          <span>Correlation (R&sup2;)</span>
+          <strong id="pc-reg-r2">--</strong>
+        </div>
+        <div class="pc-reg-stat">
+          <span>Experimental h</span>
+          <strong id="pc-reg-hexp">--</strong>
+        </div>
+        <div class="pc-reg-stat">
+          <span>Percentage Error</span>
+          <strong id="pc-reg-err">--</strong>
+        </div>
+        <div class="pc-reg-stat">
+          <span>Regression Source</span>
+          <strong>Recorded Observations</strong>
+        </div>
+      </section>
+
+      <!-- THREE SCIENTIFIC GRAPHS -->
+      <section class="pc-panel">
+        <div class="pc-panel-heading">
+          <h2>Experimental Plots &amp; Quantum Regression Analysis</h2>
+          <span class="pc-pill">Live Shockley Characteristic, Threshold Fit &amp; Photon Energy</span>
+        </div>
+        <div class="pc-graphs-grid">
+          <div class="pc-graph-card">
+            <canvas id="pc-graph-iv" width="440" height="290" aria-label="LED I-V Characteristic Curve"></canvas>
+          </div>
+          <div class="pc-graph-card">
+            <canvas id="pc-graph-regression" width="440" height="290" aria-label="Threshold Voltage vs Frequency Linear Fit"></canvas>
+          </div>
+          <div class="pc-graph-card">
+            <canvas id="pc-graph-energy" width="440" height="290" aria-label="Photon Energy vs Optical Frequency"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- OBSERVATION LOGBOOK -->
+      <section class="pc-panel">
+        <div class="pc-panel-heading">
+          <h2>Experimental Observation Table</h2>
+          <div class="pc-action-strip">
+            <span class="pc-pill" id="pc-obs-count-badge">0 LED Readings</span>
+            <button type="button" id="pc-btn-recalc" class="pc-control-btn">Recalculate h</button>
+            <button type="button" id="pc-btn-export-csv" class="pc-control-btn">Export CSV</button>
+            <button type="button" id="pc-btn-export-pdf" class="pc-control-btn">Export PDF Report</button>
+            <button type="button" id="pc-btn-clear-obs" class="pc-btn btn-danger">Clear Table</button>
+          </div>
+        </div>
+
+        <div id="pc-obs-empty" class="pc-empty-state">
+          No LED threshold readings recorded yet. Select an LED, run a sweep or adjust DC voltage, and click <strong>Record Reading</strong>.
+        </div>
+
+        <div class="pc-table-wrap">
+          <table id="pc-obs-table" class="pc-table hidden">
+            <thead>
+              <tr>
+                <th>LED Colour</th>
+                <th>Wavelength (nm)</th>
+                <th>Frequency (THz)</th>
+                <th>Applied V<sub>s</sub> (V)</th>
+                <th>LED V<sub>LED</sub> (V)</th>
+                <th>Current (mA)</th>
+                <th>Threshold V<sub>th</sub> (V)</th>
+                <th>Photon Energy (eV)</th>
+                <th>Ideal V<sub>ideal</sub> (V)</th>
+                <th>Time</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="pc-obs-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CHALLENGES -->
+      <section class="pc-panel">
+        <div class="pc-panel-heading">
+          <h2>Optoelectronics Mastery Challenges</h2>
+          <span class="pc-pill">XP &amp; Lab Verification</span>
+        </div>
+        <div class="pc-challenges-grid" id="pc-challenges-list"></div>
+      </section>
+
+      <!-- PHASE 11 EDUCATIONAL THEORY, PROCEDURE & PRECAUTIONS -->
+      <section class="pc-panel">
+        <div class="pc-panel-heading">
+          <h2>Theory, Procedure &amp; Experimental Precautions</h2>
+          <span class="pc-pill">Quantum Optoelectronics Lab Manual</span>
+        </div>
+        <div class="pc-theory-grid">
+          <div class="pc-theory-box">
+            <h4>Aim, Apparatus &amp; Quantum Principle</h4>
+            <p><strong>Aim:</strong> Determine Planck's constant $h$ using LEDs of different emission wavelengths ($405\text{–}650\text{ nm}$).</p>
+            <p><strong>Apparatus:</strong> Regulated DC supply ($0\text{–}5\text{ V}$), current-limiting resistors ($100\text{–}1000\ \Omega$), digital ammeter (series), digital voltmeter (parallel), LED test holder, interchangeable LEDs.</p>
+            <p>
+              In a forward-biased LED, electron-hole recombination across bandgap $E_g$ emits photons of energy $E = h f = hc / \lambda$. While an ideal step approximation writes $e V_{\text{ideal}} = h f$, real devices exhibit exponential Shockley conduction $I = I_s [e^{V_{\text{LED}}/(n V_T)} - 1]$ in series with $V_s = I R + V_{\text{LED}}$.
+            </p>
+          </div>
+
+          <div class="pc-theory-box">
+            <h4>Threshold Extraction &amp; Linear Regression</h4>
+            <p>
+              Because diode turn-on is exponential rather than discontinuous, a uniform threshold criterion must be applied to all LEDs: either <strong>Forward Current Criterion</strong> ($V_{\text{th}}$ at chosen $I_{\text{th}}$) or <strong>Linear Tangent Extrapolation</strong> down to $I = 0$.
+            </p>
+            <p>
+              Plotting recorded $V_{\text{th}}$ against optical frequency $f = c/\lambda$ yields $V_{\text{th}} \approx \left(\frac{h}{e}\right) f + b$, so Planck's constant is obtained experimentally from least-squares slope: $h_{\text{exp}} = e \times \text{slope}$.
+            </p>
+          </div>
+
+          <div class="pc-theory-box">
+            <h4>Experimental Procedure</h4>
+            <ol>
+              <li>Verify polarity (Anode $+$ longer lead, Cathode $-$ shorter lead/flat rim) and switch on the DC supply at $0.00\text{ V}$.</li>
+              <li>Select Violet ($405\text{ nm}$) LED and a safe series resistor (e.g., $220\ \Omega$).</li>
+              <li>Increase $V_s$ smoothly or click <em>Run Automatic Sweep</em>, observing current on the series ammeter and $V_{\text{LED}}$ across the parallel voltmeter.</li>
+              <li>Determine $V_{\text{th}}$ using your consistent method and click <em>Record Reading</em>.</li>
+              <li>Swap through Blue, Green, Yellow, Orange, and Red LEDs, inspect the $V_{\text{th}}$ vs $f$ fit, and compute percentage error relative to $h = 6.62607\times 10^{-34}\ \text{J}\cdot\text{s}$.</li>
+            </ol>
+          </div>
+
+          <div class="pc-theory-box">
+            <h4>Precautions &amp; Physical Limitations</h4>
+            <ul>
+              <li>Check LED anode/cathode polarity before energizing the circuit.</li>
+              <li>Always include a series current-limiting resistor to prevent exceeding $30\text{ mA}$ safe forward current.</li>
+              <li>Connect the ammeter in series and the voltmeter strictly in parallel across the LED (never across the total supply).</li>
+              <li>Use the exact same threshold criterion and temperature across every LED trial.</li>
+              <li>Note that Shockley model parameters used here are illustrative representations; real LEDs deviate from $hc/(e\lambda)$ due to bandgap shifts, recombination mechanisms, ideality $n$, and thermal voltage $k_B T/e$.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div><!-- /#exp-plancks-constant-section -->
 
   <!-- =====================================
        EXPLORE LABS HUB MODAL
@@ -10094,6 +10333,17 @@
             </div>
           </div>
         </div>
+
+        <div id="help-pane-exp-plancks-constant" class="help-pane hidden">
+          <div class="help-section">
+            <h3 class="help-sec-title">1. Apparatus &amp; Circuit Overview</h3>
+            <p class="help-text">Connects a 0&ndash;5 V variable DC supply in series with an ammeter, current-limiting resistor ($100\text{–}1000\ \Omega$), and interchangeable LED test socket, with a high-impedance voltmeter wired in parallel directly across the LED terminals.</p>
+          </div>
+          <div class="help-section">
+            <h3 class="help-sec-title">2. Operation Guide</h3>
+            <p class="help-text">Click any LED in the bench tray or sidebar preset, sweep supply voltage manually or automatically, keep the threshold criterion consistent across LEDs, and record threshold readings to extract Planck's constant $h = e \cdot \text{slope}$.</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -11026,6 +11276,13 @@
                 <div class="f-desc">At $t = 0$, $\Delta = \lambda/2$, always producing a central dark spot in reflected light</div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div id="theory-pane-exp-plancks-constant" class="theory-pane hidden">
+          <div class="formula-block">
+            <h4>Determination of Planck's Constant Using LEDs</h4>
+            <div class="formula-latex">$$f = \frac{c}{\lambda}, \qquad V_{\text{ideal}} = \frac{hf}{e}, \qquad V_s = I R + V_{\text{LED}}, \qquad V_{\text{th}} = \left(\frac{h}{e}\right)f + b$$</div>
           </div>
         </div>
 

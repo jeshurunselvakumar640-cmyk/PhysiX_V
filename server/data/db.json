@@ -47,7 +47,10 @@
         "badge-optimal-angle",
         "badge-lab-veteran",
         "badge-semiconductor-specialist",
-        "badge-high-platform"
+        "badge-high-platform",
+        "badge-pc-led-first",
+        "badge-pc-led-spectrum",
+        "badge-pc-led-master"
       ],
       "quizHighScore": 10,
       "observations": [
@@ -533,7 +536,7 @@
         "interests": "",
         "bio": "",
         "createdAt": "2026-09-21T16:15:28.210Z",
-        "updatedAt": "2026-12-03T14:06:26.438Z",
+        "updatedAt": "2026-12-03T17:19:08.140Z",
         "email": "jeshurunselvakumar640@gmail.com",
         "streak": 3,
         "highestStreak": 10,

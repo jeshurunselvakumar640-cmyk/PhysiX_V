@@ -763,6 +763,11 @@ export function getExperimentNameById(id) {
     case "exp-pof":
     case "exp-pof-attenuation":
       return "Plastic Optical Fiber Attenuation";
+    case "plancks-constant-led":
+    case "planck-led":
+    case "plancks-led":
+    case "exp-plancks-constant-led":
+      return "Planck's Constant Using LEDs";
     case "planck":
     case "planck-constant":
     case "plancks-constant":

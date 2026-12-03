@@ -262,30 +262,22 @@ export const EXPERIMENT_CARD_VISUALS = {
 
   planck: {
     id: "planck",
-    title: "Planck's Constant",
+    title: "Planck's Constant (LEDs)",
     badge: "Modern Physics",
-    badgeColor: "#5B21B6",
+    badgeColor: "#6D28D9",
     badgeIcon: BADGE_ICONS.modern,
-    bannerBg: "linear-gradient(135deg, #F3EFFF 0%, #E9E2FF 55%, #EEF2FF 100%)",
+    bannerBg: "linear-gradient(135deg, #F5F3FF 0%, #EDE9FE 55%, #EFF6FF 100%)",
     filterKey: "quantum",
-    shortDesc: "Determine Planck's constant using the photoelectric effect.",
+    shortDesc: "Determine Planck's constant h using multi-wavelength LEDs in a Shockley circuit.",
     svg: `
       <svg viewBox="0 0 260 135" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <!-- Regression plot axes -->
-        <line x1="48" y1="22" x2="48" y2="112" stroke="#334155" stroke-width="2.2" />
-        <line x1="36" y1="100" x2="226" y2="100" stroke="#334155" stroke-width="2.2" />
-        <!-- Arrow heads -->
-        <polygon points="48,16 44,24 52,24" fill="#334155" />
-        <polygon points="232,100 224,96 224,104" fill="#334155" />
-        <!-- Linear fit line -->
-        <line x1="68" y1="106" x2="212" y2="30" stroke="#334155" stroke-width="2" />
-        <!-- Plotted data points -->
-        <circle cx="88" cy="95" r="4" fill="#EF4444" />
-        <circle cx="112" cy="83" r="4" fill="#EF4444" />
-        <circle cx="136" cy="70" r="4" fill="#EF4444" />
-        <circle cx="160" cy="57" r="4" fill="#EF4444" />
-        <circle cx="184" cy="45" r="4" fill="#EF4444" />
-        <circle cx="204" cy="34" r="4" fill="#EF4444" />
+        <rect x="30" y="34" width="66" height="66" rx="8" fill="#1E293B" stroke="#475569" stroke-width="2" />
+        <rect x="40" y="46" width="46" height="20" rx="4" fill="#0F172A" />
+        <text x="63" y="60" text-anchor="middle" fill="#38BDF8" font-size="10" font-weight="bold">2.45 V</text>
+        <path d="M96 52 H130 M184 52 H214 V92 H96" stroke="#DC2626" stroke-width="2.4" fill="none" />
+        <rect x="130" y="44" width="38" height="16" rx="5" fill="#FDE68A" stroke="#78350F" stroke-width="1.4" />
+        <circle cx="198" cy="52" r="16" fill="#22C55E" fill-opacity="0.28" />
+        <path d="M188 56 V44 A10 10 0 0 1 208 44 V56 Z" fill="#16A34A" stroke="#14532D" stroke-width="1.5" />
       </svg>`
   },
 
@@ -417,6 +409,27 @@ export const EXPERIMENT_CARD_VISUALS = {
           <line x1="-66" y1="-2" x2="16" y2="-2" stroke="#F8FAFC" stroke-width="1.6" stroke-opacity="0.7" />
         </g>
       </svg>`
+  },
+
+  "plancks-constant-led": {
+    id: "plancks-constant-led",
+    title: "Planck's Constant (LEDs)",
+    badge: "Modern Physics",
+    badgeColor: "#6D28D9",
+    badgeIcon: BADGE_ICONS.modern,
+    bannerBg: "linear-gradient(135deg, #F5F3FF 0%, #EDE9FE 55%, #EFF6FF 100%)",
+    filterKey: "quantum",
+    shortDesc: "Determine Planck's constant h from threshold voltages of multi-wavelength LEDs.",
+    svg: `
+      <svg viewBox="0 0 260 135" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="30" y="34" width="66" height="66" rx="8" fill="#1E293B" stroke="#475569" stroke-width="2" />
+        <rect x="40" y="46" width="46" height="20" rx="4" fill="#0F172A" />
+        <text x="63" y="60" text-anchor="middle" fill="#38BDF8" font-size="10" font-weight="bold">2.45 V</text>
+        <path d="M96 52 H130 M184 52 H214 V92 H96" stroke="#DC2626" stroke-width="2.4" fill="none" />
+        <rect x="130" y="44" width="38" height="16" rx="5" fill="#FDE68A" stroke="#78350F" stroke-width="1.4" />
+        <circle cx="198" cy="52" r="16" fill="#22C55E" fill-opacity="0.28" />
+        <path d="M188 56 V44 A10 10 0 0 1 208 44 V56 Z" fill="#16A34A" stroke="#14532D" stroke-width="1.5" />
+      </svg>`
   }
 };
 
@@ -424,11 +437,12 @@ export const EXPERIMENT_CARD_VISUALS = {
 export function getExperimentCardVisual(expId) {
   if (!expId) return EXPERIMENT_CARD_VISUALS.projectile;
   const key = String(expId).toLowerCase();
+  if (key === "plancks-constant-led" || key === "planck-led" || key === "plancks-led" || key === "led-planck") return EXPERIMENT_CARD_VISUALS["plancks-constant-led"];
   if (key === "diffraction" || key === "diffraction-grating") return EXPERIMENT_CARD_VISUALS["diffraction-grating"];
   if (key === "optical-attenuation" || key === "pof" || key === "pof-attenuation") return EXPERIMENT_CARD_VISUALS["pof-attenuation"];
   if (key === "ultrasonic" || key === "udm" || key === "ultrasonic-sensor") return EXPERIMENT_CARD_VISUALS["ultrasonic-sensor"];
   if (key === "rtd" || key === "rtd-sensors" || key === "pt100" || key === "rtd-sensor") return EXPERIMENT_CARD_VISUALS["rtd-sensor"];
-  if (key === "photoelectric" || key === "plancks-constant" || key === "planck-constant" || key === "planck") return EXPERIMENT_CARD_VISUALS.planck;
+  if (key === "photoelectric" || key === "plancks-constant" || key === "planck-constant" || key === "planck" || key === "plancks-constant-led" || key === "planck-led") return EXPERIMENT_CARD_VISUALS.planck;
   if (key === "diode-vi" || key === "pn-junction" || key === "diode") return EXPERIMENT_CARD_VISUALS.diode;
   if (key === "optical-fibre" || key === "optical") return EXPERIMENT_CARD_VISUALS.optical;
   if (key === "physics-sandbox" || key === "sandbox") return EXPERIMENT_CARD_VISUALS.sandbox;

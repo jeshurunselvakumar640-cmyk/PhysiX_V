@@ -2201,9 +2201,14 @@ export function createDiffractionGratingExperiment(callbacks = {}) {
     if (animFrameId) return;
     let lastRender = 0;
     function tick(ts) {
-      if (ts - lastRender > 80) {
-        pulsePhase += 0.14;
+      const sec = document.getElementById("exp-diffraction-section");
+      const visible = !document.hidden && sec && !sec.classList.contains("hidden");
+      if (visible && ts - lastRender > 80) {
+        const dt = lastRender ? Math.min(0.15, (ts - lastRender) / 1000) : 0.08;
+        pulsePhase += dt * 1.75;
         if (state.laserActive && screenCtx) renderScreenFrontal();
+        lastRender = ts;
+      } else if (!visible) {
         lastRender = ts;
       }
       animFrameId = requestAnimationFrame(tick);

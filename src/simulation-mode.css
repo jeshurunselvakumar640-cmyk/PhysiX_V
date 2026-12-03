@@ -1,0 +1,608 @@
+/* ==========================================================================
+   PhysiX — Global Simulation Mode, Minimal Basic Panel & Advanced Controls Drawer
+   Consistent Light-Mode Engineering Workbench Across All 14 Experiments
+   ========================================================================== */
+
+:root {
+  --sm-bg-page: #f5f3ff;
+  --sm-bg-card: #ffffff;
+  --sm-bg-subtle: #f8fafc;
+  --sm-border: #e2e8f0;
+  --sm-border-accent: #c4b5fd;
+  --sm-text: #0f172a;
+  --sm-text-muted: #475569;
+  --sm-accent: #6d28d9;
+  --sm-accent-hover: #5b21b6;
+  --sm-accent-soft: #f5f3ff;
+  --sm-success: #15803d;
+  --sm-success-soft: #dcfce7;
+  --sm-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+}
+
+/* Uniform Simulation Mode Header Bar */
+.sm-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 16px;
+  margin: 0 auto 14px;
+  background: var(--sm-bg-card);
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+  box-shadow: var(--sm-shadow);
+  color: var(--sm-text);
+  font-family: "Inter", system-ui, sans-serif;
+  position: relative;
+  z-index: 4;
+}
+
+.sm-header-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sm-code-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--sm-accent-soft);
+  border: 1px solid var(--sm-border-accent);
+  color: var(--sm-accent);
+  font: 800 11px "JetBrains Mono", monospace;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sm-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--sm-text);
+  line-height: 1.25;
+}
+
+.sm-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--sm-success-soft);
+  color: var(--sm-success);
+  border: 1px solid #86efac;
+  font: 700 11.5px "JetBrains Mono", monospace;
+  white-space: nowrap;
+}
+
+.sm-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.sm-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--sm-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.sm-btn:hover {
+  background: var(--sm-bg-subtle);
+  border-color: var(--sm-accent);
+  color: var(--sm-accent);
+}
+
+.sm-btn:focus-visible {
+  outline: 2px solid var(--sm-accent);
+  outline-offset: 2px;
+}
+
+.sm-btn-primary {
+  background: var(--sm-accent);
+  border-color: var(--sm-accent);
+  color: #ffffff;
+}
+
+.sm-btn-primary:hover {
+  background: var(--sm-accent-hover);
+  border-color: var(--sm-accent-hover);
+  color: #ffffff;
+}
+
+.sm-btn-advanced.is-open {
+  background: #ede9fe;
+  border-color: var(--sm-accent);
+  color: var(--sm-accent);
+}
+
+.sm-btn-exit-sim {
+  display: none;
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.sm-btn-exit-sim:hover {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #991b1b;
+}
+
+body.sim-mode-active .sm-btn-exit-sim {
+  display: inline-flex;
+}
+
+/* Split-Screen Simulation Stage: ~66% Left Apparatus + ~34% Right Basic Controls */
+.sm-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.92fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 18px;
+  position: relative;
+}
+
+.sm-left-sim {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sm-basic-panel {
+  min-width: 0;
+  background: var(--sm-bg-card);
+  border: 1px solid var(--sm-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: var(--sm-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sm-basic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--sm-border);
+}
+
+.sm-basic-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--sm-text);
+}
+
+.sm-basic-tag {
+  font: 700 10.5px "JetBrains Mono", monospace;
+  color: var(--sm-accent);
+  background: var(--sm-accent-soft);
+  border: 1px solid var(--sm-border-accent);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.sm-basic-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sm-basic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.sm-basic-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--sm-border);
+}
+
+.sm-summary-chip {
+  background: var(--sm-bg-subtle);
+  border: 1px solid var(--sm-border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sm-summary-chip span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--sm-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sm-summary-chip strong {
+  font: 800 13px "JetBrains Mono", monospace;
+  color: var(--sm-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sm-basic-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.sm-open-adv-cta {
+  width: 100%;
+  justify-content: center;
+  min-height: 40px;
+  background: var(--sm-accent-soft);
+  border-color: var(--sm-border-accent);
+  color: var(--sm-accent);
+}
+
+.sm-open-adv-cta:hover {
+  background: #ede9fe;
+}
+
+/* Right-Half Expandable Scrollable Advanced Controls Drawer (~48-50% width on desktop/landscape) */
+.sm-adv-drawer {
+  position: fixed;
+  top: 72px;
+  right: 12px;
+  bottom: 12px;
+  width: min(50vw, 660px);
+  max-width: calc(100vw - 24px);
+  background: #ffffff;
+  border: 1px solid var(--sm-border-accent);
+  border-radius: 16px;
+  box-shadow: -12px 10px 38px rgba(15, 23, 42, 0.16);
+  z-index: 1080;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.sm-adv-drawer.is-open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sm-adv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--sm-border);
+  background: linear-gradient(135deg, #f5f3ff 0%, #ffffff 100%);
+  border-radius: 16px 16px 0 0;
+  flex-shrink: 0;
+}
+
+.sm-adv-header h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--sm-text);
+}
+
+.sm-adv-header p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--sm-text-muted);
+}
+
+.sm-adv-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sm-adv-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Collapsible Categorized Advanced Control Groups */
+.sm-adv-group {
+  border: 1px solid var(--sm-border);
+  border-radius: 12px;
+  background: var(--sm-bg-subtle);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sm-adv-group > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--sm-text);
+  background: #ffffff;
+  border-bottom: 1px solid transparent;
+  user-select: none;
+}
+
+.sm-adv-group[open] > summary {
+  border-bottom-color: var(--sm-border);
+  color: var(--sm-accent);
+}
+
+.sm-adv-group > summary::after {
+  content: "+";
+  font: 700 16px "JetBrains Mono", monospace;
+  color: var(--sm-accent);
+}
+
+.sm-adv-group[open] > summary::after {
+  content: "-";
+}
+
+.sm-adv-group-content {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #ffffff;
+}
+
+/* Mobile Simulation Mode Overlay & Landscape Orientation Adaptation */
+body.sim-mode-active .header {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+body.sim-mode-active .exp-section-wrapper:not(.hidden) {
+  padding-top: 6px !important;
+}
+
+body.sim-mode-active .udm-lab-header,
+body.sim-mode-active .rtd-lab-header {
+  display: none !important;
+}
+
+.sm-rotate-hint {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+body.sim-mode-active.sm-needs-landscape .sm-rotate-hint {
+  display: flex;
+}
+
+@media (orientation: landscape) {
+  .sm-rotate-hint {
+    display: none !important;
+  }
+}
+
+/* Native touch sizing & uniform light-mode styles inside Basic & Advanced panels */
+.sm-basic-panel input[type="range"],
+.sm-adv-drawer input[type="range"] {
+  width: 100%;
+  accent-color: var(--sm-accent);
+  min-height: 28px;
+}
+
+.sm-basic-panel select,
+.sm-adv-drawer select,
+.sm-basic-panel input[type="number"],
+.sm-adv-drawer input[type="number"] {
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--sm-text);
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.sm-adv-drawer .sm-adv-group-content button:not(.sm-btn) {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sm-adv-drawer .sm-adv-group-content button.active,
+.sm-adv-drawer .sm-adv-group-content button.active-pill {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  color: #ffffff;
+}
+
+.sm-adv-drawer .sm-adv-group-content > div {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sm-adv-drawer .sm-adv-group-content label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1024px) {
+  .sm-stage {
+    grid-template-columns: minmax(0, 1.65fr) minmax(270px, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .sm-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sm-adv-drawer {
+    top: 64px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* Mobile & Tablet Landscape Fullscreen Simulation Split (70% left, 30% right) */
+@media (max-height: 600px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape) {
+  body.sim-mode-active header.header {
+    display: none !important;
+  }
+  body.sim-mode-active .exp-section-wrapper .sm-stage {
+    grid-template-columns: minmax(0, 70fr) minmax(240px, 30fr) !important;
+    gap: 10px;
+    align-items: start;
+  }
+  body.sim-mode-active .exp-section-wrapper .sm-basic-panel {
+    max-height: calc(100vh - 76px);
+    overflow-y: auto;
+    padding: 10px 12px;
+  }
+  body.sim-mode-active .sm-adv-drawer {
+    top: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: min(52vw, 560px);
+  }
+}
+
+@media (max-width: 520px) {
+  .sm-header-bar {
+    padding: 10px 12px;
+  }
+  .sm-btn {
+    min-height: 40px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .sm-basic-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Enhanced Guided Experiment Sub-blocks */
+.tutorial-principle,
+.tutorial-expected {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.42;
+}
+
+.tutorial-principle {
+  background: #f5f3ff;
+  border-left: 3px solid #6d28d9;
+  color: #312e81;
+}
+
+.tutorial-expected {
+  background: #f0fdf4;
+  border-left: 3px solid #16a34a;
+  color: #14532d;
+}
+
+.tutorial-completion-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1e293b;
+}
+
+.tutorial-summary-eq {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+}
+
+.tutorial-btn-skip-step {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+.tutorial-btn-skip-step:hover {
+  background: #e2e8f0 !important;
+}

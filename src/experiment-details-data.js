@@ -4144,8 +4144,71 @@ accentColor: "#00f0ff",
         answer: "In a 4-wire Kelvin connection, current is supplied through two dedicated leads while voltage is sensed through two separate high-impedance leads carrying zero current. This completely eliminates lead resistance from the measurement."
       }
     ]
+  },
+
+  "plancks-constant-led": {
+    id: "plancks-constant-led",
+    title: "Determination of Planck's Constant Using LEDs",
+    category: "Quantum Physics & Optoelectronics",
+    shortDescription: "Determine Planck's constant experimentally by measuring threshold voltages of multi-wavelength LEDs in a series Shockley circuit.",
+    difficulty: "Undergraduate Physics & Engineering",
+    duration: "45 Minutes",
+    engine: "Shockley Diode & Series Load Numerical Solver",
+    accentColor: "#6d28d9",
+    referenceBooks: [
+      {
+        title: "Measuring Planck's Constant Using LEDs",
+        source: "IOP Spark",
+        url: "https://spark.iop.org/measuring-plancks-constant-using-leds",
+        description: "Electroluminescence bandgap threshold voltage vs optical frequency experiment."
+      }
+    ],
+    aim: `<p class="manual-aim-text">To determine Planck's constant ($h$) by measuring the turn-on threshold voltages ($V_{\\text{th}}$) of light-emitting diodes (LEDs) with different emission wavelengths ($\\lambda = 405\\text{–}650\\text{ nm}$) and performing linear regression of threshold voltage against optical frequency $f = c/\\lambda$.</p>`,
+    theory: `
+      <div class="theory-block">
+        <h3>1. Planck's Relation &amp; Semiconductor Electroluminescence</h3>
+        <p>When an LED is forward biased beyond its threshold potential, electrons and holes inject across the p-n depletion region and recombine radiatively across the energy bandgap $E_g$, emitting photons of energy $E = h f = hc / \\lambda$. The ideal quantum voltage equivalent is $V_{\\text{ideal}} = hf / e$, while practical diodes follow the nonlinear Shockley characteristic $I = I_s [\\exp(V_{\\text{LED}} / (n V_T)) - 1]$ coupled to the series resistor $V_s = I R + V_{\\text{LED}}$.</p>
+      </div>
+    `,
+    howToPerform: `
+      <ol class="manual-ordered-list">
+        <li>Select a preset LED (405–650 nm) or custom wavelength on the optical test fixture.</li>
+        <li>Increase applied DC supply voltage gradually or run the Automatic Voltage Sweep.</li>
+        <li>Inspect ammeter series current $I$ and parallel voltmeter voltage $V_{\\text{LED}}$ across the LED.</li>
+        <li>Record threshold voltages across multiple wavelengths under a consistent criterion and evaluate $h = e \\cdot \\text{slope}$.</li>
+      </ol>
+    `,
+    procedure: `
+      <ol class="manual-ordered-list">
+        <li>Switch on the regulated DC power supply and start at $V_s = 0\\text{ V}$.</li>
+        <li>Mount the Violet LED ($405\\text{ nm}$) in series with a current-limiting resistor ($R = 220\\ \\Omega$).</li>
+        <li>Sweep supply voltage and extract the threshold voltage $V_{\\text{th}}$ consistently using either the Forward Current Criterion or Tangent Intercept method.</li>
+        <li>Repeat measurements for Blue ($450\\text{ nm}$), Green ($525\\text{ nm}$), Yellow ($590\\text{ nm}$), Orange ($610\\text{ nm}$), and Red ($650\\text{ nm}$) LEDs and fit $V_{\\text{th}}$ vs $f$.</li>
+      </ol>
+    `,
+    formulas: `
+      <div class="formula-card-grid">
+        <div class="manual-formula-card"><div class="f-header"><span class="f-title">Photon Frequency &amp; Energy</span></div><div class="f-eq">f = \\frac{c}{\\lambda}, \\qquad E = hf = \\frac{hc}{\\lambda}</div></div>
+        <div class="manual-formula-card"><div class="f-header"><span class="f-title">Ideal Quantum Reference</span></div><div class="f-eq">V_{\\text{ideal}} = \\frac{hf}{e}</div></div>
+        <div class="manual-formula-card"><div class="f-header"><span class="f-title">Series Shockley Loop</span></div><div class="f-eq">V_s = I R + V_{\\text{LED}}, \\quad I = I_s\\left(e^{V_{\\text{LED}}/(n V_T)} - 1\\right)</div></div>
+        <div class="manual-formula-card"><div class="f-header"><span class="f-title">Linear Regression for h</span></div><div class="f-eq">V_{\\text{th}} = \\left(\\frac{h}{e}\\right) f + b \\implies h = e \\cdot \\text{slope}</div></div>
+      </div>
+    `,
+    observations: `<p>Use the live experiment logbook to record one measured threshold voltage per LED and compute Planck's constant $h$ directly from OLS regression.</p>`,
+    vivaQuestions: [
+      { question: "Why is V_th measured across an LED not identically equal to hf/e?", answer: "Measured turn-on depends on the measurement current criterion, semiconductor ideality factor n, non-radiative recombination, thermal energy kT, and device packaging offsets rather than an ideal zero-temperature step." },
+      { question: "Why must a series current-limiting resistor be connected with the LED?", answer: "Because LED current grows exponentially above threshold; without series resistance R, even small voltage increases drive destructive excess current." },
+      { question: "Where should the voltmeter be connected?", answer: "Directly in parallel across the LED anode and cathode so its reading reflects V_LED rather than the total supply voltage V_s = V_LED + I*R." }
+    ]
   }
 };
+
+EXPERIMENT_DETAILS["planck"] = EXPERIMENT_DETAILS["plancks-constant-led"];
+EXPERIMENT_DETAILS["plancks-constant"] = EXPERIMENT_DETAILS["plancks-constant-led"];
+EXPERIMENT_DETAILS["planck-constant"] = EXPERIMENT_DETAILS["plancks-constant-led"];
+EXPERIMENT_DETAILS["planck-led"] = EXPERIMENT_DETAILS["plancks-constant-led"];
+EXPERIMENT_DETAILS["plancks-led"] = EXPERIMENT_DETAILS["plancks-constant-led"];
+EXPERIMENT_DETAILS["led-planck"] = EXPERIMENT_DETAILS["plancks-constant-led"];
 
 EXPERIMENT_DETAILS["diode-vi"] = EXPERIMENT_DETAILS["diode"];
 EXPERIMENT_DETAILS["optical-attenuation"] = EXPERIMENT_DETAILS["pof-attenuation"];

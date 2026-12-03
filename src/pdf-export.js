@@ -254,6 +254,7 @@ function getExperimentDetails(expCodeOrId) {
   else if (raw.includes("wedge")) normId = "wedge-film";
   else if (raw.includes("newton") || raw.includes("rings")) normId = "newtons-rings";
   else if (raw.includes("rtd") || raw.includes("pt100")) normId = "rtd-sensor";
+  else if (raw.includes("plancks-constant-led") || (raw.includes("planck") && raw.includes("led"))) normId = "plancks-constant-led";
   else if (raw.includes("planck")) normId = "planck";
   else if (raw.includes("sandbox")) normId = "sandbox";
   else if (raw.includes("proj")) normId = "projectile";

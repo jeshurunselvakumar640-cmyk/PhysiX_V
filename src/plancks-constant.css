@@ -1,0 +1,687 @@
+/* ==========================================================================
+   PhysiX — Experiment 14: Determination of Planck's Constant Using LEDs
+   Clean light-mode white & lavender design with purple accents and navy text.
+   Scoped strictly under #exp-plancks-constant-section.
+   ========================================================================== */
+
+#exp-plancks-constant-section,
+body.light-mode #exp-plancks-constant-section {
+  --pc-bg-card: #ffffff;
+  --pc-bg-surface: #f7f5ff;
+  --pc-bg-subtle: #ede7ff;
+  --pc-border: #e2dcf5;
+  --pc-border-strong: #c9bdf2;
+  --pc-text: #0f172a;
+  --pc-text-muted: #475569;
+  --pc-text-soft: #64748b;
+  --pc-accent: #6d28d9;
+  --pc-accent-hover: #5b21b6;
+  --pc-shadow: 0 4px 16px rgba(109, 40, 217, 0.06);
+  color: var(--pc-text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  scroll-margin-top: 84px;
+}
+
+#exp-plancks-constant-section.hidden {
+  display: none !important;
+}
+
+#exp-plancks-constant-section .pc-lab-shell {
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 20px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+}
+
+#exp-plancks-constant-section .pc-lab-header > div,
+#exp-plancks-constant-section .pc-workspace > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Header */
+#exp-plancks-constant-section .pc-lab-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: var(--pc-bg-card);
+  border: 1px solid var(--pc-border);
+  border-radius: 14px;
+  padding: 18px 22px;
+  box-shadow: var(--pc-shadow);
+}
+
+#exp-plancks-constant-section .pc-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pc-accent);
+  background: var(--pc-bg-subtle);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+#exp-plancks-constant-section .pc-lab-header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--pc-text);
+}
+
+#exp-plancks-constant-section .pc-lab-header p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--pc-text-muted);
+}
+
+#exp-plancks-constant-section .pc-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-plancks-constant-section .pc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--pc-bg-surface);
+  border: 1px solid var(--pc-border);
+  color: var(--pc-text);
+  white-space: nowrap;
+}
+
+#exp-plancks-constant-section .pc-pill.status-on {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+#exp-plancks-constant-section .pc-pill.status-off {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+#exp-plancks-constant-section .pc-pill.status-warn {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+#exp-plancks-constant-section .pc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--pc-border-strong);
+  background: #ffffff;
+  color: var(--pc-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#exp-plancks-constant-section .pc-btn:hover:not(:disabled) {
+  background: var(--pc-bg-surface);
+}
+
+#exp-plancks-constant-section .pc-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#exp-plancks-constant-section .pc-btn.btn-primary {
+  background: var(--pc-accent);
+  border-color: var(--pc-accent);
+  color: #ffffff;
+}
+
+#exp-plancks-constant-section .pc-btn.btn-primary:hover:not(:disabled) {
+  background: var(--pc-accent-hover);
+}
+
+#exp-plancks-constant-section .pc-btn.btn-danger {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+#exp-plancks-constant-section .pc-btn.active {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+/* Main Workspace */
+#exp-plancks-constant-section .pc-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.56fr) minmax(340px, 0.92fr);
+  gap: 18px;
+  align-items: start;
+}
+
+#exp-plancks-constant-section .pc-panel {
+  background: var(--pc-bg-card);
+  border: 1px solid var(--pc-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: var(--pc-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+
+#exp-plancks-constant-section .pc-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--pc-border);
+}
+
+#exp-plancks-constant-section .pc-panel-heading h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--pc-text);
+}
+
+#exp-plancks-constant-section .pc-canvas-box {
+  background: #f8fafc;
+  border: 1px solid var(--pc-border-strong);
+  border-radius: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px;
+}
+
+#exp-plancks-constant-section .pc-canvas-box canvas,
+#exp-plancks-constant-section .pc-graph-card canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+#exp-plancks-constant-section .pc-mobile-view-btn {
+  display: none;
+}
+
+#exp-plancks-constant-section .pc-circuit-readout-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  background: var(--pc-bg-surface);
+  border: 1px solid var(--pc-border-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+#exp-plancks-constant-section .pc-bench-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#exp-plancks-constant-section .pc-bench-stat span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pc-text-muted);
+}
+
+#exp-plancks-constant-section .pc-bench-stat strong {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #1e1b4b;
+}
+
+#exp-plancks-constant-section .pc-action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#exp-plancks-constant-section .pc-control-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--pc-border-strong);
+  background: #ffffff;
+  color: var(--pc-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#exp-plancks-constant-section .pc-control-btn:hover:not(:disabled) {
+  border-color: var(--pc-accent);
+  color: var(--pc-accent);
+}
+
+#exp-plancks-constant-section .pc-control-btn.active {
+  background: var(--pc-accent);
+  border-color: var(--pc-accent);
+  color: #ffffff;
+}
+
+/* Right Parameter Controls */
+#exp-plancks-constant-section .pc-field-group {
+  background: var(--pc-bg-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: 10px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#exp-plancks-constant-section .pc-field-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+#exp-plancks-constant-section .pc-sec-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--pc-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+#exp-plancks-constant-section .pc-val-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--pc-text);
+}
+
+#exp-plancks-constant-section .pc-led-chip {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  display: inline-block;
+}
+
+#exp-plancks-constant-section .pc-input-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#exp-plancks-constant-section .pc-slider {
+  flex: 1;
+  accent-color: var(--pc-accent);
+  min-width: 110px;
+}
+
+#exp-plancks-constant-section .pc-num-input,
+#exp-plancks-constant-section .pc-select {
+  height: 33px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--pc-border-strong);
+  background: #ffffff;
+  color: var(--pc-text);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+#exp-plancks-constant-section .pc-num-input {
+  width: 84px;
+}
+
+#exp-plancks-constant-section .pc-presets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+#exp-plancks-constant-section .pc-led-preset-btn,
+#exp-plancks-constant-section .pc-res-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--pc-border-strong);
+  background: #ffffff;
+  color: var(--pc-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#exp-plancks-constant-section .pc-led-preset-btn.active,
+#exp-plancks-constant-section .pc-res-preset-btn.active {
+  background: var(--pc-accent);
+  border-color: var(--pc-accent);
+  color: #ffffff;
+}
+
+#exp-plancks-constant-section .pc-step-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+#exp-plancks-constant-section .pc-sweep-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+#exp-plancks-constant-section .pc-sweep-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pc-text-muted);
+}
+
+#exp-plancks-constant-section .pc-sweep-grid input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#exp-plancks-constant-section .pc-helper-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--pc-text-muted);
+}
+
+#exp-plancks-constant-section .pc-warning-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  color: #991b1b;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+#exp-plancks-constant-section .pc-warning-box.hidden {
+  display: none;
+}
+
+/* Live Measurement Dashboard & Regression Banner */
+#exp-plancks-constant-section .pc-results-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#exp-plancks-constant-section .pc-kpi-card {
+  background: var(--pc-bg-card);
+  border: 1px solid var(--pc-border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  box-shadow: var(--pc-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+#exp-plancks-constant-section .pc-kpi-card.is-primary {
+  border: 2px solid var(--pc-accent);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
+}
+
+#exp-plancks-constant-section .pc-kpi-card span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+#exp-plancks-constant-section .pc-kpi-card strong {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 800;
+  color: #3b0764;
+  overflow-wrap: anywhere;
+}
+
+#exp-plancks-constant-section .pc-kpi-card small {
+  font-size: 11px;
+  color: #475569;
+}
+
+#exp-plancks-constant-section .pc-regression-summary {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  background: var(--pc-bg-surface);
+  border: 1px solid var(--pc-border-strong);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+#exp-plancks-constant-section .pc-reg-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#exp-plancks-constant-section .pc-reg-stat span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pc-text-muted);
+}
+
+#exp-plancks-constant-section .pc-reg-stat strong {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--pc-accent-hover);
+}
+
+/* Graphs Grid */
+#exp-plancks-constant-section .pc-graphs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+#exp-plancks-constant-section .pc-graph-card {
+  background: #ffffff;
+  border: 1px solid var(--pc-border);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+/* Observation Table */
+#exp-plancks-constant-section .pc-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--pc-border);
+  border-radius: 10px;
+}
+
+#exp-plancks-constant-section .pc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+#exp-plancks-constant-section .pc-table th {
+  background: var(--pc-bg-subtle);
+  color: var(--pc-text);
+  font-weight: 700;
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--pc-border);
+  white-space: nowrap;
+}
+
+#exp-plancks-constant-section .pc-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pc-border);
+  font-family: "JetBrains Mono", monospace;
+}
+
+#exp-plancks-constant-section .pc-table.hidden,
+#exp-plancks-constant-section .pc-empty-state.hidden {
+  display: none;
+}
+
+#exp-plancks-constant-section .pc-empty-state {
+  text-align: center;
+  padding: 24px 14px;
+  color: var(--pc-text-soft);
+  font-size: 13px;
+}
+
+/* Challenges & Theory */
+#exp-plancks-constant-section .pc-challenges-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#exp-plancks-constant-section .pc-challenge-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--pc-border);
+  background: var(--pc-bg-surface);
+}
+
+#exp-plancks-constant-section .pc-challenge-card.completed {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+#exp-plancks-constant-section .pc-theory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#exp-plancks-constant-section .pc-theory-box {
+  background: var(--pc-bg-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: 10px;
+  padding: 13px 15px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+#exp-plancks-constant-section .pc-theory-box h4 {
+  margin: 0 0 8px;
+  color: var(--pc-accent);
+  font-size: 13.5px;
+}
+
+#exp-plancks-constant-section .pc-theory-box ul,
+#exp-plancks-constant-section .pc-theory-box ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Responsive Breakpoints (1440, 1280, 1024, 768, 390, 320) */
+@media (max-width: 1320px) {
+  #exp-plancks-constant-section .pc-regression-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1120px) {
+  #exp-plancks-constant-section .pc-workspace,
+  #exp-plancks-constant-section .pc-graphs-grid,
+  #exp-plancks-constant-section .pc-challenges-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 780px) {
+  #exp-plancks-constant-section .pc-mobile-view-btn {
+    display: inline-flex;
+  }
+  #exp-plancks-constant-section .pc-panel-heading .pc-pill {
+    white-space: normal;
+    line-height: 1.35;
+  }
+  #exp-plancks-constant-section .pc-canvas-box:not(.is-fit-view) canvas {
+    min-width: 680px;
+  }
+  #exp-plancks-constant-section .pc-circuit-readout-bar,
+  #exp-plancks-constant-section .pc-results-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #exp-plancks-constant-section .pc-regression-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  #exp-plancks-constant-section .pc-lab-shell {
+    padding: 12px 10px 32px;
+  }
+  #exp-plancks-constant-section .pc-theory-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #exp-plancks-constant-section .pc-sweep-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #exp-plancks-constant-section .pc-input-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 520px) {
+  #exp-plancks-constant-section .pc-circuit-readout-bar,
+  #exp-plancks-constant-section .pc-results-grid,
+  #exp-plancks-constant-section .pc-regression-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #exp-plancks-constant-section .pc-lab-header {
+    padding: 14px;
+  }
+  #exp-plancks-constant-section .pc-lab-header h1 {
+    font-size: 18.5px;
+  }
+}

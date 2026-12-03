@@ -37,10 +37,15 @@ import { createPofAttenuationExperiment } from "./pof-attenuation.js";
 import "./pof-attenuation.css";
 import { createPlanckExperiment } from "./planck.js";
 import "./planck.css";
+import { createPlancksConstantLedExperiment } from "./plancks-constant.js";
+import "./plancks-constant.css";
 import { createLaserDivergenceExperiment } from "./laser-divergence.js";
 import "./laser-divergence.css";
 import { createUltrasonicSensorExperiment } from "./ultrasonic-sensor.js";
 import "./ultrasonic-sensor.css";
+import "./simulation-mode.css";
+import { simulationModeManager } from "./simulation-mode.js";
+import { registerAllSimulationModeConfigs } from "./experiment-mode-configs.js";
 import { createWedgeFilmExperiment } from "./wedge-film.js";
 import "./wedge-film.css";
 import { createNewtonsRingsExperiment } from "./newtons-rings.js";
@@ -2097,7 +2102,7 @@ function canonicalizeCompletedExpId(expId) {
   if (raw === "wedge-film" || raw === "wedge" || raw === "wedge-shaped-film" || raw === "thin-film-wedge") return "wedge-film";
   if (raw === "ultrasonic-sensor" || raw === "ultrasonic" || raw === "udm" || raw === "ultrasonic-distance") return "ultrasonic-sensor";
   if (raw === "laser-divergence" || raw === "laser" || raw === "laser-beam-divergence") return "laser-divergence";
-  if (raw === "planck" || raw === "plancks-constant" || raw === "planck-constant") return "planck";
+  if (raw === "planck" || raw === "plancks-constant" || raw === "planck-constant" || raw === "plancks-constant-led" || raw === "planck-led" || raw === "plancks-led" || raw === "led-planck") return "planck";
   if (raw === "pof-attenuation" || raw === "optical-attenuation" || raw === "pof") return "pof-attenuation";
   if (raw === "diode" || raw === "diode-vi" || raw === "pn-junction") return "diode";
   if (raw === "diffraction" || raw === "diffraction-grating") return "diffraction";
@@ -5175,7 +5180,7 @@ function showTheoryForExperiment(expId) {
     "sandbox": document.getElementById("theory-pane-exp6"),
     "diode": document.getElementById("theory-pane-exp-diode"),
     "pof-attenuation": document.getElementById("theory-pane-exp-pof"),
-    "planck": document.getElementById("theory-pane-exp-planck"),
+    "planck": document.getElementById("theory-pane-exp-plancks-constant"),
     "laser-divergence": document.getElementById("theory-pane-exp-laser"),
     "ultrasonic-sensor": document.getElementById("theory-pane-exp-ultrasonic"),
     "wedge-film": document.getElementById("theory-pane-exp-wedge"),
@@ -5216,8 +5221,8 @@ function showTheoryForExperiment(expId) {
       desc: "Bouguer-Lambert-Beer attenuation, decibel loss, and coupling loss models"
     },
     "planck": {
-      title: "Exp 8: Planck's Constant — Theory & Formulas",
-      desc: "Einstein's photoelectric equation, stopping potential, work function, and LED knee voltage"
+      title: "Exp 8: Planck's Constant Using LEDs — Theory & Formulas",
+      desc: "LED electroluminescence, Shockley diode series loop, threshold voltage extraction, and OLS determination of h"
     },
     "laser-divergence": {
       title: "Exp 9: Laser Beam Divergence — Theory & Formulas",
@@ -5343,7 +5348,11 @@ function openHelpForCurrentExperiment() {
   let titleText = "PhysiX Virtual Laboratory User Guide & Operations Manual";
   let subtitleText = "Complete step-by-step instructions, interactive Control Deck breakdown, machine hardware switches, and telemetry export walkthrough";
 
-  if (currentExp === "newtons-rings" || currentExp === "newton" || currentExp === "newtons-ring" || currentExp === "newton-rings") {
+  if (currentExp === "planck") {
+    targetPane = document.getElementById("help-pane-exp-plancks-constant");
+    titleText = "Planck's Constant Using LEDs — Interactive User Guide";
+    subtitleText = "Step-by-step LED bench setup, DC supply voltage sweeps, Shockley threshold extraction, and OLS determination of Planck's constant";
+  } else if (currentExp === "newtons-rings" || currentExp === "newton" || currentExp === "newtons-ring" || currentExp === "newton-rings") {
     targetPane = document.getElementById("help-pane-exp-newtons-rings");
     titleText = "Newton's Rings — Interactive User Guide & Lab Manual";
     subtitleText = "Step-by-step circular interference fringe alignment, travelling microscope vernier crosshair positioning, Dn² vs n linear regression, and challenges walkthrough";
@@ -5531,19 +5540,21 @@ function getLiveSimulationContext() {
     };
   }
 
-  if ((activeExperimentId === "planck" || activeExperimentId === "plancks-constant") && planckExperimentInstance) {
-    const pState = planckExperimentInstance.getState();
+  if ((activeExperimentId === "planck" || activeExperimentId === "plancks-constant") && plancksConstantExperimentInstance) {
+    const pState = plancksConstantExperimentInstance.getState();
+    const sol = pState.circuitSolution;
+    const reg = pState.regression;
     return {
       experiment: "Determination of Planck's Constant",
-      activeLab: "Photoelectric Effect Stopping Potential & LED Bandgap Recombination",
+      activeLab: "Determination of Planck's Constant Using LEDs",
       mode: pState.mode,
       powerOn: pState.powerOn,
-      lightOn: pState.lightOn,
-      appliedVoltage: pState.appliedVoltageV,
-      photocurrentNa: pState.photocurrentNa,
-      stoppingVoltage: pState.theoreticalVsV,
-      deducedPlanckH: pState.calculatedPlanckH,
-      errorPct: pState.calculatedErrorPct,
+      lightOn: pState.powerOn && (sol?.ledCurrentMa || 0) > 0.01,
+      appliedVoltage: pState.supplyVoltageV,
+      photocurrentNa: sol?.valid ? sol.ledCurrentMa : 0,
+      stoppingVoltage: pState.modelThreshold?.valid ? pState.modelThreshold.thresholdVoltageV : 0,
+      deducedPlanckH: reg?.valid ? reg.planckConstantJs : 6.62607015e-34,
+      errorPct: reg?.valid ? reg.percentageError : 0,
       observationsCount: Array.isArray(pState.observations) ? pState.observations.length : 0
     };
   }
@@ -5923,6 +5934,7 @@ const expUltrasonicSection = document.getElementById("exp-ultrasonic-sensor-sect
 const expWedgeSection = document.getElementById("exp-wedge-film-section");
 const expNewtonsRingsSection = document.getElementById("exp-newtons-rings-section");
 const expRtdSection = document.getElementById("exp-rtd-sensor-section");
+const expPlancksConstantSection = document.getElementById("exp-plancks-constant-section");
 let pofExperimentInstance = null;
 let planckExperimentInstance = null;
 let laserExperimentInstance = null;
@@ -5930,6 +5942,7 @@ let ultrasonicExperimentInstance = null;
 let wedgeExperimentInstance = null;
 let newtonsRingsExperimentInstance = null;
 let rtdSensorExperimentInstance = null;
+let plancksConstantExperimentInstance = null;
 
 async function trackExperimentEngagement(expId) {
   if (!canPerformCloudOperation()) return;
@@ -6010,7 +6023,7 @@ function switchExperiment(expId, updateUrl = true) {
   else if (expId === "wedge-film" || expId === "wedge" || expId === "wedge-shaped-film" || expId === "thin-film-wedge") normalizedId = "wedge-film";
   else if (expId === "pof-attenuation" || expId === "optical-attenuation" || expId === "pof") normalizedId = "pof-attenuation";
   else if (expId === "diode" || expId === "diode-vi" || expId === "pn-junction") normalizedId = "diode";
-  else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant") normalizedId = "planck";
+  else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant" || expId === "plancks-constant-led" || expId === "planck-led" || expId === "plancks-led" || expId === "led-planck") normalizedId = "planck";
   else if (expId === "laser-divergence" || expId === "laser" || expId === "laser-beam-divergence") normalizedId = "laser-divergence";
   else if (expId === "ultrasonic-sensor" || expId === "ultrasonic" || expId === "udm" || expId === "ultrasonic-distance") normalizedId = "ultrasonic-sensor";
   else if (expId === "diffraction-grating") normalizedId = "diffraction";
@@ -6046,6 +6059,7 @@ function switchExperiment(expId, updateUrl = true) {
   expWedgeSection?.classList.add("hidden");
   expNewtonsRingsSection?.classList.add("hidden");
   expRtdSection?.classList.add("hidden");
+  expPlancksConstantSection?.classList.add("hidden");
 
   const routeSlugMap = {
     "rtd-sensor": "rtd-sensor",
@@ -6269,10 +6283,10 @@ function switchExperiment(expId, updateUrl = true) {
 
     showToast("Switched to Exp 7: Plastic Optical Fiber Attenuation");
   } else if (normalizedId === "planck") {
-    expPlanckSection?.classList.remove("hidden");
+    expPlancksConstantSection?.classList.remove("hidden");
 
-    if (!planckExperimentInstance) {
-      planckExperimentInstance = createPlanckExperiment({
+    if (!plancksConstantExperimentInstance) {
+      plancksConstantExperimentInstance = createPlancksConstantLedExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
@@ -6284,19 +6298,20 @@ function switchExperiment(expId, updateUrl = true) {
         openLoginModal,
         onChallengeCompleted: (data) => completeChallengeAuthoritatively(data)
       });
-      planckExperimentInstance.init();
-      window.planckExperimentInstance = planckExperimentInstance;
-      if (activeAuthoritativeCompletedChallenges.length > 0 && typeof planckExperimentInstance.hydrateChallenges === "function") {
-        planckExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
+      plancksConstantExperimentInstance.init();
+      window.plancksConstantExperimentInstance = plancksConstantExperimentInstance;
+      window.planckExperimentInstance = plancksConstantExperimentInstance;
+      if (activeAuthoritativeCompletedChallenges.length > 0 && typeof plancksConstantExperimentInstance.hydrateChallenges === "function") {
+        plancksConstantExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
       }
     } else {
-      if (activeAuthoritativeCompletedChallenges.length > 0 && typeof planckExperimentInstance.hydrateChallenges === "function") {
-        planckExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
+      if (activeAuthoritativeCompletedChallenges.length > 0 && typeof plancksConstantExperimentInstance.hydrateChallenges === "function") {
+        plancksConstantExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
       }
-      planckExperimentInstance.renderAll();
+      plancksConstantExperimentInstance.renderAll();
     }
 
-    showToast("Switched to Exp 8: Planck's Constant Experiment");
+    showToast("Switched to Exp 8: Planck's Constant Using LEDs");
   } else if (normalizedId === "laser-divergence") {
     expLaserSection?.classList.remove("hidden");
 
@@ -6452,6 +6467,11 @@ function switchExperiment(expId, updateUrl = true) {
 
   updateAiContextStrip();
 
+  const visibleExpSec = document.querySelector(".exp-section-wrapper:not(.hidden)");
+  if (visibleExpSec) {
+    simulationModeManager.activateExperiment(normalizedId, visibleExpSec);
+  }
+
   // Automatic first-time interactive guided onboarding tour
   tutorialManager.maybeTriggerFirstTimeTutorial(normalizedId);
   renderMathInDOM(document.body); // Update math on experiment switch
@@ -6472,7 +6492,7 @@ function resolveExploreModalExpId(target, name) {
   if (t === "wedge-film" || t === "wedge" || t === "wedge-shaped-film" || t === "thin-film-wedge" || n.includes("wedge")) return "wedge-film";
   if (t === "ultrasonic-sensor" || t === "ultrasonic" || t === "udm" || n.includes("ultrasonic")) return "ultrasonic-sensor";
   if (t === "laser-divergence" || t === "laser" || n.includes("laser divergence") || n.includes("divergence of a laser")) return "laser-divergence";
-  if (t === "planck" || t === "plancks-constant" || n.includes("planck")) return "planck";
+  if (t === "planck" || t === "plancks-constant" || t === "plancks-constant-led" || t === "planck-led" || n.includes("planck")) return "planck";
   if (t === "pof-attenuation" || t === "pof" || n.includes("attenuation") || n.includes("plastic optical fiber")) return "pof-attenuation";
   if (t === "diode" || t === "diode-vi" || n.includes("diode") || n.includes("p-n junction")) return "diode";
   if (t === "diffraction" || t === "diffraction-grating" || n.includes("diffraction")) return "diffraction-grating";
@@ -7144,7 +7164,7 @@ function updateAuthStateRestrictions() {
         normalizedId = "laser-divergence";
       } else if (expId === "pof-attenuation" || expId === "optical-attenuation" || expId === "pof") {
         normalizedId = "pof-attenuation";
-      } else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant") {
+      } else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant" || expId === "plancks-constant-led" || expId === "planck-led" || expId === "plancks-led" || expId === "led-planck") {
         normalizedId = "planck";
       } else if (expId === "diffraction-grating") {
         normalizedId = "diffraction";
@@ -7202,6 +7222,7 @@ function updateAuthStateRestrictions() {
       renderMathInElement(detailPage);
 
       // Hide other pages & modals
+      simulationModeManager.exitSimulationMode({ returnToDetails: false });
       document.body.classList.remove("on-homepage");
       document.body.classList.add("on-standalone-page");
       physixHome?.classList.add("hidden");
@@ -7238,6 +7259,7 @@ function updateAuthStateRestrictions() {
 
       // Launch existing simulator without breaking existing functionality
       switchExperiment(targetId, true);
+      simulationModeManager.enterSimulationMode(targetId, { fromUserGesture: true });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     window.startSimulatorFromDetails = startSimulatorFromDetails;
@@ -7318,7 +7340,7 @@ function updateAuthStateRestrictions() {
           if (t === "wedge-film" || t === "wedge" || t === "wedge-shaped-film" || t === "thin-film-wedge" || n.includes("wedge")) return "wedge-film";
           if (t === "ultrasonic-sensor" || t === "ultrasonic" || t === "udm" || n.includes("ultrasonic")) return "ultrasonic-sensor";
           if (t === "laser-divergence" || t === "laser" || n.includes("laser divergence") || n.includes("divergence of a laser")) return "laser-divergence";
-          if (t === "planck" || t === "plancks-constant" || n.includes("planck")) return "planck";
+          if (t === "planck" || t === "plancks-constant" || t === "plancks-constant-led" || t === "planck-led" || n.includes("planck")) return "planck";
           if (t === "pof-attenuation" || t === "pof" || n.includes("attenuation") || n.includes("plastic optical fiber")) return "pof-attenuation";
           if (t === "diode" || t === "diode-vi" || n.includes("diode") || n.includes("p-n junction")) return "diode";
           if (t === "diffraction" || t === "diffraction-grating" || n.includes("diffraction")) return "diffraction-grating";
@@ -7708,7 +7730,7 @@ function updateAuthStateRestrictions() {
         else if (expId === "wedge-film" || expId === "wedge" || expId === "wedge-shaped-film" || expId === "thin-film-wedge") mappedId = "wedge-film";
         else if (expId === "ultrasonic-sensor" || expId === "ultrasonic" || expId === "udm" || expId === "ultrasonic-distance") mappedId = "ultrasonic-sensor";
         else if (expId === "laser-divergence" || expId === "laser" || expId === "laser-beam-divergence") mappedId = "laser-divergence";
-        else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant") mappedId = "planck";
+        else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant" || expId === "plancks-constant-led" || expId === "planck-led" || expId === "plancks-led" || expId === "led-planck") mappedId = "planck";
         else if (expId === "pof-attenuation" || expId === "optical-attenuation" || expId === "pof") mappedId = "pof-attenuation";
         else if (expId === "diode" || expId === "diode-vi" || expId === "pn-junction") mappedId = "diode";
         else if (expId === "diffraction-grating" || expId === "diffraction") mappedId = "diffraction";
@@ -7813,6 +7835,13 @@ function updateAuthStateRestrictions() {
     document.getElementById("btn-start-simulator")?.addEventListener("click", () => {
       startSimulatorFromDetails(currentActiveDetailExpId);
     });
+    document.getElementById("btn-start-guided-detail")?.addEventListener("click", () => {
+      const targetId = currentActiveDetailExpId || "projectile";
+      startSimulatorFromDetails(targetId);
+      setTimeout(() => {
+        tutorialManager.startTutorial(targetId, true);
+      }, 220);
+    });
     document.querySelector(".btn-start-simulator-bottom")?.addEventListener("click", () => {
       startSimulatorFromDetails(currentActiveDetailExpId);
     });
@@ -7823,6 +7852,7 @@ function updateAuthStateRestrictions() {
 
     export function showHomePage() {
       tutorialManager.destroyTour();
+      simulationModeManager.exitSimulationMode({ returnToDetails: false });
       document.body.classList.add("on-homepage");
       if (physixHome) {
         physixHome.classList.remove("hidden");
@@ -7909,10 +7939,18 @@ function updateAuthStateRestrictions() {
     initContentProtection();
     initCelebrations();
 
-    // Initialize Tutorial / Guided Onboarding System
+    // Initialize Tutorial / Guided Onboarding System & Shared Simulation Mode
+    registerAllSimulationModeConfigs(simulationModeManager);
+    simulationModeManager.init({
+      onStartGuided: (expId) => tutorialManager.startTutorial(expId, true),
+      onExitSimulation: (expId) => openExperimentDetailsPage(expId),
+      showToast
+    });
+
     tutorialManager.init({
       getActiveUserId,
-      showToast
+      showToast,
+      ensureTargetVisible: (el) => simulationModeManager.ensureControlVisible(el)
     });
 
     // Guided tour first-time reward: 100 XP only the first time a tour is completed

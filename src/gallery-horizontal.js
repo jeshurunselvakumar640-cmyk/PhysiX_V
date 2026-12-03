@@ -192,24 +192,24 @@ export const experimentsData = [
   },
   {
     id: "planck",
-    title: "Planck's Constant Photocell",
-    category: "QUANTUM OPTICS · PHOTOELECTRIC",
+    title: "Planck's Constant Using LEDs",
+    category: "QUANTUM PHYSICS · OPTOELECTRONICS",
     year: "2026",
-    logline: "Photoelectric effect apparatus measuring stopping potential across monochromatic wavelengths to derive Planck's constant (h).",
-    stack: ["Quantum Physics", "Photodiode", "Linear Regression"],
+    logline: "Determine Planck's constant experimentally by measuring threshold voltages of multi-wavelength LEDs in a Shockley circuit.",
+    stack: ["Shockley LED", "DC Circuit", "OLS Regression"],
     deployedUrl: "/experiment/planck",
     theoryUrl: "#theory-planck",
-    palette: { from: "#061726", via: "#0284c7", to: "#020b14", accent: "#38bdf8" },
+    palette: { from: "#1e1b4b", via: "#6d28d9", to: "#090d16", accent: "#a78bfa" },
     metrics: [
-      { label: "Derived h", value: "6.626 × 10⁻³⁴ J·s" },
-      { label: "Wavelength Filters", value: "365nm - 577nm" },
-      { label: "Difficulty", value: "Advanced" }
+      { label: "LED Spectrum", value: "400nm - 700nm" },
+      { label: "Series Load", value: "100 - 1000 Ohm" },
+      { label: "Difficulty", value: "Undergraduate" }
     ],
     features: [
-      "Reverse bias stopping potential potentiometer",
-      "Monochromatic optical filters selection",
-      "Stopping potential vs frequency regression",
-      "Work function & threshold frequency calculation"
+      "Regulated DC supply, series ammeter & parallel voltmeter",
+      "Interchangeable 405-650 nm + custom LED test socket",
+      "Shockley I-V solver with temperature & resistor drop",
+      "Automatic sweep & V_th vs f regression for h"
     ]
   },
   {
@@ -759,6 +759,8 @@ const ORIGINALS_EXPERIMENT_ARTWORKS = {
 };
 
 // Aliases for matching various target representations
+ORIGINALS_EXPERIMENT_ARTWORKS["plancks-constant-led"] = ORIGINALS_EXPERIMENT_ARTWORKS["planck"];
+ORIGINALS_EXPERIMENT_ARTWORKS["planck-led"] = ORIGINALS_EXPERIMENT_ARTWORKS["planck"];
 ORIGINALS_EXPERIMENT_ARTWORKS["diffraction"] = ORIGINALS_EXPERIMENT_ARTWORKS["diffraction-grating"];
 ORIGINALS_EXPERIMENT_ARTWORKS["optical-attenuation"] = ORIGINALS_EXPERIMENT_ARTWORKS["pof-attenuation"];
 ORIGINALS_EXPERIMENT_ARTWORKS["ultrasonic"] = ORIGINALS_EXPERIMENT_ARTWORKS["ultrasonic-sensor"];

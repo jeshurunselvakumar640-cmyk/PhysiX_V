@@ -1764,9 +1764,14 @@ export function createHallEffectExperiment(callbacks = {}) {
     renderGraphs();
   }
 
-  function animationLoop() {
-    if (state.animRunning) {
-      carrierPhase += 0.008;
+  let lastHallTs = 0;
+  function animationLoop(ts = 0) {
+    const sec = document.getElementById("exp-hall-effect-section");
+    const visible = !document.hidden && sec && !sec.classList.contains("hidden");
+    const dt = lastHallTs ? Math.min(0.08, Math.max(0.001, (ts - lastHallTs) / 1000)) : 0.016;
+    lastHallTs = ts;
+    if (visible && state.animRunning) {
+      carrierPhase += dt * 0.48;
       renderBenchCanvas();
     }
     animationFrameId = requestAnimationFrame(animationLoop);

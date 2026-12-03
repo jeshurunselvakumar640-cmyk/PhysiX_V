@@ -94,7 +94,7 @@ export function normalizeExpId(expId) {
   if (expId === "hall-effect" || expId === "hall") return "hall-effect";
   if (expId === "diode" || expId === "diode-vi" || expId === "pn-junction" || expId === "diode-characteristics") return "diode";
   if (expId === "pof-attenuation" || expId === "optical-attenuation" || expId === "pof") return "pof-attenuation";
-  if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant") return "planck";
+  if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant" || expId === "plancks-constant-led" || expId === "planck-led" || expId === "plancks-led" || expId === "led-planck") return "planck";
   if (expId === "laser-divergence" || expId === "laser" || expId === "laser-beam-divergence") return "laser-divergence";
   if (expId === "ultrasonic-sensor" || expId === "ultrasonic" || expId === "udm" || expId === "ultrasonic-distance") return "ultrasonic-sensor";
   if (expId === "wedge-film" || expId === "wedge" || expId === "wedge-shaped-film" || expId === "thin-film-wedge") return "wedge-film";
@@ -113,12 +113,12 @@ export function getExperimentFriendlyName(expId) {
     case "diffraction": return "Diffraction Grating";
     case "diode": return "Diode V-I Characteristics";
     case "pof-attenuation": return "Plastic Optical Fiber Attenuation";
-    case "planck": return "Planck's Constant Experiment";
+    case "planck": return "Planck's Constant Using LEDs";
     case "laser-divergence": return "Laser Beam Divergence";
-    case "ultrasonic-sensor": return "Ultrasonic Sensor (UDM)";
+    case "ultrasonic-sensor": return "Exp 10: Ultrasonic Sensor (UDM)";
     case "wedge-film": return "Wedge-Shaped Film";
     case "newtons-rings": return "Newton's Rings";
-    case "rtd-sensor": return "RTD Sensors (Pt100 / Pt1000)";
+    case "rtd-sensor": return "Exp 13: RTD Sensors (Pt100 / Pt1000)";
     case "sandbox": return "Physics Sandbox";
     default: return "Interactive Physics Lab";
   }
@@ -145,7 +145,9 @@ export const TUTORIAL_DEFINITIONS = {
       selector: "#angle",
       title: "Adjust Launch Angle",
       category: "STEP 2 • ELEVATION ANGLE",
-      description: "Change the Launch Angle ($\\theta$) slider between $0^\\circ$ and $90^\\circ$. Notice how the cannon barrel tilts and predicts the trajectory arc ($45^\\circ$ maximizes level-ground range).",
+      description: "Change the Launch Angle ($\\theta$) slider between $0^\\circ$ and $90^\\circ$. Notice how $45^\\circ$ maximizes horizontal range ONLY under ideal zero-drag conditions with equal launch and landing height ($h_0 = 0$).",
+      principle: "Horizontal range obeys $R = \\frac{v_0^2 \\sin(2\\theta)}{g}$ only when landing height equals launch height.",
+      expectedResult: "Increasing angle from $15^\\circ$ toward $45^\\circ$ extends ground range; above $45^\\circ$ apex height increases while level-ground range drops.",
       actionType: "slider",
       actionPrompt: "Adjust the Launch Angle slider to continue",
       placement: "left"
@@ -223,6 +225,8 @@ export const TUTORIAL_DEFINITIONS = {
       title: "Vary Screen Distance (L)",
       category: "STEP 4 • SPOT MEASUREMENT",
       description: "Slide the target screen distance $L$ along the optical rail and watch how spot diameter $W$ grows while $NA = \\frac{W}{\\sqrt{4L^2 + W^2}}$ stays invariant.",
+      principle: "Acceptance angle $\\theta_a = \\arcsin(NA)$ depends solely on core/cladding/medium refractive indices (unlike optical attenuation, which depends on fibre length loss).",
+      expectedResult: "Increasing screen distance $L$ enlarges spot diameter $W$ linearly without changing Numerical Aperture.",
       actionType: "slider",
       actionPrompt: "Move the Screen Distance slider to measure a new position",
       placement: "left"
@@ -289,6 +293,8 @@ export const TUTORIAL_DEFINITIONS = {
       title: "Log Frequency Reading",
       category: "STEP 5 • RECORD TRIAL",
       description: "Click Record Observation to store the RGB frequency ratios and reconstructed spectral match fidelity.",
+      principle: "The TCS3200 converts incident irradiance passing R/G/B/Clear photodiode filters into a square-wave output frequency.",
+      expectedResult: "White surfaces yield strong balanced RGB frequencies; colored swatches peak in their dominant spectral channel.",
       actionType: "click",
       actionPrompt: "Click Record Observation to save this reading",
       placement: "top"
@@ -333,7 +339,9 @@ export const TUTORIAL_DEFINITIONS = {
       auxSelectors: ["#hall-btn-inc-field", "#hall-btn-dec-field"],
       title: "Vary Magnetic Flux Density (B)",
       category: "STEP 4 • LORENTZ FORCE",
-      description: "Adjust the magnetic flux density $B$ (Tesla) and observe the linear response of $V_H = \\frac{R_H I B}{t}$.",
+      description: "Adjust the magnetic flux density $B$ (Tesla) and observe the linear response of $V_H = \\frac{R_H I B}{t}$. Flipping $B$ polarity or P-type vs N-type reverses Hall voltage polarity.",
+      principle: "Electrons (N-type, $R_H < 0$) and holes (P-type, $R_H > 0$) deflect toward the same geometric face under Lorentz force, producing opposite Hall voltage signs.",
+      expectedResult: "Doubling magnetic field $B$ doubles $|V_H|$; reversing field sign negates $V_H$.",
       actionType: "slider",
       actionPrompt: "Move the Magnetic Field (B) slider",
       placement: "left"
@@ -357,6 +365,8 @@ export const TUTORIAL_DEFINITIONS = {
       title: "Tune Laser Wavelength (λ)",
       category: "STEP 1 • COHERENT SOURCE",
       description: "Adjust the laser wavelength slider across the visible spectrum ($400\\text{–}700\\text{ nm}$) and see how diffraction angles shift according to $d\\sin\\theta = m\\lambda$.",
+      principle: "Constructive interference principal maxima occur where adjacent-slit path difference $d\\sin\\theta_m$ equals an integer number of wavelengths $m\\lambda$.",
+      expectedResult: "Red light ($650\\text{ nm}$) diffracts at larger angles than blue ($450\\text{ nm}$) for identical grating spacing $d$.",
       actionType: "slider",
       actionPrompt: "Move the Wavelength slider",
       placement: "top"
@@ -489,9 +499,9 @@ export const TUTORIAL_DEFINITIONS = {
     {
       id: "pof-step-1",
       selector: "#pof-btn-power",
-      title: "Switch ON 650 nm Optical Source",
+      title: "Switch ON Laser Optical Source",
       category: "STEP 1 • TRANSMITTER",
-      description: "Energize the stabilized 650 nm LED optical transmitter on the bench rail.",
+      description: "Energize the wavelength-tunable semiconductor laser source (450–660 nm) on the dual-rail optical bench.",
       actionType: "click",
       actionPrompt: "Click the Optical Source power switch",
       placement: "bottom"
@@ -499,31 +509,31 @@ export const TUTORIAL_DEFINITIONS = {
     {
       id: "pof-step-2",
       selector: "#pof-btn-measure",
-      title: "Measure Baseline Input Power (Pin)",
-      category: "STEP 2 • REFERENCE CALIBRATION",
-      description: "Press MEASURE POWER in Reference mode to record baseline coupled power before attaching long fiber spans.",
+      title: "Measure Output Optical Power (Pout)",
+      category: "STEP 2 • POWER METER",
+      description: "Press Measure P_out to verify transmitted optical power in mW/uW/nW and dBm on the digital power meter.",
       actionType: "click",
-      actionPrompt: "Click MEASURE POWER to capture P_in",
+      actionPrompt: "Click Measure P_out",
       placement: "top"
     },
     {
       id: "pof-step-3",
       selector: "#pof-btn-connect",
-      title: "Connect Plastic Optical Fiber",
-      category: "STEP 3 • POF LINK",
-      description: "Click Connect Fiber to bridge the 1 mm PMMA plastic optical fiber between transmitter and receiver couplers.",
+      title: "Couple Optical Fibre Under Test",
+      category: "STEP 3 • FIBRE LINK",
+      description: "Toggle the FC connector coupling between the launch collimator and the buffered optical fibre.",
       actionType: "click",
-      actionPrompt: "Click Connect Fiber",
+      actionPrompt: "Click Fibre Connected / Disconnected",
       placement: "bottom"
     },
     {
       id: "pof-step-4",
       selector: "#pof-length-slider",
-      title: "Adjust Fiber Length (L)",
+      title: "Adjust Fibre Length (L)",
       category: "STEP 4 • BEER-LAMBERT LOSS",
-      description: "Vary fiber length ($1.0\\text{–}25.0\\text{ m}$) to observe exponential attenuation in transmitted power.",
+      description: "Vary optical fibre length ($0.10\\text{–}10.00\\text{ km}$) to observe exponential attenuation in transmitted power.",
       actionType: "slider",
-      actionPrompt: "Move the Fiber Length slider",
+      actionPrompt: "Move the Fibre Length slider",
       placement: "top"
     },
     {
@@ -531,7 +541,7 @@ export const TUTORIAL_DEFINITIONS = {
       selector: "#pof-btn-record-obs",
       title: "Record Attenuation Observation",
       category: "STEP 5 • LOG TABLE",
-      description: "Click Record Observation to log $L$, $P_{\\text{in}}$, $P_{\\text{out}}$, and attenuation rate $\\alpha$ (dB/km).",
+      description: "Click Record Observation to log $L$, $P_{\\text{in}}$, $P_{\\text{out}}$, total loss (dB), and $\\alpha$ (dB/km).",
       actionType: "click",
       actionPrompt: "Click Record Observation",
       placement: "top"
@@ -541,43 +551,44 @@ export const TUTORIAL_DEFINITIONS = {
   planck: [
     {
       id: "planck-step-1",
-      selector: "#planck-btn-power-dc",
-      title: "Power ON Photocell Bench",
-      category: "STEP 1 • DC EXCITATION",
-      description: "Ensure the DC Voltage Supply is active so you can measure photocurrent vs. retarding potential.",
-      actionType: "click",
-      actionPrompt: "Click the DC Power button",
-      placement: "bottom"
+      selector: "#pc-wl-slider",
+      title: "Select LED Emission Wavelength",
+      category: "STEP 1 • LED TEST FIXTURE",
+      description: "Mount a preset LED (405–650 nm) or tune a custom wavelength to set its optical frequency $f = c/\\lambda$ and representative Shockley I-V model.",
+      actionType: "slider",
+      actionPrompt: "Adjust the LED wavelength slider or preset",
+      placement: "left"
     },
     {
       id: "planck-step-2",
-      selector: "#planck-cathode-select",
-      title: "Choose Cathode Target Metal",
-      category: "STEP 2 • WORK FUNCTION (Φ)",
-      description: "Select a photosensitive cathode material (Cesium, Sodium, Potassium, or Calcium) to observe how work function $\\Phi$ shifts stopping potential $V_0$.",
-      actionType: "select",
-      actionPrompt: "Select a different cathode material from the dropdown",
+      selector: "#pc-vs-slider",
+      title: "Adjust DC Power Supply Voltage",
+      category: "STEP 2 • VARIABLE DC SUPPLY",
+      description: "Increase supply voltage $V_s$ ($0\\text{–}5\\text{ V}$) and observe series ammeter current $I$, parallel LED voltage $V_{\\text{LED}}$, and LED luminescence.",
+      actionType: "slider",
+      actionPrompt: "Move the DC Supply Voltage slider",
       placement: "left"
     },
     {
       id: "planck-step-3",
-      selector: "#planck-volt-slider",
-      auxSelectors: ["#planck-btn-v-dec-fine", "#planck-btn-v-inc-fine"],
-      title: "Sweep Retarding Voltage",
-      category: "STEP 3 • STOPPING POTENTIAL",
-      description: "Slide the stopping voltage negative until measured photocurrent drops to zero ($eV_0 = h\\nu - \\Phi$).",
-      actionType: "slider",
-      actionPrompt: "Move the Voltage slider (or click fine ±0.02V step)",
+      selector: "#pc-btn-sweep",
+      title: "Run Sweep or Measure Threshold",
+      category: "STEP 3 • THRESHOLD DETECTION",
+      description: "Run an automatic voltage sweep (or tune manually to your criterion current $I_{\\text{th}}$) to extract the LED turn-on threshold voltage $V_{\\text{th}}$.",
+      principle: "Practical LED turn-on threshold $V_{\\text{th}}$ exceeds or differs slightly from ideal $h\\nu/e$ due to series resistance, thermal energy $k_B T$, and diode current criteria.",
+      expectedResult: "Shorter-wavelength (blue/violet) LEDs turn on at significantly higher threshold voltage than red LEDs.",
+      actionType: "click",
+      actionPrompt: "Click Run Automatic Sweep or adjust Vs",
       placement: "left"
     },
     {
       id: "planck-step-4",
-      selector: "#planck-btn-record",
-      title: "Log Frequency vs. V0 Point",
-      category: "STEP 4 • EXTRACT PLANCK'S h",
-      description: "Click Record Data Point to add $(\\nu, V_0)$ to your regression plot for calculating Planck's constant $h$.",
+      selector: "#pc-btn-record",
+      title: "Record Multi-Wavelength Readings",
+      category: "STEP 4 • REGRESSION FOR h",
+      description: "Record $V_{\\text{th}}$ across multiple LED colours to plot $V_{\\text{th}}$ vs $f$ and compute Planck's constant $h = e \\cdot \\text{slope}$.",
       actionType: "click",
-      actionPrompt: "Click Record Data Point",
+      actionPrompt: "Click Record Reading to log the LED",
       placement: "top"
     }
   ],
@@ -629,41 +640,73 @@ export const TUTORIAL_DEFINITIONS = {
 
   "ultrasonic-sensor": [
     {
-      id: "udm-step-1",
+      id: "udm-tour-1",
+      selector: "#udm-btn-power",
+      title: "Verify Sensor 5 V Power & Apparatus",
+      category: "STEP 1 • HC-SR04 MODULE",
+      description: "Inspect the HC-SR04 module (VCC, TRIG, ECHO, GND) and MCU timer board. Confirm the 5 V excitation supply is ON.",
+      principle: "An ultrasonic distance sensor emits an 8-cycle 40 kHz burst after receiving a $\\ge 10\\,\\mu\\text{s}$ TTL trigger pulse.",
+      expectedResult: "With supply active, wave packets propagate from TX, reflect off the target, and return to RX.",
+      actionType: "click",
+      actionPrompt: "Click Sensor Power ON/OFF to confirm supply control",
+      placement: "top"
+    },
+    {
+      id: "udm-step-2",
       selector: "#udm-slider-dist",
-      title: "Position Target Reflector (d)",
-      category: "STEP 1 • STANDOFF RANGE",
-      description: "Adjust Target Reflector Distance along the acoustic bench ($5\\text{–}300\\text{ cm}$) and watch the 40 kHz echo transit time shift on the oscilloscope.",
+      title: "Adjust Target Distance (d)",
+      category: "STEP 2 • STANDOFF RANGE",
+      description: "Move the Target Distance slider or drag the target block on the bench rail to a new standoff distance.",
+      principle: "Round-trip time-of-flight satisfies $t = \\frac{2d}{v}$ so measured distance is $d = \\frac{v \\cdot t}{2}$ (divided by 2 for outbound + return travel).",
+      expectedResult: "Increasing target distance widens the CH2 ECHO pulse linearly in microseconds.",
       actionType: "slider",
       actionPrompt: "Move the Target Distance slider",
       placement: "top"
     },
     {
-      id: "udm-step-2",
+      id: "udm-step-3",
       selector: "#udm-slider-temp",
-      title: "Modulate Air Temperature (T)",
-      category: "STEP 2 • SPEED OF SOUND",
-      description: "Vary ambient temperature ($-10^\\circ\\text{C}$ to $+50^\\circ\\text{C}$) to see how $v(T) = 331.3\\sqrt{1 + T/273.15}$ shifts acoustic time-of-flight.",
+      title: "Vary Ambient Air Temperature (T)",
+      category: "STEP 3 • SPEED OF SOUND",
+      description: "Adjust Air Temperature ($^\\circ\\text{C}$) and observe sound speed change under $v = 331.3 + 0.606\\,T\\;(\\text{m/s})$.",
+      principle: "Warmer air increases speed of sound $v$, reducing physical echo transit time $t$ for the same target standoff.",
+      expectedResult: "At $20^\\circ\\text{C}$ ($v = 343.42\\text{ m/s}$), a $100\\text{ cm}$ target gives $t \\approx 5824\\,\\mu\\text{s}$; warming to $40^\\circ\\text{C}$ shortens $t$.",
       actionType: "slider",
-      actionPrompt: "Adjust the Ambient Temperature slider",
+      actionPrompt: "Adjust the Air Temperature slider",
       placement: "top"
     },
     {
-      id: "udm-step-3",
+      id: "udm-step-4",
       selector: "#udm-btn-trigger-ping",
-      title: "Trigger Ultrasonic Burst",
-      category: "STEP 3 • TIME OF FLIGHT",
-      description: "Fire a 10 µs ultrasonic burst and inspect Channel 1 (trigger) and Channel 2 (echo pulse) on the oscilloscope.",
+      title: "Trigger Time-of-Flight Measurement",
+      category: "STEP 4 • PULSE & ECHO",
+      description: "Click Measure Distance (Pulse) to emit a burst and lock the round-trip echo timing.",
+      principle: "The timing oscilloscope captures CH1 trigger ($\\ge 10\\,\\mu\\text{s}$) and measures the high duration of CH2 echo.",
+      expectedResult: "The digital readout updates calculated distance $d_{\\text{meas}}$, error %, and echo status.",
       actionType: "click",
-      actionPrompt: "Click Trigger Ping to emit an ultrasonic pulse",
+      actionPrompt: "Click Measure Distance (Pulse)",
       placement: "bottom"
     },
     {
-      id: "udm-step-4",
+      id: "udm-step-5",
+      selector: "#udm-select-surface",
+      title: "Test Surface Reflectivity & Timeout in Advanced Controls",
+      category: "STEP 5 • ECHO LOSS & TIMEOUT",
+      description: "Change Target Material to test acoustic reflectivity or select No Target to observe a genuine echo timeout.",
+      principle: "When no target returns an echo within timeout, a valid sensor reports timeout/no-echo rather than fabricating zero distance.",
+      expectedResult: "Switching to No Target displays Timeout / No Echo on both the bench LCD and oscilloscope.",
+      actionType: "select",
+      actionPrompt: "Select a target material option",
+      placement: "left"
+    },
+    {
+      id: "udm-step-6",
       selector: "#udm-btn-record",
-      title: "Record Calibration Reading",
-      category: "STEP 4 • CALIBRATION CURVE",
-      description: "Click Record Reading to append distance telemetry and generate the linear calibration fit.",
+      title: "Record Calibration Observation",
+      category: "STEP 6 • LOG & REGRESSION",
+      description: "Click Record Reading to log $(d_{\\text{ref}}, t, v, d_{\\text{meas}})$ and plot the calibration curve.",
+      principle: "Multi-point calibration fits $d_{\\text{meas}} = a \\cdot d_{\\text{ref}} + b$ to verify sensor linearity ($a \\approx 1$).",
+      expectedResult: "The table increments and plotted points appear on the calibration graph.",
       actionType: "click",
       actionPrompt: "Click Record Reading",
       placement: "top"
@@ -697,7 +740,9 @@ export const TUTORIAL_DEFINITIONS = {
       auxSelectors: ["#wf-btn-align-fringe", "#wf-btn-step-fwd-fine", "#wf-btn-step-back-fine"],
       title: "Traverse Microscope Crosshairs (x)",
       category: "STEP 3 • FRINGE MICROMETRY",
-      description: "Move the travelling microscope carriage across the parallel interference fringes to align the crosshair on a dark fringe center.",
+      description: "Move the travelling microscope carriage across the straight, equally spaced parallel interference fringes to align the crosshair on a dark fringe center.",
+      principle: "Unlike circular Newton's Rings, an air-wedge film of angle $\\theta = d/L$ forms straight parallel fringes of uniform width $\\beta = \\frac{\\lambda}{2\\mu\\theta\\cos r}$.",
+      expectedResult: "Stepping one full fringe width shifts the observed order $m$ by 1 along a straight line.",
       actionType: "slider",
       actionPrompt: "Slide the Microscope Position (x) control",
       placement: "top"
@@ -722,6 +767,8 @@ export const TUTORIAL_DEFINITIONS = {
       title: "Traverse Microscope Crosshair",
       category: "STEP 1 • RING MICROMETRY",
       description: "Slide the travelling microscope radially from the dark central contact spot to measure concentric dark ring diameters $D_n$.",
+      principle: "Under ideal contact ($t = 0$), reflected light exhibits a dark central spot due to the $\\pi$ ($\\lambda/2$) Stokes phase reversal at the denser lower glass plate.",
+      expectedResult: "Measured ring diameters grow as $\\sqrt{n}$ while radial spacing decreases outward.",
       actionType: "slider",
       actionPrompt: "Move the Microscope Position slider",
       placement: "left"
@@ -762,44 +809,194 @@ export const TUTORIAL_DEFINITIONS = {
     {
       id: "rtd-step-1",
       selector: "#rtd-sensor-select",
-      title: "Choose Platinum RTD Element",
-      category: "STEP 1 • SENSOR ELEMENT",
-      description: "Select Pt100 ($R_0 = 100\\,\\Omega$) or Pt1000 ($R_0 = 1000\\,\\Omega$) to configure the Callendar–Van Dusen bridge element.",
+      title: "Select Platinum RTD Element",
+      category: "STEP 1 • PROBE NOMINAL R0",
+      description: "Choose Pt100 ($R_0 = 100\\,\\Omega$ at $0^\\circ\\text{C}$) or Pt1000 ($R_0 = 1000\\,\\Omega$ at $0^\\circ\\text{C}$).",
+      principle: "IEC 60751 nominal resistance $R_0$ defines the resistance strictly at $0^\\circ\\text{C}$; resistance at any other temperature rises according to Callendar–Van Dusen.",
+      expectedResult: "Pt1000 scales both $R(T)$ and sensitivity $\\Omega/^\\circ\\text{C}$ by a factor of 10 compared to Pt100.",
       actionType: "select",
-      actionPrompt: "Select an RTD type from the dropdown",
+      actionPrompt: "Select an RTD sensor type",
       placement: "left"
     },
     {
       id: "rtd-step-2",
       selector: "#rtd-temp-slider",
-      title: "Sweep Bath Temperature (T)",
-      category: "STEP 2 • THERMAL BATH",
-      description: "Adjust thermal bath temperature ($-50^\\circ\\text{C}$ to $+250^\\circ\\text{C}$) and watch platinum resistance rise linearly.",
+      title: "Vary Bath Temperature (T)",
+      category: "STEP 2 • CALLENDAR-VAN DUSEN",
+      description: "Adjust the thermal chamber temperature (including sub-zero below $0^\\circ\\text{C}$ or heated bath above $0^\\circ\\text{C}$).",
+      principle: "For $T \\ge 0^\\circ\\text{C}$, $R(T)=R_0(1+AT+BT^2)$; for $T<0^\\circ\\text{C}$, the $C(T-100)T^3$ term applies.",
+      expectedResult: "Higher temperature increases measured resistance $R$ and sensor voltage $V = I \\cdot R$.",
       actionType: "slider",
-      actionPrompt: "Move the Temperature slider",
+      actionPrompt: "Move the Bath Temperature slider",
       placement: "left"
     },
     {
       id: "rtd-step-3",
+      selector: "#rtd-wiring-select",
+      title: "Compare 2-Wire, 3-Wire & 4-Wire Connections",
+      category: "STEP 3 • LEAD COMPENSATION",
+      description: "Switch wiring configuration between 2-wire, 3-wire, and 4-wire Kelvin to inspect lead-resistance error.",
+      principle: "2-wire adds series lead resistance $R_{\\text{lead,total}}$; 3-wire reduces matched lead error; ideal 4-wire Kelvin eliminates lead contribution.",
+      expectedResult: "2-wire increases $R_{\\text{meas}}$ and causes a positive temperature offset, whereas 4-wire matches true element resistance.",
+      actionType: "select",
+      actionPrompt: "Select a wiring configuration",
+      placement: "left"
+    },
+    {
+      id: "rtd-step-4",
       selector: "#rtd-current-slider",
-      title: "Test Excitation & Self-Heating",
-      category: "STEP 3 • EXCITATION CURRENT",
-      description: "Adjust probe excitation current ($0.5\\text{–}5.0\\text{ mA}$) to observe Joule self-heating offset $\\Delta T_{\\text{sh}} = I^2 R / \\delta$.",
+      title: "Inspect Constant-Current Excitation (I_ex)",
+      category: "STEP 4 • V = I·R & SELF-HEATING",
+      description: "Vary excitation current inside Advanced Controls and observe proportional change in DMM sensor voltage $V = I R$.",
+      principle: "At $I = 1\\text{ mA}$ and $R = 100\\,\\Omega$, sensor voltage is $V = 0.001 \\times 100 = 0.1\\text{ V} = 100\\text{ mV}$.",
+      expectedResult: "Doubling excitation current doubles $V_{\\text{sense}}$ while $R_{\\text{RTD}}$ stays fixed (unless self-heating is enabled).",
       actionType: "slider",
       actionPrompt: "Adjust the Excitation Current slider",
       placement: "left"
     },
     {
-      id: "rtd-step-4",
+      id: "rtd-step-5",
+      selector: "#rtd-mode-select",
+      title: "Explore Resistance-to-Temperature Inversion",
+      category: "STEP 5 • INVERSE SOLVER",
+      description: "Switch Calculation Mode inside Advanced Controls to Mode B ($R \\to T$) to numerically invert measured resistance to temperature.",
+      principle: "Non-linear quadratic/quartic Callendar–Van Dusen requires bounded numerical inversion rather than a crude single-slope linear fit.",
+      expectedResult: "Entering $138.506\\,\\Omega$ for Pt100 recovers $T = 100.00^\\circ\\text{C}$.",
+      actionType: "select",
+      actionPrompt: "Change the Calculation Mode dropdown",
+      placement: "left"
+    },
+    {
+      id: "rtd-step-6",
       selector: "#rtd-btn-record",
-      title: "Record Resistance Point",
-      category: "STEP 4 • CALLENDAR–VAN DUSEN",
-      description: "Click Record Reading to plot $R(T)$ vs. $T$ and compute temperature coefficient of resistance ($\\alpha$).",
+      title: "Record & Verify Calibration Curves",
+      category: "STEP 6 • LOGBOOK & GRAPHS",
+      description: "Click Measure & Record Reading to log points, view $R(T)$, $T(R)$, and error plots, and fit platinum TCR $\\alpha$.",
+      principle: "Fitting multiple readings between $0^\\circ\\text{C}$ and $100^\\circ\\text{C}$ extracts $\\alpha \\approx 0.00385\\;^\\circ\\text{C}^{-1}$.",
+      expectedResult: "Observation row, linear fit line, and three graphs update together.",
       actionType: "click",
-      actionPrompt: "Click Record Reading",
+      actionPrompt: "Click Measure & Record Reading",
+      placement: "top"
+    }
+  ],
+
+  "plancks-constant-led": [
+    {
+      id: "pc-led-step-1",
+      selector: "#pc-wl-slider",
+      title: "Select LED Emission Wavelength",
+      category: "STEP 1 • LED TEST FIXTURE",
+      description: "Mount a preset LED (405–650 nm) or tune a custom wavelength to set its optical frequency $f = c/\\lambda$ and representative Shockley I-V model.",
+      actionType: "slider",
+      actionPrompt: "Adjust the LED wavelength slider or preset",
+      placement: "left"
+    },
+    {
+      id: "pc-led-step-2",
+      selector: "#pc-vs-slider",
+      title: "Adjust DC Power Supply Voltage",
+      category: "STEP 2 • VARIABLE DC SUPPLY",
+      description: "Increase supply voltage $V_s$ ($0\\text{–}5\\text{ V}$) and observe series ammeter current $I$, parallel LED voltage $V_{\\text{LED}}$, and LED luminescence.",
+      actionType: "slider",
+      actionPrompt: "Move the DC Supply Voltage slider",
+      placement: "left"
+    },
+    {
+      id: "pc-led-step-3",
+      selector: "#pc-btn-sweep",
+      title: "Run Sweep or Measure Threshold",
+      category: "STEP 3 • THRESHOLD DETECTION",
+      description: "Run an automatic voltage sweep (or tune manually to your criterion current $I_{\\text{th}}$) to extract the LED turn-on threshold voltage $V_{\\text{th}}$.",
+      principle: "Practical LED turn-on threshold $V_{\\text{th}}$ exceeds or differs slightly from ideal $h\\nu/e$ due to series resistance, thermal energy $k_B T$, and diode current criteria.",
+      expectedResult: "Shorter-wavelength (blue/violet) LEDs turn on at significantly higher threshold voltage than red LEDs.",
+      actionType: "click",
+      actionPrompt: "Click Run Automatic Sweep or adjust Vs",
+      placement: "left"
+    },
+    {
+      id: "pc-led-step-4",
+      selector: "#pc-btn-record",
+      title: "Record Multi-Wavelength Readings",
+      category: "STEP 4 • REGRESSION FOR h",
+      description: "Record $V_{\\text{th}}$ across multiple LED colours to plot $V_{\\text{th}}$ vs $f$ and compute Planck's constant $h = e \\cdot \\text{slope}$.",
+      actionType: "click",
+      actionPrompt: "Click Record Reading to log the LED",
       placement: "top"
     }
   ]
+};
+
+const TOUR_COMPLETION_SUMMARIES = {
+  projectile: {
+    learned: "Evaluated 2D parabolic kinematics under gravity with independent horizontal velocity and vertical free-fall.",
+    relationships: "45° yields maximum horizontal range only under zero drag and equal launch/landing height (h0 = 0).",
+    equations: "R = (v0^2 sin 2*theta)/g,   y(t) = h0 + v0*sin(theta)*t - (1/2)g*t^2"
+  },
+  optical: {
+    learned: "Determined step-index fibre Numerical Aperture (NA), acceptance angle, and critical TIR angle.",
+    relationships: "Higher core refractive index n1 widens acceptance cone; output divergence angle depends only on NA, not screen distance L.",
+    equations: "NA = sqrt(n1^2 - n2^2) / n0 = W / sqrt(4L^2 + W^2)"
+  },
+  "colour-sensor": {
+    learned: "Explored programmable light-to-frequency conversion (TCS3200 S2/S3 RGB filters and S0/S1 output scaling).",
+    relationships: "Measured frequency decreases with distance and rises linearly with target reflectance and illumination intensity.",
+    equations: "f_out proportional to E * R_spectral * scale(S0,S1)"
+  },
+  sandbox: {
+    learned: "Investigated rigid-body Newtonian dynamics, gravitational acceleration, thrust impulses, and energy transfer.",
+    relationships: "Applied net impulse changes momentum mv; total mechanical energy divides between kinetic KE and potential PE.",
+    equations: "a = F_net / m,   KE = (1/2)mv^2,   PE = mgh"
+  },
+  "hall-effect": {
+    learned: "Measured transverse Hall voltage across N-type and P-type semiconductors to identify carrier sign and concentration.",
+    relationships: "Reversing magnetic field B or switching N-type vs P-type flips Hall voltage polarity.",
+    equations: "V_H = (R_H * I * B) / t,   R_H = +- 1 / (n * e)"
+  },
+  diffraction: {
+    learned: "Measured angular separation of principal spectral maxima using a plane transmission diffraction grating.",
+    relationships: "Longer wavelength and higher grating ruling density N increase diffraction angle theta.",
+    equations: "d * sin(theta_m) = m * lambda,   d = 1/N"
+  },
+  diode: {
+    learned: "Plotted forward and reverse V-I characteristics of a semiconductor P-N junction.",
+    relationships: "Current stays negligible until forward bias exceeds knee barrier (~0.7 V Si), then rises exponentially.",
+    equations: "I = I_0 * (exp(V / (n * V_T)) - 1)"
+  },
+  "pof-attenuation": {
+    learned: "Quantified optical power propagation loss in dB and attenuation coefficient alpha (dB/km) via Direct and Cutback methods.",
+    relationships: "Transmitted power decays exponentially with length L; Cutback cancels fixed coupling/connector losses.",
+    equations: "A(dB) = 10 log10(P_in / P_out),   P_out = P_in * 10^(-A/10)"
+  },
+  planck: {
+    learned: "Determined Planck's constant h from multi-wavelength LED turn-on threshold voltages.",
+    relationships: "Higher-frequency (shorter-wavelength) LEDs require larger turn-on voltage V_th; threshold differs from ideal h*nu/e by diode activation offsets.",
+    equations: "e * V_th approx h * nu - phi_loss,   h = e * (dV_th / d_nu)"
+  },
+  "laser-divergence": {
+    learned: "Measured Gaussian laser beam spot expansion along the propagation axis.",
+    relationships: "Tighter beam waist w0 causes faster far-field divergence angle theta.",
+    equations: "theta = lambda / (pi * w0),   w(z) = w0 * sqrt(1 + (z / z_R)^2)"
+  },
+  "ultrasonic-sensor": {
+    learned: "Measured target standoff using 40 kHz pulse-echo time-of-flight and temperature-compensated sound speed.",
+    relationships: "Higher air temperature increases sound speed v, shortening echo time at fixed distance; missing targets yield timeout.",
+    equations: "d = (v * t) / 2,   v = 331.3 + 0.606 * T (m/s)"
+  },
+  "wedge-film": {
+    learned: "Measured straight parallel fringes in an air wedge to compute wedge angle and thin spacer thickness.",
+    relationships: "Fringe width beta increases with wavelength and longer wedge length L.",
+    equations: "beta = lambda / (2 * mu * theta * cos r),   d = L * theta"
+  },
+  "newtons-rings": {
+    learned: "Measured concentric interference ring diameters D_n; reflected light yields a dark center due to phase shift.",
+    relationships: "Ring diameter squares (D_n^2) vary linearly with order n; refractive medium contracts ring size by 1/sqrt(mu).",
+    equations: "D_n^2 = 4 * n * lambda * R / mu"
+  },
+  "rtd-sensor": {
+    learned: "Characterized Pt100/Pt1000 resistance variation with temperature and compared 2-wire vs 3-wire vs 4-wire compensation.",
+    relationships: "Resistance increases monotonically with T under Callendar-Van Dusen; 2-wire adds series lead resistance.",
+    equations: "R(T) = R0[1 + A*T + B*T^2 + (T<0 ? C(T-100)T^3 : 0)],   V = I*R"
+  }
 };
 
 // =========================================================================
@@ -821,6 +1018,7 @@ class TutorialManager {
 
     this.getActiveUserId = () => "guest";
     this.showToast = (msg) => console.log(msg);
+    this.ensureTargetVisible = null;
 
     this.overlayEl = null;
     this.spotlightEl = null;
@@ -830,12 +1028,15 @@ class TutorialManager {
     this.handleViewportChange = this.handleViewportChange.bind(this);
   }
 
-  init({ getActiveUserId, showToast }) {
+  init({ getActiveUserId, showToast, ensureTargetVisible }) {
     if (typeof getActiveUserId === "function") {
       this.getActiveUserId = getActiveUserId;
     }
     if (typeof showToast === "function") {
       this.showToast = showToast;
+    }
+    if (typeof ensureTargetVisible === "function") {
+      this.ensureTargetVisible = ensureTargetVisible;
     }
 
     this.createDomElements();
@@ -970,8 +1171,27 @@ class TutorialManager {
       try { step.tabAction(); } catch (e) {}
     }
 
-    const actionTargetEl = document.querySelector(step.selector);
-    const highlightTargetEl = document.querySelector(step.highlightSelector || step.selector) || actionTargetEl;
+    let actionTargetEl = document.querySelector(step.selector);
+    let highlightTargetEl = document.querySelector(step.highlightSelector || step.selector) || actionTargetEl;
+
+    // Auto-expand Advanced Controls Drawer or collapsible section if control resides there
+    if ((actionTargetEl || highlightTargetEl) && typeof this.ensureTargetVisible === "function") {
+      try {
+        this.ensureTargetVisible(actionTargetEl || highlightTargetEl);
+      } catch {}
+    }
+
+    // Missing-selector safe guard: gracefully skip missing step without crashing
+    if (!actionTargetEl && !highlightTargetEl) {
+      if (this.currentStepIndex < this.currentSteps.length - 1) {
+        this.currentStepIndex++;
+        this.renderCurrentStep();
+        return;
+      }
+      this.showCompletionView();
+      return;
+    }
+
     const isActionRequired = step.required !== false && Boolean(actionTargetEl);
 
     // If a selector is missing in DOM for any reason, don't trap the user
@@ -1000,6 +1220,8 @@ class TutorialManager {
       <div class="tutorial-card-body">
         <h3 class="tutorial-card-title">${step.title}</h3>
         <p class="tutorial-card-desc">${renderMathInText(step.description)}</p>
+        ${step.principle ? `<div class="tutorial-principle"><strong>Principle:</strong> ${renderMathInText(step.principle)}</div>` : ""}
+        ${step.expectedResult ? `<div class="tutorial-expected"><strong>Expected Result:</strong> ${renderMathInText(step.expectedResult)}</div>` : ""}
       </div>
 
       <div id="tutorial-action-status" class="tutorial-action-status ${this._stepCompleted ? "is-done" : "is-waiting"}">
@@ -1028,6 +1250,9 @@ class TutorialManager {
               Previous
             </button>
           ` : ""}
+          <button type="button" class="tutorial-btn tutorial-btn-skip-step" id="tutorial-btn-skip-step" title="Skip this step and advance">
+            Skip Step
+          </button>
           <button type="button" class="tutorial-btn tutorial-btn-next ${isLastStep ? "tutorial-btn-finish" : ""} ${this._stepCompleted ? "" : "tutorial-btn-locked"}" id="tutorial-btn-next" ${this._stepCompleted ? "" : "disabled"}>
             ${isLastStep ? "Complete" : "Next"}
           </button>
@@ -1039,6 +1264,7 @@ class TutorialManager {
     document.getElementById("tutorial-btn-skip")?.addEventListener("click", () => this.skipTutorial());
     document.getElementById("tutorial-btn-restart")?.addEventListener("click", () => this.restartTutorial());
     document.getElementById("tutorial-btn-back")?.addEventListener("click", () => this.prevStep());
+    document.getElementById("tutorial-btn-skip-step")?.addEventListener("click", () => this.skipStep());
     document.getElementById("tutorial-btn-next")?.addEventListener("click", () => {
       if (!this._stepCompleted) {
         this.showToast(waitLabel);
@@ -1189,11 +1415,16 @@ class TutorialManager {
 
     const expName = getExperimentFriendlyName(this.currentExpId);
     const total = this.currentSteps.length;
+    const summary = TOUR_COMPLETION_SUMMARIES[this.currentExpId] || {
+      learned: `Completed core operating workflow for ${expName}.`,
+      relationships: "Observed how apparatus parameters govern the output measurements.",
+      equations: "Refer to Theory & Equations panel below."
+    };
 
     this.cardEl.innerHTML = `
       <div class="tutorial-card-header">
         <div class="tutorial-card-meta">
-          <span class="tutorial-badge">WALKTHROUGH COMPLETE</span>
+          <span class="tutorial-badge">EXPERIMENT COMPLETED</span>
           <span class="tutorial-counter">${total} / ${total} Steps</span>
         </div>
         <button type="button" class="tutorial-close-btn" id="tutorial-btn-close" title="Close" aria-label="Close Walkthrough">
@@ -1207,15 +1438,17 @@ class TutorialManager {
       <div class="tutorial-complete-banner">
         <div class="tutorial-complete-icon">&#10003;</div>
         <div>
-          <strong style="display:block;font-size:0.95rem;">${expName} Ready</strong>
-          <span style="font-size:0.82rem;">All interactive steps completed successfully.</span>
+          <strong style="display:block;font-size:0.95rem;">Experiment Completed: ${expName}</strong>
+          <span style="font-size:0.82rem;">Guided procedure complete — record observations to log your findings.</span>
         </div>
       </div>
 
       <div class="tutorial-card-body">
-        <p class="tutorial-card-desc">
-          You have practiced the core controls for ${expName}. Feel free to experiment freely with any parameters, record observations, or test yourself with the Physics Quiz.
-        </p>
+        <div class="tutorial-completion-summary">
+          <div><strong>What You Learned:</strong> ${summary.learned}</div>
+          <div><strong>Observed Relationship:</strong> ${summary.relationships}</div>
+          <div class="tutorial-summary-eq"><strong>Key Equation:</strong> ${summary.equations}</div>
+        </div>
       </div>
 
       <div class="tutorial-card-progress">
@@ -1353,6 +1586,16 @@ class TutorialManager {
       this.showToast(step?.actionPrompt || "Please complete the current step first.");
       return;
     }
+    if (this.currentStepIndex < this.currentSteps.length - 1) {
+      this.currentStepIndex++;
+      this.renderCurrentStep();
+    } else {
+      this.showCompletionView();
+    }
+  }
+
+  skipStep() {
+    this.cleanupStepListeners();
     if (this.currentStepIndex < this.currentSteps.length - 1) {
       this.currentStepIndex++;
       this.renderCurrentStep();
