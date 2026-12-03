@@ -1,5 +1,5 @@
-/* ==========================================================================
-   PhysiX • Experiment 6: Diode V-I Characteristics
+﻿/* ==========================================================================
+   PhysiX â€¢ Experiment 6: Diode V-I Characteristics
    Hardware Laboratory Apparatus, Analog Meter Dynamics, Interactive Wiring,
    Dual-Quadrant Scientific Canvas Graphs & Telemetry Stylesheet
    100% Zero Emojis compliant.
@@ -68,7 +68,7 @@
 }
 
 .diode-proc-step .step-details span {
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 11px;
 }
 
@@ -277,7 +277,7 @@
   font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
   font-weight: 700;
-  color: #94a3b8;
+  color: #0f172a;
   cursor: pointer;
   transition: color 0.2s;
 }
@@ -347,7 +347,7 @@
   font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 1px;
-  color: #64748b;
+  color: #1e293b;
   transition: color 0.2s;
 }
 
@@ -408,7 +408,7 @@
 
 .lower-box-caption {
   text-align: center;
-  color: #cbd5e1;
+  color: #334155;
   font-family: 'Space Grotesk', sans-serif;
   font-weight: 700;
   font-size: 10.5px;
@@ -515,7 +515,7 @@
 }
 
 .dc-out-title {
-  color: #94a3b8;
+  color: #0f172a;
   font-family: sans-serif;
   font-size: 10px;
   font-weight: 700;
@@ -529,7 +529,7 @@
 }
 
 .ports-vert-arrow {
-  color: #64748b;
+  color: #1e293b;
   font-size: 11px;
   line-height: 1;
 }
@@ -598,7 +598,7 @@
   font-size: 11px;
 }
 .terminal-lbl.red-txt { color: #f87171; }
-.terminal-lbl.black-txt { color: #cbd5e1; }
+.terminal-lbl.black-txt { color: #334155; }
 
 /* --------------------------------------------------------------------------
    7. CENTER P-N JUNCTION TERMINALS SECTION
@@ -708,7 +708,7 @@
   font-size: 11.5px;
   font-weight: 600;
   background: rgba(100, 116, 139, 0.2);
-  color: #cbd5e1;
+  color: #334155;
   border: 1px solid #475569;
 }
 
@@ -782,7 +782,7 @@
   border-radius: 6px;
   background: rgba(30, 41, 59, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #94a3b8;
+  color: #0f172a;
   font-family: 'Space Grotesk', 'Outfit', sans-serif;
   font-size: 12px;
   font-weight: 700;
@@ -830,7 +830,7 @@
   margin-top: 6px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 /* --------------------------------------------------------------------------
@@ -847,7 +847,7 @@
   border-radius: 6px;
   background: rgba(30, 41, 59, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -870,7 +870,7 @@
   background: rgba(15, 23, 42, 0.5);
   border-radius: 6px;
   font-size: 11px;
-  color: #cbd5e1;
+  color: #334155;
 }
 
 .lc-item strong {
@@ -905,7 +905,7 @@
 
 .diode-obs-table td {
   padding: 7px 10px;
-  color: #cbd5e1;
+  color: #334155;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   font-family: 'JetBrains Mono', monospace;
 }
@@ -975,7 +975,7 @@
 }
 
 .challenge-item-info span {
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 11px;
 }
 
@@ -1151,7 +1151,7 @@
   font-family: 'Space Grotesk', sans-serif;
   font-size: 9.5px;
   font-weight: 800;
-  color: #94a3b8;
+  color: #0f172a;
   letter-spacing: 0.5px;
 }
 
@@ -1187,14 +1187,14 @@
   font-family: 'Space Grotesk', sans-serif;
   font-size: 10px;
   font-weight: 800;
-  color: #94a3b8;
+  color: #0f172a;
   margin-right: 4px;
   letter-spacing: 0.5px;
 }
 
 .bias-mode-btn {
   background: rgba(30, 41, 59, 0.7);
-  color: #94a3b8;
+  color: #0f172a;
   border: 1px solid transparent;
   font-family: 'Space Grotesk', sans-serif;
   font-weight: 700;
@@ -1232,7 +1232,7 @@ body.light-mode #exp-diode-section .diode-procedure-ribbon {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 body.light-mode #exp-diode-section .diode-proc-step .step-details strong { color: #0f172a; }
-body.light-mode #exp-diode-section .diode-proc-step .step-details span { color: #64748b; }
+body.light-mode #exp-diode-section .diode-proc-step .step-details span { color: #1e293b; }
 
 /* Controller Chassis & Panels in Light Mode */
 body.light-mode #exp-diode-section .diode-chassis-card {
@@ -1264,7 +1264,7 @@ body.light-mode #exp-diode-section .meter-sub-controls {
 }
 
 body.light-mode #exp-diode-section .range-switch-label {
-  color: #475569;
+  color: #0f172a;
 }
 
 body.light-mode #exp-diode-section .range-switch-label.active {
@@ -1279,7 +1279,7 @@ body.light-mode #exp-diode-section .diode-center-panel {
 }
 
 body.light-mode #exp-diode-section .power-lbl {
-  color: #64748b;
+  color: #1e293b;
 }
 
 body.light-mode #exp-diode-section .power-lbl.active {
@@ -1313,11 +1313,11 @@ body.light-mode #exp-diode-section .knob-label-val {
 }
 
 body.light-mode #exp-diode-section .dc-out-title {
-  color: #475569;
+  color: #0f172a;
 }
 
 body.light-mode #exp-diode-section .ports-vert-arrow {
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 body.light-mode #exp-diode-section .diode-row-mount {
@@ -1366,7 +1366,7 @@ body.light-mode #exp-diode-section .graph-tab-btn,
 body.light-mode #exp-diode-section .obs-tab-btn {
   background: #f1f5f9;
   border-color: #cbd5e1;
-  color: #475569;
+  color: #0f172a;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 body.light-mode #exp-diode-section .graph-tab-btn.active {
@@ -1387,7 +1387,7 @@ body.light-mode #exp-diode-section .graph-canvas-container {
 }
 
 body.light-mode #exp-diode-section .graph-scale-legend {
-  color: #475569;
+  color: #0f172a;
 }
 
 body.light-mode #exp-diode-section .least-count-strip {
@@ -1398,7 +1398,7 @@ body.light-mode #exp-diode-section .least-count-strip {
 body.light-mode #exp-diode-section .diode-obs-table th {
   background: #f1f5f9;
   color: #0f172a;
-  border-bottom-color: #cbd5e1;
+  border-bottom-color: #334155;
 }
 body.light-mode #exp-diode-section .diode-obs-table td {
   color: #1e293b;
@@ -1423,7 +1423,7 @@ body.light-mode #exp-diode-section .challenge-item-card.completed {
   border-color: #a7f3d0;
 }
 body.light-mode #exp-diode-section .challenge-item-info strong { color: #0f172a; }
-body.light-mode #exp-diode-section .challenge-item-info span { color: #64748b; }
+body.light-mode #exp-diode-section .challenge-item-info span { color: #1e293b; }
 body.light-mode #exp-diode-section .status-check-circle {
   border-color: #cbd5e1;
 }
@@ -1484,7 +1484,7 @@ body.light-mode #exp-diode-section .meter-digital-readout-badge {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 body.light-mode #exp-diode-section .meter-digital-readout-badge .readout-label {
-  color: #475569;
+  color: #0f172a;
 }
 body.light-mode #exp-diode-section .meter-digital-readout-badge .readout-val {
   color: #0284c7;
@@ -1499,11 +1499,11 @@ body.light-mode #exp-diode-section .bias-mode-group {
   border-color: #cbd5e1;
 }
 body.light-mode #exp-diode-section .bias-group-label {
-  color: #475569;
+  color: #0f172a;
 }
 body.light-mode #exp-diode-section .bias-mode-btn {
   background: #e2e8f0;
-  color: #475569;
+  color: #0f172a;
 }
 body.light-mode #exp-diode-section .bias-mode-btn:hover {
   background: #cbd5e1;
@@ -1533,14 +1533,14 @@ body.light-mode #exp-diode-section .graph-canvas-container,
 
 body.light-mode #exp-diode-section .graph-scale-legend,
 [data-theme="light"] #exp-diode-section .graph-scale-legend {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode #exp-diode-section .obs-tab-btn,
 [data-theme="light"] #exp-diode-section .obs-tab-btn {
   background: #f1f5f9 !important;
   border-color: #cbd5e1 !important;
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode #exp-diode-section .obs-tab-btn:hover,
@@ -1591,3 +1591,4 @@ body.light-mode #exp-diode-section .diode-obs-table tbody tr:hover,
 [data-theme="light"] #exp-diode-section .diode-obs-table tbody tr:hover {
   background: #f0f9ff !important;
 }
+

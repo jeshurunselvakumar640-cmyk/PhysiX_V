@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PhysiX — 2D Projectile Motion Virtual Laboratory</title>
+  <title>PhysiX — Interactive Physics Learning Platform</title>
   <meta name="description"
-    content="High-precision interactive 2D projectile motion virtual physics laboratory with real-time vector breakdowns, planetary gravity, target challenges, Firebase login, and customized student profile." />
+    content="PhysiX is an interactive physics learning platform that helps students understand complex scientific concepts through visual simulations, virtual experiments and guided exploration." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
@@ -24,621 +24,513 @@
   <link rel="stylesheet" href="/src/card-animation.css" />
   <link rel="stylesheet" href="/src/gallery-horizontal.css" />
   <link rel="stylesheet" href="/src/update-notification.css" />
-  <link id="light-mode-stylesheet" rel="stylesheet" href="/src/light-mode.css" disabled />
+  <link id="light-mode-stylesheet" rel="stylesheet" href="/src/light-mode.css" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" href="/favicon.svg" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="PhysiX" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#080d18" />
+  <meta name="theme-color" content="#FFFFFF" />
 </head>
 
-<body>
+<body data-theme="light" class="light-mode physix-loaded">
+  <script>
+    (function () {
+      var p = (window.location.pathname || "/").toLowerCase();
+      var h = (window.location.hash || "").toLowerCase();
+      var isNonHomeHash = h && h !== "#" && h !== "#experiments" && h !== "#simulations" && h !== "#profile" && h !== "#terms" && h !== "#privacy";
+      var isStandalone = p.startsWith("/experiment/") || p.endsWith("/terms") || p.endsWith("/privacy") || p.endsWith("/experiments") || p.endsWith("/simulations") || p.endsWith("/quiz") || p.endsWith("/quizzes") || p.endsWith("/leaderboard") || h === "#simulations" || h === "#experiments" || h === "#quiz" || h === "#quizzes" || h === "#leaderboard";
+      var isSim = p.startsWith("/simulations/") || p.startsWith("/simulation/") || isNonHomeHash;
+      if (isStandalone) {
+        document.body.classList.add("on-standalone-page");
+        document.body.classList.remove("on-homepage");
+      } else if (isSim) {
+        document.body.classList.remove("on-standalone-page");
+        document.body.classList.remove("on-homepage");
+      } else {
+        document.body.classList.add("on-homepage");
+      }
+    })();
+  </script>
 
   <!-- =====================================
-       CINEMATIC INTRO SPLASH & LOGO ANIMATION
+       PHYSIX EDUCATIONAL LANDING HOMEPAGE
   ===================================== -->
-  <!-- =====================================
-       CINEMATIC PHYSIX PRODUCT INTRO & LOADING
-  ===================================== -->
-  <div id="physix-splash" class="physix-splash" role="dialog" aria-modal="true" aria-label="PhysiX Loading Screen">
-    <!-- Restrained Deep Space Canvas & Subtle Vignette -->
-    <div class="splash-cosmic-bg"></div>
-    <canvas id="splash-particle-canvas" class="splash-canvas"></canvas>
+  <div id="physix-home" class="physix-home" role="main" aria-label="PhysiX Interactive Physics Learning Platform">
 
-    <!-- Master Central Card (Strict Single-Axis Alignment) -->
-    <div class="splash-center-card">
+    <!-- Clean Responsive Navigation Bar -->
+    <header class="edu-navbar" id="edu-navbar">
+      <div class="edu-navbar-inner">
+        <a href="#hero-section" class="edu-brand" id="home-nav-logo" aria-label="PhysiX Home">
+          <span class="edu-brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#6E50C3" stroke-width="2" transform="rotate(30 20 20)" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#8B70D6" stroke-width="2" transform="rotate(-30 20 20)" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#6E50C3" stroke-width="2" transform="rotate(90 20 20)" />
+              <circle cx="20" cy="20" r="3.2" fill="#8B70D6" />
+            </svg>
+          </span>
+          <span class="edu-brand-text">
+            <span class="edu-brand-name">Physi<span class="edu-brand-accent">X</span></span>
+          </span>
+        </a>
 
-      <!-- 1. The PhysiX Atom Centerpiece -->
-      <div class="splash-atom-wrap" id="splash-atom-wrap" aria-hidden="true">
-        <svg class="splash-atom-svg" viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <filter id="splash-glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id="electron-glow" x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur stdDeviation="2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <linearGradient id="orbit-grad-1" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85" />
-              <stop offset="100%" stop-color="#818cf8" stop-opacity="0.35" />
-            </linearGradient>
-            <linearGradient id="orbit-grad-2" x1="100%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#c084fc" stop-opacity="0.85" />
-              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.35" />
-            </linearGradient>
-            <linearGradient id="orbit-grad-3" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#34d399" stop-opacity="0.85" />
-              <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.35" />
-            </linearGradient>
-          </defs>
-
-          <!-- Orbit 1 (0 deg horizontal) -->
-          <g class="atom-orbit orbit-1">
-            <ellipse cx="80" cy="80" rx="54" ry="18" stroke="url(#orbit-grad-1)" stroke-width="1.5" />
-            <circle id="splash-electron-1" cx="134" cy="80" r="3.4" fill="#ffffff" filter="url(#electron-glow)" />
-          </g>
-
-          <!-- Orbit 2 (60 deg tilt) -->
-          <g class="atom-orbit orbit-2" transform="rotate(60 80 80)">
-            <ellipse cx="80" cy="80" rx="54" ry="18" stroke="url(#orbit-grad-2)" stroke-width="1.5" />
-            <circle id="splash-electron-2" cx="26" cy="80" r="3.4" fill="#38bdf8" filter="url(#electron-glow)" />
-          </g>
-
-          <!-- Orbit 3 (120 deg tilt) -->
-          <g class="atom-orbit orbit-3" transform="rotate(120 80 80)">
-            <ellipse cx="80" cy="80" rx="54" ry="18" stroke="url(#orbit-grad-3)" stroke-width="1.5" />
-            <circle id="splash-electron-3" cx="80" cy="98" r="3.4" fill="#818cf8" filter="url(#electron-glow)" />
-          </g>
-
-          <!-- Atom Core Nucleus -->
-          <circle cx="80" cy="80" r="16" fill="#38bdf8" opacity="0.22" filter="url(#splash-glow)" />
-          <circle cx="80" cy="80" r="7.5" fill="#38bdf8" />
-          <circle cx="80" cy="80" r="3.2" fill="#ffffff" />
-        </svg>
-      </div>
-
-      <!-- 2. Typography: Dominant Brand Name & Subtitle -->
-      <div class="splash-brand-header">
-        <h1 class="splash-title">
-          PHYSI<span class="splash-x">X</span>
-        </h1>
-        <p class="splash-subtitle">An Interactive Physics Laboratory</p>
-      </div>
-
-      <!-- 3. Telemetry: High-Precision Minimal Progress & Status -->
-      <div class="splash-telemetry-deck">
-        <div class="splash-progress-track">
-          <div id="splash-progress-bar" class="splash-progress-bar"></div>
-        </div>
-        <div class="splash-status-line">
-          <span id="splash-status-text" class="status-msg">INITIALIZING CORE...</span>
-          <span id="splash-status-pct" class="status-pct">0%</span>
-        </div>
-      </div>
-
-      <!-- 4. Interactive Skip Hint -->
-      <button id="splash-skip-btn" class="splash-skip-btn" type="button" aria-label="Skip loading screen">
-        CLICK OR PRESS SPACE TO ENTER
-      </button>
-
-    </div>
-  </div>
-
-  <!-- =====================================
-       PHYSIX SCIENTIFIC SCROLLABLE LANDING PAGE
-  ===================================== -->
-  <div id="physix-home" class="physix-home" role="main" aria-label="PhysiX Scientific Simulation Homepage">
-    <!-- Fixed Interactive Deep-Space Physics Canvas (Follows scroll) -->
-    <canvas id="home-space-canvas" class="home-space-canvas"></canvas>
-
-    <!-- Deep Space Atmospheric Vignette & Subtle Coordinate Grid -->
-    <div class="home-ambient-overlay"></div>
-    <div class="home-coordinate-grid"></div>
-
-    <!-- ==========================================
-         HERO SECTION (Initial Viewport - 100vh)
-         ========================================== -->
-    <div class="home-hero-viewport" id="home-hero-viewport">
-      <!-- Precision Corner Reticles -->
-      <div class="home-reticle-corner home-reticle-tl"></div>
-      <div class="home-reticle-corner home-reticle-tr"></div>
-      <div class="home-reticle-corner home-reticle-bl"></div>
-      <div class="home-reticle-corner home-reticle-br"></div>
-
-      <!-- Telemetry Status Beacon -->
-      <div class="home-system-status">
-        <span class="status-beacon"></span>
-        <span>2D PHYSICS KINEMATICS ENGINE ONLINE</span>
-      </div>
-
-      <!-- Central Hero: Dominant Title, Subtitle, & Explore Control -->
-      <section class="home-hero">
-        <div class="home-title-container">
-          <h1 class="home-title" id="home-title">
-            <span class="home-letter">P</span><span class="home-letter">H</span><span class="home-letter">Y</span><span
-              class="home-letter">S</span><span class="home-letter">I</span><span
-              class="home-letter home-title-x">X</span>
-          </h1>
-        </div>
-
-        <p class="home-subtitle">An Interactive 2D Simulator</p>
-
-        <div class="home-action-container">
-          <button type="button" id="btn-explore-simulations" class="btn-explore-simulations"
-            aria-label="Explore Simulations">
-            <span class="btn-reticle-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="2" x2="12" y2="6"></line>
-                <line x1="12" y1="18" x2="12" y2="22"></line>
-                <line x1="2" y1="12" x2="6" y2="12"></line>
-                <line x1="18" y1="12" x2="22" y2="12"></line>
-                <circle cx="12" cy="12" r="3" fill="#00f0ff"></circle>
-              </svg>
-            </span>
-            <span class="btn-label">Explore Simulations</span>
+        <nav class="edu-nav-links" aria-label="Primary Navigation">
+          <a href="#hero-section" class="edu-nav-link is-active" id="home-nav-home">
+            <svg class="edu-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5"></path>
+              <path d="M5 9.5V20h5v-6h4v6h5V9.5"></path>
+            </svg>
+            <span>Home</span>
+          </a>
+          <button type="button" class="edu-nav-link edu-nav-btn-link" id="home-nav-experiments" data-route="/experiments">
+            <svg class="edu-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 3h6"></path>
+              <path d="M10 3v6l-5 8.5A2 2 0 0 0 6.7 20h10.6a2 2 0 0 0 1.7-2.5L14 9V3"></path>
+              <path d="M7.5 15h9"></path>
+            </svg>
+            <span>Simulations</span>
           </button>
-        </div>
-      </section>
+          <button type="button" class="edu-nav-link edu-nav-btn-link" id="home-nav-tests">
+            <svg class="edu-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Quizzes</span>
+          </button>
+          <button type="button" class="edu-nav-link edu-nav-btn-link" id="home-nav-leaderboard">
+            <svg class="edu-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+              <path d="M4 22h16"></path>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+            </svg>
+            <span>Leaderboard</span>
+          </button>
+          <a href="#about-physix" class="edu-nav-link" id="home-nav-abouts">
+            <svg class="edu-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <span>About</span>
+          </a>
+        </nav>
 
-      <!-- Scroll Invitation Indicator -->
-      <div class="home-scroll-hint" id="home-scroll-hint" role="button" aria-label="Scroll down to explore sections">
-        <div class="scroll-mouse-icon"></div>
-        <span>SCROLL TO EXPLORE</span>
-      </div>
-    </div>
-
-    <!-- ==========================================
-         SECTION 1: WHAT IS PHYSIX?
-         ========================================== -->
-    <section class="home-section home-section-about reveal-on-scroll" id="home-about">
-      <div class="section-tag">
-        <span class="tag-dot"></span>
-        <span>01 // SYSTEM OVERVIEW</span>
-      </div>
-
-      <h2 class="section-heading">What is PhysiX?</h2>
-
-      <p class="section-lead">
-        <strong>PhysiX is an interactive 2D physics simulation platform designed to make physics more visual, intuitive,
-          and engaging.</strong>
-        Instead of simply reading equations or looking at static diagrams, interact with physical variables in real time
-        and observe direct cause-and-effect relationships.
-      </p>
-
-      <!-- Interactive Scientific Kinematics Diagram -->
-      <div class="about-interactive-viewport">
-        <div class="about-diagram-canvas-wrap">
-          <svg class="about-diagram-svg" viewBox="0 0 800 220" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="diag-traj-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#38bdf8" />
-                <stop offset="50%" stop-color="#818cf8" />
-                <stop offset="100%" stop-color="#ec4899" />
-              </linearGradient>
-              <linearGradient id="diag-area-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25" />
-                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0" />
-              </linearGradient>
-            </defs>
-
-            <!-- Coordinate Grid Lines -->
-            <line x1="60" y1="180" x2="740" y2="180" stroke="rgba(255, 255, 255, 0.15)" stroke-width="1.5" />
-            <line x1="60" y1="30" x2="60" y2="180" stroke="rgba(255, 255, 255, 0.15)" stroke-width="1.5" />
-
-            <!-- Axis Labels -->
-            <text x="745" y="184" fill="#94a3b8" font-family="monospace" font-size="11">X (Range)</text>
-            <text x="60" y="22" fill="#94a3b8" font-family="monospace" font-size="11" text-anchor="middle">Y
-              (Altitude)</text>
-
-            <!-- Shaded Area Under Trajectory -->
-            <path d="M 60 180 Q 280 40 500 40 T 700 180 Z" fill="url(#diag-area-grad)" />
-
-            <!-- Parabolic Ballistic Trajectory Curve -->
-            <path id="svg-traj-curve" d="M 60 180 Q 280 40 500 40 T 700 180" stroke="url(#diag-traj-grad)"
-              stroke-width="3" stroke-linecap="round" fill="none" stroke-dasharray="6 3" />
-
-            <!-- Apex Point -->
-            <circle cx="500" cy="40" r="5" fill="#38bdf8" filter="drop-shadow(0 0 8px #38bdf8)" />
-            <text x="500" y="24" fill="#38bdf8" font-family="monospace" font-size="11" font-weight="700"
-              text-anchor="middle">APEX: H_max = (v₀·sin θ)² / (2g)</text>
-
-            <!-- Launch Vector Arrows at Origin -->
-            <line x1="60" y1="180" x2="160" y2="105" stroke="#00f0ff" stroke-width="2.5" stroke-linecap="round" />
-            <polygon points="163,102 150,105 158,114" fill="#00f0ff" />
-            <text x="175" y="100" fill="#00f0ff" font-family="monospace" font-size="11" font-weight="700">v₀ = 25.0 m/s
-              (θ = 45°)</text>
-
-            <!-- Horizontal & Vertical Component Vectors -->
-            <line x1="60" y1="180" x2="160" y2="180" stroke="#34d399" stroke-width="1.5" stroke-dasharray="3 3" />
-            <text x="110" y="196" fill="#34d399" font-family="monospace" font-size="10">v_x = v₀ cos θ</text>
-
-            <line x1="160" y1="180" x2="160" y2="105" stroke="#f43f5e" stroke-width="1.5" stroke-dasharray="3 3" />
-            <text x="168" y="145" fill="#f43f5e" font-family="monospace" font-size="10">v_y</text>
-
-            <!-- Target Impact Point -->
-            <circle cx="700" cy="180" r="6" fill="#ec4899" filter="drop-shadow(0 0 10px #ec4899)" />
-            <text x="700" y="202" fill="#ec4899" font-family="monospace" font-size="11" font-weight="700"
-              text-anchor="middle">R = (v₀²·sin 2θ)/g</text>
-          </svg>
-        </div>
-
-        <div class="about-features-bar">
-          <div class="about-feature-item">
-            <span class="feat-label">Live Vector Deconstruction</span>
-            <p class="feat-text">Real-time dynamic breakdown into instantaneous velocity, height, time, and gravity.</p>
-          </div>
-          <div class="about-feature-item">
-            <span class="feat-label">Zero-Latency Variable Tuning</span>
-            <p class="feat-text">Adjust sliders and switches with instantaneous frame-accurate numerical rendering.</p>
-          </div>
-          <div class="about-feature-item">
-            <span class="feat-label">Empirical Telemetry Logs</span>
-            <p class="feat-text">Record real data points into structured observation tables and export PDF reports.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         SECTION 2: HOW IT WORKS (Connected 3-Step Flow)
-         ========================================== -->
-    <section class="home-section home-section-workflow reveal-on-scroll" id="home-workflow">
-      <div class="section-tag">
-        <span class="tag-dot"></span>
-        <span>02 // METHODOLOGY</span>
-      </div>
-
-      <h2 class="section-heading">How It Works</h2>
-
-      <p class="section-lead">
-        A unified three-phase workflow designed to transform abstract equations into intuitive physical comprehension.
-      </p>
-
-      <div class="workflow-deck">
-        <!-- Step 1 -->
-        <div class="workflow-card">
-          <span class="workflow-step-num">PHASE 01</span>
-          <h3>Choose</h3>
-          <p>Select any simulation from the curated laboratory library, spanning Classical Kinematics, Fibre Optics,
-            Sensor Electronics, or the 2D Sandbox.</p>
-        </div>
-
-        <!-- Step 2 -->
-        <div class="workflow-card">
-          <span class="workflow-step-num">PHASE 02</span>
-          <h3>Experiment</h3>
-          <p>Adjust launch velocity, platform altitude, optical distance, or gravity fields. Fire trajectories and
-            interact directly with objects on canvas.</p>
-        </div>
-
-        <!-- Step 3 -->
-        <div class="workflow-card">
-          <span class="workflow-step-num">PHASE 03</span>
-          <h3>Understand</h3>
-          <p>Observe the immediate visual response, review live telemetry breakdowns, compare experimental logs with
-            theoretical predictions, and master the physics.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         SECTION 3: EXPLORE SIMULATIONS CALLOUT
-         ========================================== -->
-    <section class="home-section home-section-explore reveal-on-scroll" id="home-explore">
-      <div class="explore-physics-card">
-        <div class="section-tag" style="margin-bottom: 0;">
-          <span class="tag-dot"></span>
-          <span>03 // SIMULATION HUB</span>
-        </div>
-
-        <h3>Explore Physics</h3>
-
-        <p>Explore interactive simulations and experiment with physics concepts in real time. Test your skills, solve
-          target challenges, and earn student mastery XP.</p>
-
-        <div class="explore-btn-wrap">
-          <button type="button" class="btn-explore-simulations btn-explore-simulations-action"
-            aria-label="Explore Simulations">
-            <span class="btn-reticle-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="2" x2="12" y2="6"></line>
-                <line x1="12" y1="18" x2="12" y2="22"></line>
-                <line x1="2" y1="12" x2="6" y2="12"></line>
-                <line x1="18" y1="12" x2="22" y2="12"></line>
-                <circle cx="12" cy="12" r="3" fill="#00f0ff"></circle>
+        <div class="edu-nav-actions">
+          <button type="button" class="edu-profile-btn" id="home-nav-profile" aria-label="Sign in or open student profile">
+            <span class="edu-profile-avatar" id="home-nav-profile-avatar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
               </svg>
             </span>
-            <span class="btn-label">Explore Simulations</span>
+            <span id="home-nav-profile-label">Sign in</span>
+          </button>
+
+          <button type="button" class="edu-mobile-toggle" id="home-mobile-toggle" aria-expanded="false" aria-controls="home-mobile-menu" aria-label="Toggle navigation menu">
+            <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+            <svg class="icon-close hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
           </button>
         </div>
       </div>
-    </section>
+
+      <!-- Mobile Navigation Drawer -->
+      <div class="edu-mobile-menu hidden" id="home-mobile-menu">
+        <a href="#hero-section" class="edu-mobile-link" data-mobile-nav="home">Home</a>
+        <button type="button" class="edu-mobile-link edu-mobile-btn" data-mobile-nav="experiments" data-route="/experiments">Simulations</button>
+        <button type="button" class="edu-mobile-link edu-mobile-btn" data-mobile-nav="tests">Quizzes</button>
+        <button type="button" class="edu-mobile-link edu-mobile-btn" data-mobile-nav="leaderboard">Leaderboard</button>
+        <a href="#about-physix" class="edu-mobile-link" data-mobile-nav="abouts">About</a>
+        <button type="button" class="edu-mobile-link edu-mobile-profile-link" data-mobile-nav="profile">Sign in / Profile</button>
+      </div>
+    </header>
 
     <!-- ==========================================
-         SECTION 4: WHY PHYSIX?
+         HERO SECTION + 4 FEATURE CARDS STRIP
          ========================================== -->
-    <section class="home-section home-section-why reveal-on-scroll" id="home-why">
-      <div class="section-tag">
-        <span class="tag-dot"></span>
-        <span>04 // CORE PHILOSOPHY</span>
-      </div>
-
-      <h2 class="section-heading">Why PhysiX?</h2>
-
-      <p class="section-lead">
-        Engineered specifically to solve the gap between static textbook formulas and dynamic physical intuition.
-      </p>
-
-      <div class="why-grid">
-        <div class="why-card">
-          <span class="why-card-kicker">01 // ENGAGEMENT</span>
-          <h4>Interactive</h4>
-          <p>Physics isn't just something you read. You interact with variables, spawn physical bodies, and observe live
-            kinetics in motion.</p>
-        </div>
-
-        <div class="why-card">
-          <span class="why-card-kicker">02 // CLARITY</span>
-          <h4>Visual</h4>
-          <p>See real-time vector components ($v_x, v_y$), ghost trail comparisons, and light refraction instead of
-            relying solely on equations.</p>
-        </div>
-
-        <div class="why-card">
-          <span class="why-card-kicker">03 // INQUIRY</span>
-          <h4>Experimental</h4>
-          <p>Change parameters, test hypothesis boundary cases, and observe emergent physical outcomes in real time.</p>
-        </div>
-
-        <div class="why-card">
-          <span class="why-card-kicker">04 // ACCESS</span>
-          <h4>Accessible</h4>
-          <p>Zero software installation. High-precision numerical computing running smoothly inside any modern web
-            browser.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         HONORS & RECOGNITION (CONVERGENCE 2026)
-         ========================================== -->
-    <section class="home-section home-section-achievement reveal-on-scroll" id="home-achievement"
-      aria-label="Awards and Achievements">
-      <div class="achievement-showcase-container">
-        <div class="achievement-premium-card">
-          <!-- Ambient Corner Light Flares -->
-          <div class="achievement-corner-flare achievement-flare-tl" aria-hidden="true"></div>
-          <div class="achievement-corner-flare achievement-flare-br" aria-hidden="true"></div>
-
-          <!-- Subtle Cosmic Grid & Horizon Glow -->
-          <div class="achievement-card-bg-fx" aria-hidden="true">
-            <div class="achievement-grid-overlay"></div>
-            <div class="achievement-halo-glow"></div>
-          </div>
-
-          <div class="achievement-card-layout">
-            <!-- Focal Trophy Emblem -->
-            <div class="achievement-emblem-wrap">
-              <div class="achievement-emblem-orbit" aria-hidden="true"></div>
-              <div class="achievement-trophy-hex">
-                <svg class="achievement-award-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
-                  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
-                  <path d="M4 22h16"></path>
-                  <path
-                    d="M10 14.66V17c0 .55-.45 1-1 1H7c-.55 0-1 .45-1 1v1c0 .55.45 1 1 1h10c.55 0 1-.45 1-1v-1c0-.55-.45-1-1-1h-2c-.55 0-1-.45-1-1v-2.34">
-                  </path>
-                  <path d="M6 4h12v5a6 6 0 0 1-12 0V4z"></path>
+    <section class="edu-hero" id="hero-section">
+      <div class="edu-hero-backdrop" aria-hidden="true"></div>
+      <div class="edu-container">
+        <div class="edu-hero-grid">
+          <div class="edu-hero-content">
+            <span class="edu-eyebrow-pill">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                <path d="M12 2l2.1 6.4L20.5 10l-6.4 2.1L12 18.5l-2.1-6.4L3.5 10l6.4-1.6L12 2z"></path>
+              </svg>
+              Interactive &bull; Gamified &bull; Educational
+            </span>
+            <h1 class="edu-hero-title">
+              Dive into the
+              <span class="edu-hero-highlight">
+                Simulation
+                <svg class="edu-title-underline" viewBox="0 0 260 14" fill="none" aria-hidden="true">
+                  <path d="M3 10.5C68 3.5 178 2.5 257 8.5" stroke="#8B70D6" stroke-width="4.5" stroke-linecap="round" />
                 </svg>
-              </div>
-              <div class="achievement-pedestal-light" aria-hidden="true"></div>
-            </div>
-
-            <!-- Content Hierarchy Area -->
-            <div class="achievement-details">
-              <div class="achievement-badge-strip">
-                <span class="achievement-standing-badge">
-                  <span class="badge-icon">🏆</span>
-                  <span class="badge-text">2ND PLACE</span>
-                </span>
-              </div>
-
-              <h3 class="achievement-event-title">Cognition 2026</h3>
-
-              <div class="achievement-venue-line">
-                <svg class="achievement-venue-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                  <circle cx="12" cy="10" r="3"></circle>
+              </span>
+            </h1>
+            <p class="edu-hero-subtitle">
+              Explore the laws of physics through interactive simulations, engaging quizzes and exciting challenges!
+            </p>
+            <div class="edu-hero-actions">
+              <button type="button" class="edu-btn edu-btn-primary edu-btn-pill" id="hero-btn-explore" data-route="/experiments">
+                <span class="edu-btn-play-dot" aria-hidden="true">&#9654;</span>
+                <span>Start Exploring &rarr;</span>
+              </button>
+              <a href="#about-physix" class="edu-btn edu-btn-outline edu-btn-pill" id="hero-btn-learn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
                 </svg>
-                <span class="achievement-institution-text">SIES Graduate School of Technology (SIES GST)</span>
-              </div>
-
-              <p class="achievement-tagline-motto">
-                Celebrating innovation, creativity, and gamified physics learning.
-              </p>
+                <span>Learn More</span>
+              </a>
             </div>
           </div>
+
+          <div class="edu-hero-visual" aria-hidden="true">
+            <div class="edu-hero-stage">
+              <div class="edu-stage-blob"></div>
+              <span class="edu-formula-chip edu-chip-fma">F = ma</span>
+              <span class="edu-formula-chip edu-chip-emc">E = mc&sup2;</span>
+              <span class="edu-formula-chip edu-chip-vut">v = u + at</span>
+
+              <!-- Crisp Layered 3D-Style Newton's Cradle, Books & Lightbulb Illustration -->
+              <svg class="edu-hero-cradle-svg" viewBox="0 0 520 330" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="cradleBaseGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#D5C8FA" />
+                    <stop offset="55%" stop-color="#9B82E0" />
+                    <stop offset="100%" stop-color="#6F54BE" />
+                  </linearGradient>
+                  <linearGradient id="chromeFrameGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#D8D2EB" />
+                    <stop offset="50%" stop-color="#7B7394" />
+                    <stop offset="100%" stop-color="#B8B0D2" />
+                  </linearGradient>
+                  <radialGradient id="steelSphereGrad" cx="35%" cy="30%" r="65%">
+                    <stop offset="0%" stop-color="#FFFFFF" />
+                    <stop offset="32%" stop-color="#D6D1E6" />
+                    <stop offset="75%" stop-color="#6D6687" />
+                    <stop offset="100%" stop-color="#3E3756" />
+                  </radialGradient>
+                  <radialGradient id="bulbGlowGrad" cx="50%" cy="45%" r="52%">
+                    <stop offset="0%" stop-color="#FFF7CD" />
+                    <stop offset="45%" stop-color="#FCD34D" />
+                    <stop offset="85%" stop-color="#F59E0B" />
+                    <stop offset="100%" stop-color="#D97706" />
+                  </radialGradient>
+                  <radialGradient id="bulbHaloGrad" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.65" />
+                    <stop offset="100%" stop-color="#FDE68A" stop-opacity="0" />
+                  </radialGradient>
+                  <linearGradient id="bookCoverGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#6A4EBE" />
+                    <stop offset="100%" stop-color="#9E85E6" />
+                  </linearGradient>
+                  <linearGradient id="bookCoverGrad2" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#8B70D6" />
+                    <stop offset="100%" stop-color="#BEB0EE" />
+                  </linearGradient>
+                  <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+                    <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#4A3585" flood-opacity="0.18" />
+                  </filter>
+                </defs>
+
+                <!-- Soft studio ground ellipse -->
+                <ellipse cx="290" cy="296" rx="205" ry="18" fill="#DED4FA" fill-opacity="0.55" />
+
+                <!-- Orbital sparkle arcs -->
+                <ellipse cx="265" cy="182" rx="195" ry="72" transform="rotate(-14 265 182)" stroke="#CFC2F5" stroke-width="1.4" stroke-dasharray="6 6" />
+                <circle cx="88" cy="148" r="3" fill="#B5A3EB" />
+                <circle cx="468" cy="212" r="3.5" fill="#B5A3EB" />
+
+                <!-- Stacked Hardcover Books (Left) -->
+                <g filter="url(#softShadow)">
+                  <!-- Bottom book -->
+                  <rect x="44" y="236" width="138" height="24" rx="5" fill="url(#bookCoverGrad2)" />
+                  <rect x="48" y="241" width="128" height="14" rx="3" fill="#F8F6FF" />
+                  <rect x="44" y="236" width="16" height="24" rx="4" fill="#7D62CA" />
+                  <!-- Top book (tilted slightly) -->
+                  <g transform="rotate(-4 115 224)">
+                    <rect x="52" y="210" width="128" height="24" rx="5" fill="url(#bookCoverGrad)" />
+                    <rect x="56" y="215" width="118" height="14" rx="3" fill="#FFFFFF" />
+                    <rect x="52" y="210" width="16" height="24" rx="4" fill="#593EAA" />
+                  </g>
+                </g>
+
+                <!-- Glowing Golden Lightbulb resting on books -->
+                <g>
+                  <circle cx="118" cy="150" r="48" fill="url(#bulbHaloGrad)" />
+                  <!-- Rays -->
+                  <line x1="118" y1="95" x2="118" y2="105" stroke="#FBBF24" stroke-width="2.6" stroke-linecap="round" />
+                  <line x1="80" y1="114" x2="88" y2="122" stroke="#FBBF24" stroke-width="2.4" stroke-linecap="round" />
+                  <line x1="156" y1="114" x2="148" y2="122" stroke="#FBBF24" stroke-width="2.4" stroke-linecap="round" />
+                  <line x1="68" y1="148" x2="78" y2="148" stroke="#FBBF24" stroke-width="2.4" stroke-linecap="round" />
+                  <line x1="168" y1="148" x2="158" y2="148" stroke="#FBBF24" stroke-width="2.4" stroke-linecap="round" />
+                  <!-- Screw base -->
+                  <rect x="108" y="191" width="20" height="14" rx="4" fill="#766D96" />
+                  <line x1="108" y1="196" x2="128" y2="196" stroke="#D7D1E8" stroke-width="1.6" />
+                  <line x1="108" y1="201" x2="128" y2="201" stroke="#D7D1E8" stroke-width="1.6" />
+                  <!-- Glass globe -->
+                  <path d="M96 156C96 139 106 127 118 127C130 127 140 139 140 156C140 169 131 177 129 191H107C105 177 96 169 96 156Z" fill="url(#bulbGlowGrad)" stroke="#F59E0B" stroke-width="1.2" />
+                  <path d="M111 182V165C111 161 114 159 118 159C122 159 125 161 125 165V182" stroke="#FFFBEB" stroke-width="2" stroke-linecap="round" />
+                  <ellipse cx="109" cy="146" rx="5" ry="10" transform="rotate(-18 109 146)" fill="#FFFFFF" fill-opacity="0.55" />
+                </g>
+
+                <!-- Newton's Cradle Apparatus (Right) -->
+                <g filter="url(#softShadow)">
+                  <!-- Base platform -->
+                  <rect x="195" y="256" width="286" height="28" rx="10" fill="url(#cradleBaseGrad)" />
+                  <rect x="204" y="256" width="268" height="6" rx="3" fill="#EDE7FF" fill-opacity="0.55" />
+
+                  <!-- Metallic Arch Frame -->
+                  <path d="M225 256V62C225 51 234 42 245 42H432C443 42 452 51 452 62V256" stroke="url(#chromeFrameGrad)" stroke-width="10" stroke-linecap="round" fill="none" />
+                  <path d="M225 256V62C225 51 234 42 245 42H432C443 42 452 51 452 62V256" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round" fill="none" />
+
+                  <!-- Suspension Wires -->
+                  <line x1="274" y1="45" x2="274" y2="178" stroke="#9E96B8" stroke-width="1.6" />
+                  <line x1="306" y1="45" x2="306" y2="178" stroke="#9E96B8" stroke-width="1.6" />
+                  <line x1="338" y1="45" x2="338" y2="178" stroke="#9E96B8" stroke-width="1.6" />
+                  <line x1="370" y1="45" x2="370" y2="178" stroke="#9E96B8" stroke-width="1.6" />
+                  <!-- Swinging Sphere Wire -->
+                  <line x1="402" y1="45" x2="462" y2="158" stroke="#9E96B8" stroke-width="1.6" />
+
+                  <!-- Motion Blur Trail -->
+                  <path d="M405 178C426 177 444 170 462 158" stroke="#B7A4EB" stroke-width="16" stroke-linecap="round" stroke-opacity="0.22" />
+                  <circle cx="445" cy="166" r="14" fill="#B7A4EB" fill-opacity="0.2" />
+
+                  <!-- 4 Resting Metallic Spheres -->
+                  <circle cx="274" cy="178" r="16" fill="url(#steelSphereGrad)" />
+                  <circle cx="306" cy="178" r="16" fill="url(#steelSphereGrad)" />
+                  <circle cx="338" cy="178" r="16" fill="url(#steelSphereGrad)" />
+                  <circle cx="370" cy="178" r="16" fill="url(#steelSphereGrad)" />
+
+                  <!-- Swinging Outward Sphere -->
+                  <circle cx="462" cy="158" r="16" fill="url(#steelSphereGrad)" />
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Feature Highlight Strip Cards (Matching Mockup Strip) -->
+        <div class="edu-feature-strip" aria-label="Platform highlights">
+          <button type="button" class="edu-strip-card" id="home-strip-simulations" data-route="/experiments">
+            <span class="edu-strip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 3h6"></path>
+                <path d="M10 3v6l-5 8.5A2 2 0 0 0 6.7 20h10.6a2 2 0 0 0 1.7-2.5L14 9V3"></path>
+                <path d="M7.5 15h9"></path>
+              </svg>
+            </span>
+            <span class="edu-strip-text">
+              <strong>14+ Interactive</strong>
+              <span>Simulations</span>
+            </span>
+          </button>
+
+          <button type="button" class="edu-strip-card" id="home-strip-quizzes">
+            <span class="edu-strip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="4" width="14" height="17" rx="2"></rect>
+                <line x1="9" y1="9" x2="15" y2="9"></line>
+                <line x1="9" y1="13" x2="15" y2="13"></line>
+                <line x1="9" y1="17" x2="12" y2="17"></line>
+              </svg>
+            </span>
+            <span class="edu-strip-text">
+              <strong>Engaging Quizzes</strong>
+              <span>&amp; Challenges</span>
+            </span>
+          </button>
+
+          <button type="button" class="edu-strip-card" id="home-strip-progress">
+            <span class="edu-strip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 17 9 7 6 12 2 12"></polyline>
+              </svg>
+            </span>
+            <span class="edu-strip-text">
+              <strong>Track Your Progress</strong>
+              <span>&amp; Earn XP</span>
+            </span>
+          </button>
+
+          <button type="button" class="edu-strip-card" id="home-strip-badges">
+            <span class="edu-strip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="9" r="5"></circle>
+                <path d="M8.5 13.5 7 21l5-2.5L17 21l-1.5-7.5"></path>
+              </svg>
+            </span>
+            <span class="edu-strip-text">
+              <strong>Unlock Badges</strong>
+              <span>&amp; Levels</span>
+            </span>
+          </button>
         </div>
       </div>
     </section>
 
     <!-- ==========================================
-         SECTION 5: DEVELOPERS (ENGINEERING TEAM)
+         PHYSICS SANDBOX & VECTRA AI QUICK TOOLS
          ========================================== -->
-    <section class="home-section home-section-developers reveal-on-scroll" id="home-developers">
-      <div class="section-tag">
-        <span class="tag-dot"></span>
-        <span>05 // ENGINEERING TEAM</span>
+    <section class="edu-section edu-section-lavender" id="home-sandbox">
+      <div class="edu-container edu-tools-grid">
+        <div class="edu-card edu-tool-card">
+          <div class="edu-tool-top">
+            <span class="edu-section-kicker">Open Exploration</span>
+            <span class="edu-exp-cat-pill">Interactive Canvas</span>
+          </div>
+          <h3>Physics Sandbox</h3>
+          <p>Create shapes, ramps and dynamic objects, adjust gravity and forces, and observe live motion and energy graphs in real time.</p>
+          <button type="button" class="edu-btn edu-btn-primary edu-btn-pill" id="home-btn-sandbox">Open Physics Sandbox &rarr;</button>
+        </div>
+
+        <div class="edu-card edu-tool-card" id="home-vectra">
+          <div class="edu-tool-top">
+            <span class="edu-section-kicker">Study Assistant</span>
+            <span class="edu-exp-cat-pill">Vectra AI</span>
+          </div>
+          <h3>Meet Your Physics Learning Assistant</h3>
+          <p>Ask Vectra AI for clear step-by-step derivations, formula explanations, or real-time guidance while performing any virtual lab.</p>
+          <button type="button" class="edu-btn edu-btn-outline edu-btn-pill" id="home-btn-vectra">Explore Vectra AI &rarr;</button>
+        </div>
       </div>
+    </section>
 
-      <h2 class="section-heading">Meet the Developers</h2>
-
-      <p class="section-lead">
-        The engineers and designers behind the PhysiX interactive simulation platform.
-      </p>
-
-      <div class="developers-grid">
-        <!-- 1. Jeshurun Selvakumar -->
-        <div class="developer-card">
-          <div class="developer-avatar-wrapper">
-            <div class="developer-avatar-initials">JS</div>
-          </div>
-          <h3 class="developer-name">Jeshurun Selvakumar</h3>
-          <p class="developer-role">Core System &amp; Simulation Engineer</p>
-          <div class="developer-social-links">
-            <a href="https://github.com/jeshurunselvakumar640-cmyk" target="_blank" rel="noopener noreferrer"
-              class="dev-social-link" title="GitHub" aria-label="GitHub profile of Jeshurun Selvakumar">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-              </svg>
-            </a>
-            <a href="https://www.linkedin.com/in/jeshurun-selvakumar-2318ba314/" target="_blank"
-              rel="noopener noreferrer" class="dev-social-link" title="LinkedIn"
-              aria-label="LinkedIn profile of Jeshurun Selvakumar">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
-              </svg>
-            </a>
-            <a href="https://www.instagram.com/jeshurun_sk08?srtk=MTQwcTh3ZHFsYmtyZA==" target="_blank"
-              rel="noopener noreferrer" class="dev-social-link" title="Instagram"
-              aria-label="Instagram profile of Jeshurun Selvakumar">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z" />
-              </svg>
-            </a>
-            <a href="https://jeshurunportfolio.vercel.app/" target="_blank" rel="noopener noreferrer"
-              class="dev-social-link" title="Portfolio" aria-label="Portfolio of Jeshurun Selvakumar">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
-                <line x1="12" y1="12" x2="12" y2="12"></line>
-                <path d="M2 12h20"></path>
-              </svg>
-            </a>
-          </div>
+    <!-- ==========================================
+         ABOUT PHYSIX
+         ========================================== -->
+    <section class="edu-section" id="about-physix">
+      <div class="edu-container">
+        <div class="edu-section-header">
+          <span class="edu-section-kicker">About PhysiX</span>
+          <h2 class="edu-section-title">What is PhysiX?</h2>
+          <p class="edu-section-lead">
+            PhysiX brings physics concepts to life through an interactive digital learning environment. Explore guided simulations, adjust live parameters, earn XP through quizzes, and learn at your own pace.
+          </p>
         </div>
 
-        <!-- 2. Ojas Joshi -->
-        <div class="developer-card">
-          <div class="developer-avatar-wrapper">
-            <div class="developer-avatar-initials">OJ</div>
+        <div class="edu-highlights-grid">
+          <div class="edu-card edu-highlight-card">
+            <div class="edu-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </div>
+            <h3>Visual Concept Learning</h3>
+            <p>Learn by visualising motion trajectories, interference fringes, and live sensor telemetry.</p>
           </div>
-          <h3 class="developer-name">Ojas Joshi</h3>
-          <p class="developer-role">Kinematics Developer &amp; Deployment Handler</p>
-          <div class="developer-social-links">
-            <a href="https://github.com/ojasjoshi-007" target="_blank" rel="noopener noreferrer" class="dev-social-link"
-              title="GitHub" aria-label="GitHub profile of Ojas Joshi">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-              </svg>
-            </a>
-            <a href="https://www.linkedin.com/in/ojasj/" target="_blank" rel="noopener noreferrer"
-              class="dev-social-link" title="LinkedIn" aria-label="LinkedIn profile of Ojas Joshi">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
-              </svg>
-            </a>
-            <a href="https://www.instagram.com/itzojas007?cplk=MWdoeW94MjdwaGhxaQ==" target="_blank"
-              rel="noopener noreferrer" class="dev-social-link" title="Instagram"
-              aria-label="Instagram profile of Ojas Joshi">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z" />
-              </svg>
-            </a>
-            <a href="https://ojas-portfolio-site.vercel.app/" target="_blank" rel="noopener noreferrer"
-              class="dev-social-link" title="Portfolio" aria-label="Portfolio of Ojas Joshi">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
-                <line x1="12" y1="12" x2="12" y2="12"></line>
-                <path d="M2 12h20"></path>
-              </svg>
-            </a>
-          </div>
-        </div>
 
-        <!-- 3. Kshitij Jadhav -->
-        <div class="developer-card">
-          <div class="developer-avatar-wrapper">
-            <div class="developer-avatar-initials">KJ</div>
-          </div>
-          <h3 class="developer-name">Kshitij Jadhav</h3>
-          <p class="developer-role">Researcher &amp; Quiz Manager</p>
-          <div class="developer-social-links">
-            <a href="https://github.com/KJ3944" target="_blank" rel="noopener noreferrer" class="dev-social-link"
-              title="GitHub" aria-label="GitHub profile of Kshitij Jadhav">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+          <div class="edu-card edu-highlight-card">
+            <div class="edu-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 3h6"></path>
+                <path d="M10 3v6l-5 8.5A2 2 0 0 0 6.7 20h10.6a2 2 0 0 0 1.7-2.5L14 9V3"></path>
+                <path d="M7.5 15h9"></path>
               </svg>
-            </a>
-            <a href="https://www.linkedin.com/in/kshitij-jadhav-3b3a932b3/" target="_blank" rel="noopener noreferrer"
-              class="dev-social-link" title="LinkedIn" aria-label="LinkedIn profile of Kshitij Jadhav">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
-              </svg>
-            </a>
+            </div>
+            <h3>Interactive Guided Walkthroughs</h3>
+            <p>Follow step-by-step interactive lab instructions directly on controls and sliders.</p>
           </div>
-        </div>
 
-        <!-- 4. Adithya Iyer -->
-        <div class="developer-card">
-          <div class="developer-avatar-wrapper">
-            <div class="developer-avatar-initials">AI</div>
-          </div>
-          <h3 class="developer-name">Adithya Iyer</h3>
-          <p class="developer-role">UI/UX Designer</p>
-          <div class="developer-social-links">
-            <a href="https://www.linkedin.com/in/adithya-i-5310a5270/" target="_blank" rel="noopener noreferrer"
-              class="dev-social-link" title="LinkedIn" aria-label="LinkedIn profile of Adithya Iyer">
-              <svg viewBox="0 0 24 24" class="dev-social-icon" fill="currentColor">
-                <path
-                  d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
+          <div class="edu-card edu-highlight-card">
+            <div class="edu-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
               </svg>
-            </a>
+            </div>
+            <h3>Quizzes, Challenges &amp; XP</h3>
+            <p>Test conceptual understanding, unlock milestone badges, and track your study progress.</p>
+          </div>
+
+          <div class="edu-card edu-highlight-card">
+            <div class="edu-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="14" rx="2"></rect>
+                <path d="M8 21h8"></path>
+                <path d="M12 18v3"></path>
+              </svg>
+            </div>
+            <h3>Built for Every Device</h3>
+            <p>Access every experiment smoothly across desktop, tablet, and mobile screens.</p>
           </div>
         </div>
       </div>
     </section>
 
     <!-- ==========================================
-         FULL LANDING PAGE FOOTER
+         SIMPLE EDUCATIONAL FOOTER
          ========================================== -->
-    <footer class="home-footer-full">
-
-      <h2 class="footer-brand-title">PhysiX</h2>
-      <p class="footer-brand-subtitle">An Interactive 2D Simulator</p>
-
-      <div class="footer-legal-links">
-        <button type="button" id="home-link-terms" class="home-footer-link">Terms of Service</button>
-        <span class="home-footer-divider"></span>
-        <button type="button" id="home-link-privacy" class="home-footer-link">Privacy Policy</button>
+    <footer class="edu-footer">
+      <div class="edu-footer-tagline-bar">
+        <span>Learn</span>
+        <span aria-hidden="true">&bull;</span>
+        <span>Experiment</span>
+        <span aria-hidden="true">&bull;</span>
+        <span>Grow</span>
       </div>
 
-      <p class="footer-credit-note">Designed for scientific inquiry & intuitive physics exploration.</p>
+      <div class="edu-container edu-footer-grid">
+        <div class="edu-footer-brand">
+          <div class="edu-footer-logo">
+            <span class="edu-brand-name">Physi<span class="edu-brand-accent">X</span></span>
+          </div>
+          <p class="edu-footer-desc">
+            Interactive virtual physics simulations, quizzes, and guided labs for students.
+          </p>
+        </div>
+
+        <div class="edu-footer-col">
+          <h4>Navigation</h4>
+          <ul>
+            <li><a href="#hero-section">Home</a></li>
+            <li><button type="button" class="edu-footer-btn" data-route="/experiments">Simulations</button></li>
+            <li><button type="button" class="edu-footer-btn" id="footer-btn-tests">Quizzes</button></li>
+            <li><a href="#about-physix">About</a></li>
+            <li><button type="button" class="edu-footer-btn" id="footer-btn-profile">Sign in / Profile</button></li>
+          </ul>
+        </div>
+
+        <div class="edu-footer-col">
+          <h4>Popular Labs</h4>
+          <ul>
+            <li><button type="button" class="edu-footer-btn" data-open-exp="projectile">2D Projectile Motion</button></li>
+            <li><button type="button" class="edu-footer-btn" data-open-exp="optical">Optical Fibre NA</button></li>
+            <li><button type="button" class="edu-footer-btn" data-open-exp="newtons-rings">Newton's Rings</button></li>
+            <li><button type="button" class="edu-footer-btn" data-open-exp="sandbox">Physics Sandbox</button></li>
+          </ul>
+        </div>
+
+        <div class="edu-footer-col">
+          <h4>Support</h4>
+          <ul>
+            <li><button type="button" class="edu-footer-btn" id="footer-btn-vectra">Vectra AI Assistant</button></li>
+            <li><button type="button" class="edu-footer-btn" id="footer-btn-help">Student Lab Guide</button></li>
+            <li><button type="button" id="home-link-terms" class="edu-footer-btn">Terms of Service</button></li>
+            <li><button type="button" id="home-link-privacy" class="edu-footer-btn">Privacy Policy</button></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="edu-container edu-footer-bottom">
+        <p>&copy; 2026 PhysiX Physics Learning Platform.</p>
+      </div>
     </footer>
   </div>
 
@@ -651,10 +543,10 @@
       <div class="standalone-nav-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
         <div class="standalone-atom-icon">
           <svg viewBox="0 0 100 100" fill="none">
-            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#00f0ff" stroke-width="2.5"
+            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#6E50C3" stroke-width="2.5"
               transform="rotate(-30 50 50)" />
-            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#7928ca" stroke-width="2.5" transform="rotate(30 50 50)" />
-            <circle cx="50" cy="50" r="7" fill="#00f0ff" />
+            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#8B70D6" stroke-width="2.5" transform="rotate(30 50 50)" />
+            <circle cx="50" cy="50" r="7" fill="#8B70D6" />
           </svg>
         </div>
         <span class="standalone-brand-title">PhysiX</span>
@@ -1048,147 +940,308 @@
   <!-- =====================================
        DEDICATED EXPERIMENTS HUB PAGE (/experiments)
   ===================================== -->
-  <div id="physix-experiments-page" class="physix-standalone-page hidden" role="main"
+  <div id="physix-experiments-page" class="physix-standalone-page exp-edu-catalog-page hidden" role="main"
     aria-label="PhysiX Virtual Physics Laboratories Catalog">
-    <!-- Standalone Sticky Navbar -->
-    <header class="standalone-navbar">
-      <div class="standalone-nav-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
-        <div class="standalone-atom-icon">
-          <svg viewBox="0 0 100 100" fill="none">
-            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#06b6d4" stroke-width="2.5"
-              transform="rotate(-30 50 50)" />
-            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#3b82f6" stroke-width="2.5" transform="rotate(30 50 50)" />
-            <circle cx="50" cy="50" r="7" fill="#06b6d4" />
-          </svg>
+    <!-- Clean White & Light-Purple Sticky Navbar (Unified with Homepage) -->
+    <header class="edu-navbar standalone-navbar exp-edu-navbar">
+      <div class="edu-navbar-inner">
+        <div class="standalone-nav-brand edu-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
+          <span class="edu-brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#6E50C3" stroke-width="2" transform="rotate(30 20 20)" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#8B70D6" stroke-width="2" transform="rotate(-30 20 20)" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#6E50C3" stroke-width="2" transform="rotate(90 20 20)" />
+              <circle cx="20" cy="20" r="3.2" fill="#8B70D6" />
+            </svg>
+          </span>
+          <span class="edu-brand-text">
+            <span class="edu-brand-name">Physi<span class="edu-brand-accent">X</span></span>
+          </span>
         </div>
-        <span class="standalone-brand-title">PhysiX</span>
-        <span class="standalone-brand-badge badge-labs">LABORATORIES</span>
+
+        <nav class="standalone-nav-links exp-edu-nav-links" aria-label="Catalog Navigation">
+          <button type="button" class="edu-nav-link" data-route="/">Home</button>
+          <button type="button" class="edu-nav-link is-active" data-route="/experiments">Simulations</button>
+          <button type="button" class="edu-nav-link" id="exp-page-nav-quiz" data-route="/quiz">Quizzes</button>
+          <button type="button" class="edu-nav-link" id="exp-page-nav-leaderboard" data-route="/leaderboard">Leaderboard</button>
+        </nav>
+
+        <div class="edu-nav-actions">
+          <button type="button" class="edu-btn edu-btn-outline edu-btn-pill exp-edu-back-btn" data-route="/">
+            <span>&larr; Home</span>
+          </button>
+          <button type="button" class="edu-profile-btn exp-edu-profile-btn" data-route="/profile">
+            <span>Profile</span>
+          </button>
+        </div>
       </div>
-      <nav class="standalone-nav-links">
-        <button type="button" class="standalone-link-btn" data-route="/profile">Profile</button>
-        <button type="button" class="standalone-link-btn" data-route="/terms">Terms</button>
-        <button type="button" class="standalone-link-btn" data-route="/privacy">Privacy</button>
-        <button type="button" class="standalone-btn-back" data-route="/">
-          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
-          <span>Back to Home</span>
-        </button>
-      </nav>
     </header>
 
     <!-- Page Content Container -->
-    <main class="standalone-container exp-page-container">
-      <!-- Hero Section -->
-      <section class="standalone-hero exp-page-hero">
-        <div class="standalone-kicker-badge kicker-cyan">
-          <span class="kicker-pulse pulse-cyan"></span>
-          <span>VIRTUAL SIMULATION SUITE</span>
+    <main class="standalone-container exp-page-container exp-edu-container">
+      <!-- Clean Light-Purple Editorial Header -->
+      <section class="exp-edu-hero">
+        <div class="exp-edu-hero-left">
+          <h1 class="exp-edu-title">Explore Experiments</h1>
+          <p class="exp-edu-subtitle">
+            Dive into interactive physics experiments and learn through hands-on simulation.
+          </p>
         </div>
-        <h1 class="standalone-title">Explore Physics Simulations</h1>
-        <p class="standalone-lead">High-fidelity 2D computational laboratories across Classical Mechanics, Fiber Optics,
-          Wave Optics, Quantum Solid-State Physics, and Nanotechnology Sensors.</p>
-
-        <!-- High-Tech Metrics Strip -->
-        <div class="exp-metrics-strip">
-          <div class="metric-box">
-            <span class="metric-val">14</span>
-            <span class="metric-lbl">Virtual Labs</span>
-          </div>
-          <div class="metric-box">
-            <span class="metric-val">2D</span>
-            <span class="metric-lbl">Physics Engine</span>
-          </div>
-          <div class="metric-box">
-            <span class="metric-val">60 FPS</span>
-            <span class="metric-lbl">Kinematic Solvers</span>
-          </div>
-          <div class="metric-box">
-            <span class="metric-val">100%</span>
-            <span class="metric-lbl">Data Telemetry</span>
-          </div>
+        <div class="exp-edu-hero-right">
+          <span class="exp-edu-count-pill" id="exp-page-visible-count">14 Experiments</span>
         </div>
       </section>
 
-      <!-- Top Search Bar Section (Matching Reference Diagram) -->
-      <div class="exp-search-section">
+      <!-- Clean Toolbar: Search Bar + Category Filter Pills -->
+      <div class="exp-search-section exp-edu-toolbar">
         <div class="exp-search-box">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
           <input type="search" id="exp-page-search-input" class="exp-search-input"
-            placeholder="Search 14 laboratories by title, topic, or keyword (e.g. projectile, optical fibre, colour sensor, sandbox)..."
+            placeholder="Search 14 laboratories by title, topic, or keyword..."
             aria-label="Search laboratories">
+        </div>
+        <div class="exp-page-cat-pills" id="exp-page-cat-pills" role="tablist" aria-label="Filter experiments by category">
+          <button type="button" class="exp-cat-pill active" data-filter="all">All (14)</button>
+          <button type="button" class="exp-cat-pill" data-filter="mechanics">Mechanics</button>
+          <button type="button" class="exp-cat-pill" data-filter="optics">Optics &amp; Lasers</button>
+          <button type="button" class="exp-cat-pill" data-filter="wave">Wave Optics</button>
+          <button type="button" class="exp-cat-pill" data-filter="quantum">Quantum &amp; EM</button>
+          <button type="button" class="exp-cat-pill" data-filter="sensors">Sensors &amp; Thermal</button>
         </div>
       </div>
 
+      <!-- 14-Card Responsive Grid (No Horizontal Scroll-Jacking) -->
+      <section id="exp-gallery-section" class="exp-edu-grid-section" aria-label="Interactive Physics Experiments Catalog">
+        <div id="exp-page-labs-grid" class="labs-grid exp-edu-grid">
+          <!-- Populated dynamically by src/gallery-horizontal.js -->
+        </div>
 
-      <!-- Cinematic Pinned Horizontal-Scrolling Gallery Section (Originals Architecture) -->
-      <section id="exp-gallery-section" class="exp-gallery-section" aria-label="Pinned Interactive Physics Experiments Gallery">
-        <div id="exp-gallery-wrap" class="exp-gallery-wrap">
-          <!-- Pinned Viewport Container (Sticky 100vh) -->
-          <div id="exp-gallery-viewport" class="exp-gallery-viewport">
-            
-            <!-- Ambient Cosmic Blue Radial Glow -->
-            <div class="exp-gallery-ambient-bg" aria-hidden="true"></div>
-
-            <!-- Top HUD Status Bar -->
-            <div class="exp-gallery-top-controls">
-              <div class="exp-gallery-status-pill">
-                <span class="status-pulse-dot"></span>
-                <span>Real-Time Physics Solvers Ready</span>
-              </div>
-            </div>
-
-            <!-- Horizontally Translated Experiment Track -->
-            <div id="exp-gallery-track" class="exp-gallery-track originals-track" data-cursor="drag">
-              <!-- Section Intro Card -->
-              <div class="exp-gallery-intro-panel originals-intro">
-                <p class="exp-intro-eyebrow intro-kicker">
-                  <span class="exp-intro-eyebrow-line kicker-line"></span>
-                  <span>PHYSIX &middot; 2026</span>
-                </p>
-                <h2 class="exp-intro-heading intro-title">
-                  PHYSIX
-                </h2>
-                <p class="exp-intro-desc intro-desc">
-                  Explore the world of physics with interactive simulators
-                </p>
-                <p class="exp-intro-hint intro-scroll-hint">
-                  <span>SCROLL TO BROWSE &rarr;</span>
-                </p>
-              </div>
-
-              <!-- Container where cards are rendered by JavaScript -->
-              <div id="exp-page-labs-grid" class="exp-gallery-cards-track cards-render-container labs-grid">
-                <!-- Populated automatically with 3D experiment cards -->
-              </div>
-            </div>
-
-            <!-- Bottom Progress Tracker -->
-            <div class="exp-gallery-progress-bar-wrap originals-progress-bar-wrap">
-              <span class="exp-gallery-progress-label progress-label">PHYSIX</span>
-              <div class="exp-gallery-progress-rail progress-track">
-                <div id="exp-gallery-progress-fill" class="exp-gallery-progress-fill progress-fill"></div>
-              </div>
-              <span id="exp-gallery-counter" class="exp-gallery-counter">14 LABORATORIES</span>
-            </div>
-
-          </div>
+        <div class="edu-empty-state hidden" id="exp-page-empty-state">
+          <p>No experiments match your filter or search query.</p>
+          <button type="button" class="edu-btn edu-btn-outline edu-btn-pill" id="exp-page-reset-btn">Show All 14 Experiments</button>
         </div>
       </section>
 
-      <!-- Bottom Navigation Footer -->
-      <footer class="standalone-page-footer">
+      <!-- Clean Educational Footer -->
+      <footer class="standalone-page-footer exp-edu-footer">
+        <div class="edu-footer-tagline-bar exp-edu-tagline">
+          <span>Learn</span>
+          <span aria-hidden="true">&bull;</span>
+          <span>Experiment</span>
+          <span aria-hidden="true">&bull;</span>
+          <span>Innovate</span>
+        </div>
         <div class="footer-nav-group">
-          <button type="button" class="footer-link-btn" data-route="/">PhysiX Home</button>
-          <span class="sep">•</span>
+          <button type="button" class="footer-link-btn" data-route="/">Home</button>
+          <span class="sep">&bull;</span>
           <button type="button" class="footer-link-btn" data-route="/terms">Terms of Service</button>
-          <span class="sep">•</span>
+          <span class="sep">&bull;</span>
           <button type="button" class="footer-link-btn" data-route="/privacy">Privacy Policy</button>
         </div>
-        <p class="footer-copy">&copy; 2026 PhysiX Interactive 2D Simulator • All rights reserved.</p>
+        <p class="footer-copy">&copy; 2026 PhysiX Physics Learning Platform.</p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- =====================================
+       DEDICATED ALL QUIZZES PAGE (/quiz)
+  ===================================== -->
+  <div id="physix-quiz-page" class="physix-standalone-page exp-edu-catalog-page quiz-edu-catalog-page hidden" role="main"
+    aria-label="PhysiX Physics Mastery Quizzes">
+    <header class="edu-navbar standalone-navbar exp-edu-navbar">
+      <div class="edu-navbar-inner">
+        <div class="standalone-nav-brand edu-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
+          <span class="edu-brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#6E50C3" stroke-width="2" transform="rotate(30 20 20)" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#8B70D6" stroke-width="2" transform="rotate(-30 20 20)" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#6E50C3" stroke-width="2" transform="rotate(90 20 20)" />
+              <circle cx="20" cy="20" r="3.2" fill="#8B70D6" />
+            </svg>
+          </span>
+          <span class="edu-brand-text">
+            <span class="edu-brand-name">Physi<span class="edu-brand-accent">X</span></span>
+          </span>
+        </div>
+
+        <nav class="standalone-nav-links exp-edu-nav-links" aria-label="Quizzes Navigation">
+          <button type="button" class="edu-nav-link" data-route="/">Home</button>
+          <button type="button" class="edu-nav-link" data-route="/experiments">Simulations</button>
+          <button type="button" class="edu-nav-link is-active" data-route="/quiz">Quizzes</button>
+          <button type="button" class="edu-nav-link" id="quiz-page-nav-leaderboard" data-route="/leaderboard">Leaderboard</button>
+        </nav>
+
+        <div class="edu-nav-actions">
+          <button type="button" class="edu-btn edu-btn-outline edu-btn-pill exp-edu-back-btn" data-route="/">
+            <span>&larr; Home</span>
+          </button>
+          <button type="button" class="edu-profile-btn exp-edu-profile-btn" data-route="/profile">
+            <span>Profile</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="standalone-container exp-page-container exp-edu-container">
+      <section class="exp-edu-hero quiz-edu-hero">
+        <div class="exp-edu-hero-left">
+          <h1 class="exp-edu-title">Physics Quizzes</h1>
+          <p class="exp-edu-subtitle">
+            Test your mastery across all 14 virtual laboratory topics with dynamic 10-question randomized evaluations.
+          </p>
+        </div>
+        <div class="exp-edu-hero-right">
+          <span class="exp-edu-count-pill" id="quiz-page-visible-count">14 Quizzes</span>
+        </div>
+      </section>
+
+      <div class="quiz-focus-rule-strip" role="note">
+        <span class="quiz-focus-rule-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+        </span>
+        <span><strong>Focus Mode Enabled:</strong> Minimizing the window or switching tabs during an active quiz is not allowed and will automatically shuffle a brand-new set of randomized questions.</span>
+      </div>
+
+      <div class="exp-search-section exp-edu-toolbar">
+        <div class="exp-search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="quiz-page-search-input" class="exp-search-input"
+            placeholder="Search all 14 quizzes by topic, physics concept, or keyword..."
+            aria-label="Search quizzes">
+        </div>
+        <div class="exp-page-cat-pills" id="quiz-page-cat-pills" role="tablist" aria-label="Filter quizzes by category">
+          <button type="button" class="exp-cat-pill active" data-filter="all">All (14)</button>
+          <button type="button" class="exp-cat-pill" data-filter="mechanics">Mechanics</button>
+          <button type="button" class="exp-cat-pill" data-filter="optics">Optics &amp; Lasers</button>
+          <button type="button" class="exp-cat-pill" data-filter="wave">Wave Optics</button>
+          <button type="button" class="exp-cat-pill" data-filter="quantum">Quantum &amp; EM</button>
+          <button type="button" class="exp-cat-pill" data-filter="sensors">Sensors &amp; Thermal</button>
+        </div>
+      </div>
+
+      <section class="exp-edu-grid-section" aria-label="All 14 Physics Quizzes">
+        <div id="quiz-page-grid" class="labs-grid exp-edu-grid">
+          <!-- Populated dynamically by src/main.js -->
+        </div>
+
+        <div class="edu-empty-state hidden" id="quiz-page-empty-state">
+          <p>No quizzes match your filter or search query.</p>
+          <button type="button" class="edu-btn edu-btn-outline edu-btn-pill" id="quiz-page-reset-btn">Show All 14 Quizzes</button>
+        </div>
+      </section>
+
+      <footer class="standalone-page-footer exp-edu-footer">
+        <div class="edu-footer-tagline-bar exp-edu-tagline">
+          <span>Learn</span>
+          <span aria-hidden="true">&bull;</span>
+          <span>Practice</span>
+          <span aria-hidden="true">&bull;</span>
+          <span>Master</span>
+        </div>
+        <div class="footer-nav-group">
+          <button type="button" class="footer-link-btn" data-route="/">Home</button>
+          <span class="sep">&bull;</span>
+          <button type="button" class="footer-link-btn" data-route="/experiments">Simulations</button>
+          <span class="sep">&bull;</span>
+          <button type="button" class="footer-link-btn" data-route="/terms">Terms of Service</button>
+          <span class="sep">&bull;</span>
+          <button type="button" class="footer-link-btn" data-route="/privacy">Privacy Policy</button>
+        </div>
+        <p class="footer-copy">&copy; 2026 PhysiX Physics Learning Platform.</p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- =====================================
+       DEDICATED INDEPENDENT LEADERBOARD PAGE (/leaderboard)
+  ===================================== -->
+  <div id="physix-leaderboard-page" class="physix-standalone-page exp-edu-catalog-page lb-edu-page hidden" role="main"
+    aria-label="PhysiX Student Leaderboard Rankings">
+    <header class="edu-navbar standalone-navbar exp-edu-navbar">
+      <div class="edu-navbar-inner">
+        <div class="standalone-nav-brand edu-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
+          <span class="edu-brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#6E50C3" stroke-width="2" transform="rotate(30 20 20)" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#8B70D6" stroke-width="2" transform="rotate(-30 20 20)" />
+              <ellipse cx="20" cy="20" rx="14.5" ry="5.8" stroke="#6E50C3" stroke-width="2" transform="rotate(90 20 20)" />
+              <circle cx="20" cy="20" r="3.2" fill="#8B70D6" />
+            </svg>
+          </span>
+          <span class="edu-brand-text">
+            <span class="edu-brand-name">Physi<span class="edu-brand-accent">X</span></span>
+          </span>
+        </div>
+
+        <nav class="standalone-nav-links exp-edu-nav-links" aria-label="Leaderboard Navigation">
+          <button type="button" class="edu-nav-link" data-route="/">Home</button>
+          <button type="button" class="edu-nav-link" data-route="/experiments">Simulations</button>
+          <button type="button" class="edu-nav-link" data-route="/quiz">Quizzes</button>
+          <button type="button" class="edu-nav-link is-active" data-route="/leaderboard">Leaderboard</button>
+        </nav>
+
+        <div class="edu-nav-actions">
+          <button type="button" class="edu-btn edu-btn-outline edu-btn-pill exp-edu-back-btn" data-route="/">
+            <span>&larr; Home</span>
+          </button>
+          <button type="button" class="edu-profile-btn exp-edu-profile-btn" data-route="/profile">
+            <span>Profile</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="standalone-container exp-page-container exp-edu-container">
+      <section class="lb-hero-card">
+        <div class="lb-hero-left">
+          <span class="lb-hero-kicker">PHYSIX RANKINGS</span>
+          <h1 class="lb-hero-title">Leaderboard</h1>
+          <p class="lb-hero-subtitle">Compete, learn and rise through the ranks of PhysiX.</p>
+        </div>
+        <div class="lb-hero-visual" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+            <path d="M4 22h16"></path>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+          </svg>
+        </div>
+      </section>
+
+      <div id="physix-leaderboard-page-root">
+        <!-- Populated dynamically by src/leaderboard/pages/LeaderboardPage.js -->
+      </div>
+
+      <footer class="standalone-page-footer exp-edu-footer">
+        <div class="edu-footer-tagline-bar exp-edu-tagline">
+          <span>Compete</span>
+          <span aria-hidden="true">&bull;</span>
+          <span>Learn</span>
+          <span aria-hidden="true">&bull;</span>
+          <span>Achieve</span>
+        </div>
+        <div class="footer-nav-group">
+          <button type="button" class="footer-link-btn" data-route="/">Home</button>
+          <span class="sep">&bull;</span>
+          <button type="button" class="footer-link-btn" data-route="/experiments">Simulations</button>
+          <span class="sep">&bull;</span>
+          <button type="button" class="footer-link-btn" data-route="/quiz">Quizzes</button>
+          <span class="sep">&bull;</span>
+          <button type="button" class="footer-link-btn" data-route="/terms">Terms of Service</button>
+          <span class="sep">&bull;</span>
+          <button type="button" class="footer-link-btn" data-route="/privacy">Privacy Policy</button>
+        </div>
+        <p class="footer-copy">&copy; 2026 PhysiX Physics Learning Platform.</p>
       </footer>
     </main>
   </div>
@@ -1203,16 +1256,17 @@
       <div class="standalone-nav-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
         <div class="standalone-atom-icon">
           <svg viewBox="0 0 100 100" fill="none">
-            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#00f0ff" stroke-width="2.5"
+            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#6E50C3" stroke-width="2.5"
               transform="rotate(-30 50 50)" />
-            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#7928ca" stroke-width="2.5" transform="rotate(30 50 50)" />
-            <circle cx="50" cy="50" r="7" fill="#00f0ff" />
+            <ellipse cx="50" cy="50" rx="42" ry="16" stroke="#8B70D6" stroke-width="2.5" transform="rotate(30 50 50)" />
+            <circle cx="50" cy="50" r="7" fill="#8B70D6" />
           </svg>
         </div>
         <span class="standalone-brand-title">PhysiX</span>
         <span class="standalone-brand-badge badge-labs">LAB MANUAL</span>
       </div>
       <nav class="standalone-nav-links">
+        <button type="button" class="standalone-link-btn" data-route="/">Home</button>
         <button type="button" class="standalone-link-btn" data-route="/experiments">All Experiments</button>
         <button type="button" class="standalone-link-btn" data-route="/profile">Profile</button>
         <button type="button" class="standalone-btn-back" id="exp-detail-back-btn" data-route="/experiments">
@@ -1484,24 +1538,14 @@
         </svg>
         Guided Tour
       </button>
-      <button id="btn-toggle-theme" class="theme-sliding-switch" role="switch" aria-checked="false"
-        title="Switch to Light Mode" aria-label="Toggle Light/Dark Mode">
+      <button id="btn-toggle-theme" class="theme-sliding-switch hidden" role="switch" aria-checked="true"
+        title="Light Mode Active" aria-label="Light Mode Active" hidden>
         <span class="theme-switch-track">
           <span class="theme-switch-thumb">
-            <!-- Sun Symbol (Active in Dark Mode -> click for Light Mode) -->
             <svg class="theme-switch-icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
             </svg>
-            <!-- Moon Symbol (Active in Light Mode -> click for Dark Mode) -->
             <svg class="theme-switch-icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
@@ -1511,18 +1555,36 @@
       </button>
     </div>
 
-    <!-- User Profile Chip -->
-    <div id="user-profile-btn" class="user-chip" title="Manage Profile & Authentication">
-      <div class="user-avatar" id="nav-avatar-char">
-        <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-          <circle cx="12" cy="7" r="4"></circle>
+    <div class="header-right-actions">
+      <button type="button" id="btn-lab-home" class="nav-btn nav-btn-home-back" data-route="/" title="Return to Homepage">
+        <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
         </svg>
+        <span>Home</span>
+      </button>
+
+      <!-- User Profile Chip -->
+      <div id="user-profile-btn" class="user-chip" title="Manage Profile & Authentication">
+        <div class="user-avatar" id="nav-avatar-char">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </div>
+        <div class="user-info">
+          <span class="user-name">Guest Student</span>
+          <span class="user-status">● Guest Mode</span>
+        </div>
       </div>
-      <div class="user-info">
-        <span class="user-name">Guest Student</span>
-        <span class="user-status">● Guest Mode</span>
-      </div>
+
+      <button type="button" id="lab-mobile-menu-btn" class="lab-mobile-menu-btn" aria-expanded="false" aria-label="Toggle lab menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -1661,39 +1723,39 @@
         <div class="control-group">
           <div class="control-header">
             <span class="control-name">Planetary Gravity (g)</span>
-            <strong id="gravity-value" class="val-gravity">9.8 m/s²</strong>
+            <strong id="gravity-value" class="val-gravity">9.81 m/s²</strong>
           </div>
-          <input type="range" id="gravity" min="0" max="25" step="0.1" value="9.8" />
+          <input type="range" id="gravity" min="0" max="25" step="0.01" value="9.81" />
           <div class="planetary-presets">
-            <button class="planet-btn" data-gravity="1.6">
+            <button class="planet-btn" data-gravity="1.62">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
               </svg>
-              Moon (1.6)
+              Moon (1.62)
             </button>
-            <button class="planet-btn" data-gravity="3.7">
+            <button class="planet-btn" data-gravity="3.71">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="10" cy="14" r="6"></circle>
                 <line x1="14" y1="10" x2="20" y2="4"></line>
                 <polyline points="15 4 20 4 20 9"></polyline>
               </svg>
-              Mars (3.7)
+              Mars (3.71)
             </button>
-            <button class="planet-btn active" data-gravity="9.8">
+            <button class="planet-btn active" data-gravity="9.81">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="2" y1="12" x2="22" y2="12"></line>
                 <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
                 </path>
               </svg>
-              Earth (9.8)
+              Earth (9.81)
             </button>
-            <button class="planet-btn" data-gravity="24.8">
+            <button class="planet-btn" data-gravity="24.79">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="8"></circle>
                 <ellipse cx="12" cy="12" rx="11" ry="3" transform="rotate(-20 12 12)"></ellipse>
               </svg>
-              Jupiter (24.8)
+              Jupiter (24.79)
             </button>
           </div>
         </div>
@@ -2075,16 +2137,16 @@
     <!-- MAIN DUAL-CANVAS SIMULATOR WORKSTATION -->
     <main class="dashboard of-dashboard">
 
-      <!-- LEFT: OPTICAL BENCH PROFILE SIMULATION VIEWPORT -->
+      <!-- LEFT: WAVEGUIDE & OPTICAL BENCH PROFILE SIMULATION VIEWPORT -->
       <section class="simulation-card of-bench-card">
         <div class="simulation-top-bar">
           <div class="current-lab-badge">
             <span class="live-dot"></span>
-            <span>● OPTICAL BENCH PROFILE • LASER DIVERGENCE</span>
+            <span>● WAVEGUIDE &amp; NUMERICAL APERTURE BENCH</span>
           </div>
 
           <div class="of-bench-hud-pill">
-            <span>Scale: 0.0 to 6.0 cm Precision Vernier Rail</span>
+            <span>Scale: 5 to 100 cm &bull; Snell &amp; TIR Ray Optics</span>
           </div>
         </div>
 
@@ -2092,7 +2154,37 @@
           <canvas id="of-bench-canvas" width="800" height="380"></canvas>
         </div>
 
-        <!-- REALISTIC OPTICAL TRAINER KIT HARDWARE PANEL (REFERENCE DESIGN) -->
+        <!-- PLAYBACK CONTROLS FOR WAVEGUIDE PROPAGATION -->
+        <div class="of-playback-bar">
+          <div class="of-playback-btns">
+            <button type="button" id="of-btn-sim-start" class="of-play-btn is-primary" title="Start beam propagation animation">▶ Start</button>
+            <button type="button" id="of-btn-sim-pause" class="of-play-btn" title="Pause propagation animation">❚❚ Pause</button>
+            <button type="button" id="of-btn-sim-replay" class="of-play-btn" title="Replay ray propagation from laser source">↻ Replay</button>
+            <button type="button" id="of-btn-sim-reset" class="of-play-btn is-danger" title="Reset all optical parameters to default standard fibre">⟲ Reset</button>
+          </div>
+          <div class="of-playback-meta">
+            <span id="of-sim-play-status" class="of-play-status-pill is-running">Beam Running</span>
+            <div class="of-wl-inline">
+              <button type="button" class="of-wl-chip active" data-wl="650" title="650 nm Red">650nm</button>
+              <button type="button" class="of-wl-chip" data-wl="532" title="532 nm Green">532nm</button>
+              <button type="button" class="of-wl-chip" data-wl="450" title="450 nm Blue">450nm</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIVE ACCEPTANCE & TIR STATUS STRIP -->
+        <div class="of-physics-status-strip">
+          <div class="of-status-chip" id="of-status-acceptance">
+            <span class="of-status-k">Light Acceptance:</span>
+            <strong id="of-status-acceptance-val">Accepted</strong>
+          </div>
+          <div class="of-status-chip" id="of-status-tir">
+            <span class="of-status-k">Total Internal Reflection:</span>
+            <strong id="of-status-tir-val">Active TIR</strong>
+          </div>
+        </div>
+
+        <!-- REALISTIC OPTICAL TRAINER KIT HARDWARE PANEL -->
         <div class="of-hardware-deck of-kit-panel" id="of-realistic-trainer">
           <div class="kit-chassis">
             <!-- 4 Corner Hex Bolt Fasteners -->
@@ -2279,48 +2371,108 @@
         </div>
       </section>
 
-      <!-- RIGHT: CONCENTRIC SCREEN TARGET & DISTANCE DECK -->
+      <!-- RIGHT: OPTICAL PARAMETERS, CONCENTRIC SCREEN & CONTROLS -->
       <aside class="controls-panel of-screen-panel">
 
         <div class="of-screen-header">
           <div class="of-screen-title-group">
-            <h3>Concentric Circles Screen</h3>
-            <p>Observe emerging light spot diameter W</p>
+            <h3>Optical Fibre NA Controls</h3>
+            <p>Adjust refractive indices, incident angle &amp; screen distance</p>
           </div>
-          <div id="of-match-badge" class="of-status-pill pill-warning">
-            Setup incomplete
+          <div id="of-match-badge" class="of-status-pill pill-normal">
+            NA = 0.3841
           </div>
         </div>
 
-        <!-- Target Screen Canvas -->
-        <div class="of-target-canvas-wrapper">
-          <canvas id="of-screen-canvas" width="380" height="300"></canvas>
-        </div>
+        <!-- VALIDATION MESSAGE BANNER -->
+        <div id="of-validation-banner" class="of-validation-banner hidden" role="alert"></div>
 
-        <!-- Precision Distance L Controls -->
-        <div class="control-group of-dist-control-group">
+        <!-- 1. CORE REFRACTIVE INDEX (n1) -->
+        <div class="control-group of-param-group">
           <div class="control-header">
-            <span class="control-name">Screen Distance L</span>
-            <strong id="of-distance-val" class="val-dist">1.5 cm</strong>
+            <label class="control-name" for="of-input-n1">Core Refractive Index (n₁)</label>
+            <div class="of-num-wrap">
+              <input type="number" id="of-input-n1" class="of-num-input" min="1.40" max="1.60" step="0.001" value="1.50" />
+            </div>
+          </div>
+          <input type="range" id="of-slider-n1" min="1.40" max="1.60" step="0.01" value="1.50" />
+          <div class="range-labels"><span>1.40</span><span>1.50 (Std)</span><span>1.60</span></div>
+        </div>
+
+        <!-- 2. CLADDING REFRACTIVE INDEX (n2) -->
+        <div class="control-group of-param-group">
+          <div class="control-header">
+            <label class="control-name" for="of-input-n2">Cladding Refractive Index (n₂)</label>
+            <div class="of-num-wrap">
+              <input type="number" id="of-input-n2" class="of-num-input" min="1.30" max="1.59" step="0.001" value="1.45" />
+            </div>
+          </div>
+          <input type="range" id="of-slider-n2" min="1.30" max="1.59" step="0.01" value="1.45" />
+          <div class="range-labels"><span>1.30</span><span>1.45 (Std)</span><span>1.59</span></div>
+        </div>
+
+        <!-- 3. EXTERNAL MEDIUM REFRACTIVE INDEX (n0) -->
+        <div class="control-group of-param-group">
+          <div class="control-header">
+            <label class="control-name" for="of-input-n0">External Medium Index (n₀)</label>
+            <div class="of-num-wrap">
+              <input type="number" id="of-input-n0" class="of-num-input" min="1.00" max="1.50" step="0.001" value="1.00" />
+            </div>
+          </div>
+          <input type="range" id="of-slider-n0" min="1.00" max="1.50" step="0.01" value="1.00" />
+          <div class="of-medium-presets">
+            <button type="button" class="of-medium-btn active" data-n0="1.00">Air (1.00)</button>
+            <button type="button" class="of-medium-btn" data-n0="1.33">Water (1.33)</button>
+            <button type="button" class="of-medium-btn" data-n0="1.47">Oil (1.47)</button>
+          </div>
+        </div>
+
+        <!-- 4. INCIDENT ANGLE (theta_i) -->
+        <div class="control-group of-param-group">
+          <div class="control-header">
+            <label class="control-name" for="of-input-theta-i">Incident Angle (θᵢ)</label>
+            <div class="of-num-wrap">
+              <input type="number" id="of-input-theta-i" class="of-num-input" min="0" max="90" step="0.1" value="15.0" />
+              <span class="of-unit-tag">°</span>
+            </div>
+          </div>
+          <input type="range" id="of-slider-theta-i" min="0" max="90" step="0.5" value="15" />
+          <div class="range-labels"><span>0° (Axial)</span><span>45°</span><span>90°</span></div>
+        </div>
+
+        <!-- 5. SCREEN DISTANCE L CONTROLS -->
+        <div class="control-group of-dist-control-group of-param-group">
+          <div class="control-header">
+            <label class="control-name" for="of-input-distance">Screen Distance (L)</label>
+            <div class="of-num-wrap">
+              <input type="number" id="of-input-distance" class="of-num-input" min="5" max="100" step="0.5" value="20" />
+              <span class="of-unit-tag">cm</span>
+              <span id="of-distance-val" class="hidden">20.0 cm</span>
+            </div>
           </div>
 
           <div class="of-slider-row">
             <button type="button" id="of-btn-dec-dist" class="of-btn-step"
-              title="Decrease distance by 0.1 cm">-0.1</button>
-            <input type="range" id="of-slider-distance" min="0.5" max="5.0" step="0.05" value="1.5" />
+              title="Decrease distance by 1 cm">-1</button>
+            <input type="range" id="of-slider-distance" min="5" max="100" step="0.5" value="20" />
             <button type="button" id="of-btn-inc-dist" class="of-btn-step"
-              title="Increase distance by 0.1 cm">+0.1</button>
+              title="Increase distance by 1 cm">+1</button>
           </div>
 
           <!-- Quick Distance Presets -->
           <div class="of-presets-bar">
-            <button type="button" class="of-preset-btn" data-dist="1.0">1.0cm</button>
-            <button type="button" class="of-preset-btn" data-dist="1.5">1.5cm</button>
-            <button type="button" class="of-preset-btn" data-dist="2.0">2.0cm</button>
-            <button type="button" class="of-preset-btn" data-dist="2.5">2.5cm</button>
-            <button type="button" class="of-preset-btn" data-dist="3.0">3.0cm</button>
-            <button type="button" class="of-preset-btn" data-dist="3.5">3.5cm</button>
+            <button type="button" class="of-preset-btn" data-dist="10">10cm</button>
+            <button type="button" class="of-preset-btn active" data-dist="20">20cm</button>
+            <button type="button" class="of-preset-btn" data-dist="30">30cm</button>
+            <button type="button" class="of-preset-btn" data-dist="40">40cm</button>
+            <button type="button" class="of-preset-btn" data-dist="60">60cm</button>
+            <button type="button" class="of-preset-btn" data-dist="80">80cm</button>
           </div>
+        </div>
+
+        <!-- Target Screen Canvas (End-On Spot Detector) -->
+        <div class="of-target-canvas-wrapper of-screen-compact">
+          <canvas id="of-screen-canvas" width="380" height="240"></canvas>
         </div>
 
         <!-- Action Buttons -->
@@ -2334,9 +2486,9 @@
               <line x1="16" y1="17" x2="8" y2="17"></line>
               <polyline points="10 9 9 9 8 9"></polyline>
             </svg>
-            Record Observation
+            Add Observation
           </button>
-          <button type="button" id="of-btn-auto-setup" class="reset-btn" title="Fast Auto-Configure Apparatus">
+          <button type="button" id="of-btn-auto-setup" class="reset-btn" title="Auto-Configure Optimal Benchmark">
             <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path
                 d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83">
@@ -2356,52 +2508,20 @@
       </aside>
     </main>
 
-    <!-- REAL-TIME OPTICAL TELEMETRY CARDS -->
+    <!-- REAL-TIME OPTICAL RESULTS DASHBOARD (PRIMARY 5 + DIAGNOSTICS) -->
     <section class="results-container">
-      <div class="results-card">
-
-        <div class="result-box card-distance">
-          <div class="result-icon icon-dist">
-            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2">
-              <line x1="2" y1="12" x2="22" y2="12"></line>
-              <polyline points="18 8 22 12 18 16"></polyline>
-              <polyline points="6 8 2 12 6 16"></polyline>
-            </svg>
-          </div>
-          <div class="result-meta">
-            <span class="result-label">Screen Distance (L)</span>
-            <span id="of-hud-distance" class="result-val">1.50 cm</span>
-            <span class="result-sub">Distance from fibre tip to screen</span>
-          </div>
-        </div>
-
-        <div class="result-box card-spot">
-          <div class="result-icon icon-spot">
-            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <circle cx="12" cy="12" r="6"></circle>
-              <circle cx="12" cy="12" r="2"></circle>
-            </svg>
-          </div>
-          <div class="result-meta">
-            <span class="result-label">Spot Diameter (W)</span>
-            <span id="of-hud-spot" class="result-val">0.00 cm</span>
-            <span class="result-sub">W = 2L × tan(θ_a)</span>
-          </div>
-        </div>
+      <div class="results-card of-results-grid-5">
 
         <div class="result-box card-na">
           <div class="result-icon icon-na">
-            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2">
-              <polygon
-                points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2">
-              </polygon>
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#8B70D6" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
             </svg>
           </div>
           <div class="result-meta">
             <span class="result-label">Numerical Aperture (NA)</span>
-            <span id="of-hud-na" class="result-val">0.0000</span>
-            <span class="result-sub">NA = W / √(4L² + W²)</span>
+            <span id="of-hud-na" class="result-val">0.3841</span>
+            <span class="result-sub">NA = √(n₁² − n₂²)</span>
           </div>
         </div>
 
@@ -2414,12 +2534,66 @@
             </svg>
           </div>
           <div class="result-meta">
-            <span class="result-label">Acceptance Angle (θ_a)</span>
-            <span id="of-hud-angle" class="result-val">0.0°</span>
-            <span class="result-sub">θ_a = arcsin(NA)</span>
+            <span class="result-label">Acceptance Angle (θₐ)</span>
+            <span id="of-hud-angle" class="result-val">22.59°</span>
+            <span class="result-sub">θₐ = sin⁻¹(NA / n₀)</span>
           </div>
         </div>
 
+        <div class="result-box card-cone">
+          <div class="result-icon icon-dist">
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#5E43AA" stroke-width="2">
+              <path d="M2 12L20 4v16L2 12z"></path>
+            </svg>
+          </div>
+          <div class="result-meta">
+            <span class="result-label">Acceptance Cone (2θₐ)</span>
+            <span id="of-hud-cone" class="result-val">45.17°</span>
+            <span class="result-sub">Full acceptance cone angle</span>
+          </div>
+        </div>
+
+        <div class="result-box card-critical">
+          <div class="result-icon icon-dist">
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <polyline points="5 19 12 12 19 5"></polyline>
+            </svg>
+          </div>
+          <div class="result-meta">
+            <span class="result-label">Critical Angle (θc)</span>
+            <span id="of-hud-critical" class="result-val">75.16°</span>
+            <span class="result-sub">θc = sin⁻¹(n₂ / n₁)</span>
+          </div>
+        </div>
+
+        <div class="result-box card-spot">
+          <div class="result-icon icon-spot">
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <circle cx="12" cy="12" r="5"></circle>
+              <circle cx="12" cy="12" r="1.5"></circle>
+            </svg>
+          </div>
+          <div class="result-meta">
+            <span class="result-label">Output Spot Diameter (D)</span>
+            <span id="of-hud-spot" class="result-val">10.72 cm</span>
+            <span class="result-sub" id="of-hud-spot-sub">D = 2L tan(θ_out)</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- SECONDARY DIAGNOSTIC & OPTICAL STATE BAR -->
+      <div class="of-secondary-metrics-strip">
+        <div class="of-sec-pill"><span>Core n₁:</span> <strong id="of-readout-n1">1.500</strong></div>
+        <div class="of-sec-pill"><span>Cladding n₂:</span> <strong id="of-readout-n2">1.450</strong></div>
+        <div class="of-sec-pill"><span>External n₀:</span> <strong id="of-readout-n0">1.000</strong></div>
+        <div class="of-sec-pill"><span>Incident θᵢ:</span> <strong id="of-readout-theta-i">15.0°</strong></div>
+        <div class="of-sec-pill"><span>Core θ_core:</span> <strong id="of-readout-theta-core">9.94°</strong></div>
+        <div class="of-sec-pill"><span>Output θ_out:</span> <strong id="of-readout-theta-out">15.00°</strong></div>
+        <div class="of-sec-pill"><span>Screen L:</span> <strong id="of-hud-distance">20.0 cm</strong></div>
+        <div class="of-sec-pill"><span>Max Cone D(θₐ):</span> <strong id="of-readout-cone-diam">16.64 cm</strong></div>
       </div>
     </section>
 
@@ -2468,10 +2642,9 @@
                 <h4>1. Spot Match</h4>
                 <span class="challenge-reward-pill">+100 XP</span>
               </div>
-              <p>Adjust screen distance L until the red light spot precisely matches the <strong>2.0 cm</strong> target
-                circle.</p>
+              <p>Adjust screen distance L &amp; indices until the diverging spot precisely matches a calibrated target ring (e.g., <strong>10.0 cm</strong> or <strong>20.0 cm</strong>).</p>
               <div class="challenge-footer">
-                <span class="challenge-status-tag pending" id="of-ch-tag-1">Target: 2.0 cm</span>
+                <span class="challenge-status-tag pending" id="of-ch-tag-1">Target: 10.0 cm</span>
               </div>
             </div>
           </div>
@@ -2492,7 +2665,7 @@
                 <h4>2. Rapid Calibration Run</h4>
                 <span class="challenge-reward-pill">+125 XP</span>
               </div>
-              <p>Sequentially match 1.5 cm, 2.5 cm, and 3.5 cm rings before the 40s countdown timer expires!</p>
+              <p>Sequentially align 10 cm, 20 cm, and 30 cm output spots before the 40s countdown expires!</p>
               <div class="challenge-footer" style="display:flex; align-items:center; gap:8px;">
                 <button type="button" id="of-btn-start-rapid" class="btn-obs-action btn-obs-record"
                   style="height:28px; font-size:11px; padding:0 10px;">Start Run (40s)</button>
@@ -2519,9 +2692,9 @@
               </div>
               <p>Record 3 valid observations across 3 distinct distance zones to verify NA invariance:</p>
               <div class="challenge-footer" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
-                <span class="of-sweep-zone" id="of-zone-1">Zone 1: L ≤ 1.5cm</span>
-                <span class="of-sweep-zone" id="of-zone-2">Zone 2: 2.0-2.5cm</span>
-                <span class="of-sweep-zone" id="of-zone-3">Zone 3: L ≥ 3.0cm</span>
+                <span class="of-sweep-zone" id="of-zone-1">Zone 1: L ≤ 20cm</span>
+                <span class="of-sweep-zone" id="of-zone-2">Zone 2: 25–50cm</span>
+                <span class="of-sweep-zone" id="of-zone-3">Zone 3: L ≥ 60cm</span>
                 <span class="challenge-status-tag pending" id="of-ch-tag-3" style="width:100%; margin-top:4px;">0 / 3
                   Zones Recorded</span>
               </div>
@@ -2595,8 +2768,8 @@
             <strong id="of-accuracy-pct" class="of-stat-val text-green">--</strong>
           </div>
           <div class="of-stat-item">
-            <span class="of-stat-lbl">Theoretical POF Benchmark</span>
-            <strong class="of-stat-val">0.4498</strong>
+            <span class="of-stat-lbl">Current Theoretical Benchmark (n₁, n₂)</span>
+            <strong id="of-benchmark-na" class="of-stat-val">0.3841</strong>
           </div>
         </div>
 
@@ -2610,25 +2783,91 @@
                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
               </svg>
             </div>
-            <h4>No Optical Fibre Readings Recorded</h4>
-            <p>Align the red laser light spot with a concentric circle and click <strong>"Record Observation"</strong>
-              to log data.</p>
+            <h4>No Optical Fibre Trials Recorded</h4>
+            <p>Configure refractive indices, incident angle, and screen distance, then click <strong>"Add Observation"</strong> to log your experimental reading.</p>
           </div>
 
           <table id="of-obs-table" class="obs-table hidden">
             <thead>
               <tr>
-                <th>Reading #</th>
-                <th>Distance L (cm)</th>
-                <th>Spot Diameter W (cm)</th>
-                <th>Numerical Aperture (NA)</th>
-                <th>Acceptance Angle (θ_a)</th>
-                <th>Logged At</th>
+                <th>Trial</th>
+                <th>Core n₁</th>
+                <th>Cladding n₂</th>
+                <th>External n₀</th>
+                <th>Incident θᵢ</th>
+                <th>NA</th>
+                <th>Acceptance θₐ</th>
+                <th>Screen L (cm)</th>
+                <th>Spot D (cm)</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody id="of-obs-tbody"></tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- 3. INTERACTIVE LAB MANUAL, SAMPLE CALCULATIONS & CONCLUSIONS -->
+      <div class="workstation-card of-lab-manual-card" id="of-inline-lab-manual">
+        <div class="workstation-header">
+          <div class="workstation-title-group">
+            <div>
+              <h3>Optical Fibre Numerical Aperture — Lab Manual &amp; Calculations</h3>
+              <p>Complete reference guide, derivations, sample calculations with current inputs, and experimental takeaways</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="of-manual-accordion-grid">
+          <div class="of-manual-block">
+            <h4>1. Aim &amp; 2. Apparatus Required</h4>
+            <p><strong>Aim:</strong> To determine the Numerical Aperture (NA), Acceptance Angle (θₐ), Acceptance Cone Angle (2θₐ), Critical Angle (θc), and emerging Spot Diameter (D) of a step-index optical fibre across refractive indices, external media, and screen distances.</p>
+            <p><strong>Apparatus:</strong> Monochromatic laser source, optical fibre trainer unit, step-index core-cladding dielectric waveguide (n₁ &gt; n₂), external medium cell (n₀), precision angular launcher (θᵢ), graduated bench rail (L), and concentric target screen.</p>
+          </div>
+
+          <div class="of-manual-block">
+            <h4>3. Theory &amp; Physical Principles</h4>
+            <ul>
+              <li><strong>Why n₁ &gt; n₂ is required:</strong> Total Internal Reflection (TIR) occurs only when light travels from a denser medium (core, n₁) toward a rarer medium (cladding, n₂ &lt; n₁) at wall incidence angles ≥ θc = sin⁻¹(n₂/n₁).</li>
+              <li><strong>Numerical Aperture (NA):</strong> Measures light-gathering ability ($\text{NA} = \sqrt{n_1^2 - n_2^2}$) determined strictly by core and cladding indices—independent of screen distance $L$ or external index $n_0$.</li>
+              <li><strong>External Medium (n₀) Effect:</strong> At the entrance face, Snell's law scales the external acceptance limit via $\theta_a = \sin^{-1}(\text{NA}/n_0)$. Higher $n_0$ (e.g. water $1.33$ vs air $1.00$) narrows the acceptance angle without changing $\text{NA}$.</li>
+              <li><strong>Output Beam Expansion:</strong> As screen distance $L$ increases, rays emerging at angle $\theta_{\text{out}}$ diverge linearly so $r = L\tan(\theta_{\text{out}})$ and $D = 2L\tan(\theta_{\text{out}})$ scale proportionally with $L$.</li>
+            </ul>
+          </div>
+
+          <div class="of-manual-block">
+            <h4>4. Relevant Formulae</h4>
+            <ul class="of-formula-list">
+              <li><code>NA = √(n₁² − n₂²)</code> — Waveguide Numerical Aperture</li>
+              <li><code>θₐ = sin⁻¹(NA / n₀)</code> — Maximum Acceptance Half-Angle (valid for NA/n₀ ≤ 1)</li>
+              <li><code>2θₐ</code> — Full Acceptance Cone Angle</li>
+              <li><code>θc = sin⁻¹(n₂ / n₁)</code> — Core–Cladding Critical Angle</li>
+              <li><code>n₀ sin(θᵢ) = n₁ sin(θ_core) = n₀ sin(θ_out)</code> — Snell's Coupling &amp; Emergence Law</li>
+              <li><code>r = L tan(θ_out),  D = 2r</code> — Projection Spot Radius &amp; Diameter</li>
+            </ul>
+          </div>
+
+          <div class="of-manual-block">
+            <h4>5. Step-by-Step Procedure</h4>
+            <ol>
+              <li>Ensure Trainer Power, Laser Source, and Fibre Couplers are active (or click <strong>▶ Start</strong>).</li>
+              <li>Set Core ($n_1$), Cladding ($n_2 &lt; n_1$), and External ($n_0$) refractive indices to observe $\text{NA}$, $\theta_c$, and acceptance cone $\pm\theta_a$.</li>
+              <li>Vary Incident Angle $\theta_i$ inside vs outside $\theta_a$ to watch TIR confinement fail into cladding refraction when $\theta_i &gt; \theta_a$.</li>
+              <li>Move Screen Distance $L$ (20 cm → 40 cm) and verify Spot Diameter $D$ doubles while $\text{NA}$, $\theta_a$, and $\theta_c$ stay invariant.</li>
+              <li>Record multiple trials using <strong>Add Observation</strong> and export via CSV or PDF.</li>
+            </ol>
+          </div>
+
+          <div class="of-manual-block of-manual-calc-live">
+            <h4>8. Live Calculations (Current Parameters)</h4>
+            <pre id="of-live-calc-breakdown" class="of-calc-pre"></pre>
+          </div>
+
+          <div class="of-manual-block">
+            <h4>9. Result &amp; 10. Conclusion</h4>
+            <p id="of-live-result-summary">For standard glass fibre (n₁ = 1.50, n₂ = 1.45, n₀ = 1.00), NA = 0.3841, θₐ = 22.59°, 2θₐ = 45.17°, θc = 75.16°.</p>
+            <p><strong>Conclusion:</strong> Numerical aperture depends solely on core and cladding indices, external refractive index modulates the acceptance angle by Snell refraction, TIR confines rays only within the acceptance cone, and output spot diameter expands linearly with screen distance.</p>
+          </div>
         </div>
       </div>
 
@@ -7787,13 +8026,13 @@
   <!-- =====================================
        EXPLORE LABS HUB MODAL
   ===================================== -->
-  <div id="explorer-modal" class="modal-overlay hidden">
+  <div id="explorer-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="PhysiX Virtual Physics Laboratories Hub">
     <div class="modal-card">
       <div class="modal-header">
         <div>
           <h2>
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              style="color:#06b6d4;">
+              style="color:#06b6d4;" aria-hidden="true">
               <circle cx="12" cy="12" r="10"></circle>
               <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
             </svg>
@@ -7801,7 +8040,7 @@
           </h2>
           <p>Explore high-precision interactive simulations across Classical Mechanics</p>
         </div>
-        <button id="btn-close-explorer" class="modal-close-btn" title="Close Laboratories Hub">
+        <button id="btn-close-explorer" class="modal-close-btn" title="Close Laboratories Hub" aria-label="Close Laboratories Hub">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -7812,907 +8051,22 @@
       <!-- Categories Filter -->
       <div class="hub-filter-bar">
         <button class="cat-pill active" data-category="all">All Labs (14)</button>
-        <button class="cat-pill" data-category="optics">Fiber Optics & Lasers</button>
-        <button class="cat-pill" data-category="wave">Wave Optics & Interference</button>
-        <button class="cat-pill" data-category="quantum">Quantum & Solid State</button>
-        <button class="cat-pill" data-category="sensors">Sensors, Devices & Nano</button>
+        <button class="cat-pill" data-category="mechanics">Mechanics &amp; Sandbox</button>
+        <button class="cat-pill" data-category="optics">Fiber Optics &amp; Lasers</button>
+        <button class="cat-pill" data-category="wave">Wave Optics &amp; Interference</button>
+        <button class="cat-pill" data-category="quantum">Quantum &amp; Solid State</button>
+        <button class="cat-pill" data-category="sensors">Sensors &amp; Devices</button>
       </div>
 
       <!-- Laboratory Cards Grid -->
-      <div class="labs-grid">
-        <!-- 1. PROJECTILE (ACTIVE) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all" data-exp-target="projectile"
-          data-name="2D Projectile Motion">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill"></circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M4 19l4-4"></path>
-                  <path d="M15 4l5 5L9 20l-5-1 1-5L15 4z"></path>
-                  <circle cx="17.5" cy="6.5" r="1.5"></circle>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <line x1="30" y1="90" x2="250" y2="90" stroke="rgba(56, 189, 248, 0.25)" stroke-width="1.2"></line>
-              <line x1="30" y1="20" x2="30" y2="90" stroke="rgba(56, 189, 248, 0.25)" stroke-width="1.2"></line>
-              <line x1="85" y1="88" x2="85" y2="92" stroke="rgba(148, 163, 184, 0.3)"></line>
-              <line x1="140" y1="88" x2="140" y2="92" stroke="rgba(148, 163, 184, 0.3)"></line>
-              <line x1="195" y1="88" x2="195" y2="92" stroke="rgba(148, 163, 184, 0.3)"></line>
-              <line x1="30" y1="55" x2="250" y2="55" stroke="rgba(255,255,255,0.04)" stroke-dasharray="2,3"></line>
-              <path d="M 45 90 Q 135 15 225 90" fill="none" stroke="#f43f5e" stroke-width="2.2"
-                filter="drop-shadow(0 0 6px rgba(244, 63, 94, 0.6))"></path>
-              <circle cx="45" cy="90" r="3.5" fill="#38bdf8" filter="drop-shadow(0 0 5px #38bdf8)"></circle>
-              <circle cx="225" cy="90" r="3.5" fill="#f43f5e" filter="drop-shadow(0 0 5px #f43f5e)"></circle>
-              <text x="50" y="103" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8">0.0m</text>
-              <text x="135" y="103" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="middle">50.0m</text>
-              <text x="225" y="103" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="end">100.0m</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Projectile</span>
-              <span class="title-main">Motion</span>
-            </h3>
-            <p class="card-desc">Analyze the 2D trajectory of a launched object in the presence of variable
-              gravitational scenario</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform 2D Projectile Motion experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- 2. OPTICAL FIBRE NA (ACTIVE EXP 2) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="optics" data-exp-target="optical"
-          data-name="Determination of Numerical Aperture of an Optical Fibre">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill"
-                  style="stroke: #38bdf8; filter: drop-shadow(0 0 5px #38bdf8);"></circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <circle cx="12" cy="12" r="6"></circle>
-                  <circle cx="12" cy="12" r="2"></circle>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <rect x="20" y="38" width="130" height="34" rx="4" fill="rgba(56, 189, 248, 0.08)"
-                stroke="rgba(56, 189, 248, 0.25)" stroke-width="1"></rect>
-              <line x1="20" y1="55" x2="150" y2="55" stroke="rgba(56, 189, 248, 0.4)" stroke-dasharray="3,3"></line>
-              <polyline points="20,62 55,42 95,68 135,42 150,55" fill="none" stroke="#f43f5e" stroke-width="2"
-                filter="drop-shadow(0 0 5px #f43f5e)"></polyline>
-              <polygon points="150,55 240,25 240,85" fill="rgba(244, 63, 94, 0.12)" stroke="rgba(244, 63, 94, 0.35)"
-                stroke-dasharray="2,2"></polygon>
-              <line x1="240" y1="15" x2="240" y2="95" stroke="#38bdf8" stroke-width="2"></line>
-              <ellipse cx="240" cy="55" rx="4" ry="24" fill="#f43f5e" filter="drop-shadow(0 0 8px #f43f5e)"></ellipse>
-              <text x="248" y="58" fill="#cbd5e1" font-family="monospace" font-size="8">Spot W</text>
-              <text x="195" y="98" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8">Screen L</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Optical</span>
-              <span class="title-main">Fibre NA</span>
-            </h3>
-            <p class="card-desc">Measure laser spot divergence W at screen distance L, compute acceptance angle, and
-              determine mean Numerical Aperture</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Optical Fibre experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- 4. COLOUR SENSOR (ACTIVE) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="sensors" data-exp-target="colour-sensor"
-          data-name="Study of Colour Sensor">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill"
-                  style="stroke: #ec4899; filter: drop-shadow(0 0 5px #ec4899);"></circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <path d="M12 2a10 10 0 0 1 10 10" stroke="#f43f5e" stroke-width="2"></path>
-                  <path d="M22 12a10 10 0 0 1-10 10" stroke="#10b981" stroke-width="2"></path>
-                  <path d="M12 22a10 10 0 0 1-10-10" stroke="#3b82f6" stroke-width="2"></path>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <rect x="35" y="25" width="60" height="60" rx="8" fill="rgba(15, 23, 42, 0.8)"
-                stroke="rgba(255, 255, 255, 0.15)"></rect>
-              <circle cx="50" cy="40" r="5" fill="#f43f5e"></circle>
-              <circle cx="65" cy="40" r="5" fill="#10b981"></circle>
-              <circle cx="80" cy="40" r="5" fill="#3b82f6"></circle>
-              <circle cx="50" cy="55" r="5" fill="#3b82f6"></circle>
-              <circle cx="65" cy="55" r="5" fill="#ffffff"></circle>
-              <circle cx="80" cy="55" r="5" fill="#f43f5e"></circle>
-              <circle cx="50" cy="70" r="5" fill="#10b981"></circle>
-              <circle cx="65" cy="70" r="5" fill="#f43f5e"></circle>
-              <circle cx="80" cy="70" r="5" fill="#3b82f6"></circle>
-              <path d="M110 55 L145 55" stroke="rgba(148, 163, 184, 0.4)" stroke-width="1.5" stroke-dasharray="3,3">
-              </path>
-              <polygon points="145,52 152,55 145,58" fill="rgba(148, 163, 184, 0.6)"></polygon>
-              <polyline points="160,55 175,55 175,35 190,35 190,75 205,75 205,35 220,35 220,75 235,75 235,55 255,55"
-                fill="none" stroke="#a855f7" stroke-width="2" filter="drop-shadow(0 0 5px #a855f7)"></polyline>
-              <text x="207" y="93" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="middle">f_out ∝ I_ph</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Colour</span>
-              <span class="title-main">Sensor TCS3200</span>
-            </h3>
-            <p class="card-desc">Examine photodiode array spectral response, configure hardware frequency scaling, and
-              analyze RGB wavelengths</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Colour Sensor experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-
-        <!-- 6. NEWTON'S RINGS (EXP 3) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all optics wave" data-exp-target="newtons-rings"
-          data-name="Newton's Rings">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: #06b6d4; stroke-dashoffset: 40;">
-                </circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <circle cx="12" cy="12" r="7"></circle>
-                  <circle cx="12" cy="12" r="4"></circle>
-                  <circle cx="12" cy="12" r="1" fill="currentColor"></circle>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <!-- Concentric Newton's Rings with r proportional to sqrt(m) -->
-              <circle cx="140" cy="55" r="48" fill="none" stroke="rgba(6, 182, 212, 0.2)" stroke-width="1.8"></circle>
-              <circle cx="140" cy="55" r="41.5" fill="none" stroke="rgba(6, 182, 212, 0.35)" stroke-width="2.0"></circle>
-              <circle cx="140" cy="55" r="34" fill="none" stroke="rgba(6, 182, 212, 0.5)" stroke-width="2.2"></circle>
-              <circle cx="140" cy="55" r="24" fill="none" stroke="#06b6d4" stroke-width="2.5"
-                filter="drop-shadow(0 0 4px #06b6d4)"></circle>
-              <!-- Central dark spot -->
-              <circle cx="140" cy="55" r="5" fill="#020617" stroke="#06b6d4" stroke-width="1.5"></circle>
-              <!-- Reticle crosshair indicator -->
-              <line x1="90" y1="55" x2="190" y2="55" stroke="rgba(244, 63, 94, 0.6)" stroke-width="1" stroke-dasharray="2,2"></line>
-              <line x1="140" y1="12" x2="140" y2="98" stroke="rgba(244, 63, 94, 0.6)" stroke-width="1" stroke-dasharray="2,2"></line>
-              <text x="140" y="104" fill="rgba(148,163,184,0.85)" font-family="monospace" font-size="8.5"
-                text-anchor="middle">D_m² = 4mλR</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Newton's</span>
-              <span class="title-main">Rings</span>
-            </h3>
-            <p class="card-desc">Explore circular interference fringes formed by a thin air film and investigate the relationship between ring diameter, wavelength, and the radius of curvature of a lens.</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Newton's Rings experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- WEDGE-SHAPED FILM (EXP 11) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all optics wave" data-exp-target="wedge-film"
-          data-name="Wedge-Shaped Film">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: #38bdf8; stroke-dashoffset: 45;">
-                </circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="3 20 21 20 21 8 3 20"></polygon>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <!-- Wedge Glass Plates -->
-              <polygon points="30,80 250,80 250,38 30,80" fill="rgba(56,189,248,0.08)" stroke="#38bdf8" stroke-width="1.5"></polygon>
-              <line x1="30" y1="80" x2="250" y2="80" stroke="#38bdf8" stroke-width="2"></line>
-              <line x1="30" y1="80" x2="250" y2="38" stroke="#38bdf8" stroke-width="2"></line>
-              <!-- Spacer Wire (red/amber circle) -->
-              <circle cx="244" cy="59" r="14" fill="none" stroke="#f59e0b" stroke-width="2"></circle>
-              <circle cx="244" cy="59" r="4" fill="#f59e0b" opacity="0.6"></circle>
-              <!-- Interference Fringes (alternating bands) -->
-              <line x1="60" y1="73" x2="60" y2="80" stroke="#38bdf8" stroke-width="2.5"></line>
-              <line x1="85" y1="68" x2="85" y2="80" stroke="#38bdf8" stroke-width="2.5"></line>
-              <line x1="110" y1="63" x2="110" y2="80" stroke="#38bdf8" stroke-width="2.5"></line>
-              <line x1="135" y1="58" x2="135" y2="80" stroke="#38bdf8" stroke-width="2.5"></line>
-              <line x1="160" y1="53" x2="160" y2="80" stroke="#38bdf8" stroke-width="2.5"></line>
-              <line x1="185" y1="48" x2="185" y2="80" stroke="#38bdf8" stroke-width="2.5"></line>
-              <line x1="210" y1="43" x2="210" y2="80" stroke="#38bdf8" stroke-width="2.5"></line>
-              <!-- Formula & Reticle crosshair icon -->
-              <circle cx="135" cy="69" r="8" fill="none" stroke="#f43f5e" stroke-width="1.2" stroke-dasharray="2,2"></circle>
-              <text x="140" y="98" fill="rgba(148,163,184,0.85)" font-family="monospace" font-size="8.5"
-                text-anchor="middle">β = λ / (2α) = λL / (2d)</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Wedge</span>
-              <span class="title-main">Shaped Film</span>
-            </h3>
-            <p class="card-desc">Investigate interference in a thin wedge-shaped film and explore how fringe patterns form due to variations in optical path difference.</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Wedge Film experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- 4. HALL EFFECT (ACTIVE EXP 4) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="quantum" data-exp-target="hall-effect"
-          data-name="Hall Effect Experiment">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill"
-                  style="stroke: #8b5cf6; filter: drop-shadow(0 0 5px #8b5cf6);"></circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="4" y="6" width="16" height="12" rx="2"></rect>
-                  <line x1="12" y1="2" x2="12" y2="6"></line>
-                  <line x1="12" y1="18" x2="12" y2="22"></line>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <polygon points="60,40 180,25 220,55 100,70" fill="rgba(139, 92, 246, 0.2)" stroke="#8b5cf6"
-                stroke-width="1.8"></polygon>
-              <line x1="140" y1="85" x2="140" y2="20" stroke="#00f0ff" stroke-width="2"></line>
-              <polygon points="137,22 140,15 143,22" fill="#00f0ff"></polygon>
-              <text x="146" y="24" fill="#00f0ff" font-family="monospace" font-size="8">B</text>
-              <text x="140" y="100" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="middle">R_H = V_H·t / (I·B)</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Hall</span>
-              <span class="title-main">Effect</span>
-            </h3>
-            <p class="card-desc">Measure transverse Hall voltage under perpendicular magnetic field to evaluate charge
-              carrier density and mobility</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Hall Effect experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- 5. DIFFRACTION GRATING (ACTIVE EXP 5) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="optics" data-exp-target="diffraction"
-          data-name="Diffraction Grating">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill"
-                  style="stroke: #a855f7; filter: drop-shadow(0 0 5px #a855f7);"></circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2">
-                  <line x1="4" y1="4" x2="4" y2="20"></line>
-                  <line x1="8" y1="4" x2="8" y2="20"></line>
-                  <line x1="12" y1="4" x2="12" y2="20"></line>
-                  <line x1="16" y1="4" x2="16" y2="20"></line>
-                  <line x1="20" y1="4" x2="20" y2="20"></line>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <line x1="90" y1="15" x2="90" y2="95" stroke="rgba(255,255,255,0.4)" stroke-width="3"></line>
-              <line x1="20" y1="55" x2="90" y2="55" stroke="#10b981" stroke-width="2"></line>
-              <line x1="90" y1="55" x2="250" y2="55" stroke="#10b981" stroke-width="2"></line>
-              <line x1="90" y1="55" x2="250" y2="20" stroke="#a855f7" stroke-width="1.8"></line>
-              <line x1="90" y1="55" x2="250" y2="90" stroke="#a855f7" stroke-width="1.8"></line>
-              <circle cx="250" cy="55" r="4.5" fill="#10b981" filter="drop-shadow(0 0 6px #10b981)"></circle>
-              <circle cx="250" cy="20" r="3.5" fill="#a855f7" filter="drop-shadow(0 0 5px #a855f7)"></circle>
-              <circle cx="250" cy="90" r="3.5" fill="#a855f7" filter="drop-shadow(0 0 5px #a855f7)"></circle>
-              <text x="170" y="102" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8">d sinθ =
-                mλ</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Diffraction</span>
-              <span class="title-main">Grating</span>
-            </h3>
-            <p class="card-desc">Explore how a diffraction grating separates light into different orders and observe how
-              wavelength and grating spacing affect diffraction.</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Diffraction Grating experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- 6. PHYSICS SANDBOX (ACTIVE EXP 6) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all" data-exp-target="sandbox"
-          data-name="Physics Sandbox Playground">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill"
-                  style="stroke: #00f0ff; filter: drop-shadow(0 0 5px #00f0ff);"></circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-                  <circle cx="8.5" cy="8.5" r="2" fill="#00f0ff"></circle>
-                  <path d="m21 15-5-5L5 21"></path>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <rect x="25" y="15" width="230" height="80" rx="8" fill="rgba(3, 7, 18, 0.4)"
-                stroke="rgba(0, 240, 255, 0.15)"></rect>
-              <circle cx="70" cy="55" r="14" fill="rgba(0, 240, 255, 0.2)" stroke="#00f0ff" stroke-width="2"
-                filter="drop-shadow(0 0 6px #00f0ff)"></circle>
-              <path d="M 70 55 L 110 40" stroke="#00f0ff" stroke-width="2"></path>
-              <polygon points="110,37 118,40 111,45" fill="#00f0ff"></polygon>
-              <rect x="155" y="45" width="28" height="28" rx="4" fill="rgba(168, 85, 247, 0.2)" stroke="#a855f7"
-                stroke-width="2"></rect>
-              <circle cx="140" cy="55" r="8" fill="none" stroke="rgba(255, 255, 255, 0.5)" stroke-dasharray="2,2">
-              </circle>
-              <circle cx="215" cy="65" r="10" fill="rgba(244, 63, 94, 0.2)" stroke="#f43f5e" stroke-width="2"></circle>
-              <text x="140" y="90" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="middle">Matter.js Newtonian 2D</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Physics</span>
-              <span class="title-main">Sandbox</span>
-            </h3>
-            <p class="card-desc">Interactive 2D playground: spawn balls, crates, static walls, apply live force vectors,
-              and test collision kinematics</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Launch Physics Sandbox">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- 10. PLANCK'S CONSTANT (ACTIVE EXP 8) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all quantum" data-exp-target="planck"
-          data-name="Determination of Planck’s Constant using Photocell">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: #f59e0b; stroke-dashoffset: 65;">
-                </circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <path d="M12 7v5l3 3"></path>
-                  <circle cx="12" cy="12" r="3" fill="#fbbf24"></circle>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <line x1="40" y1="85" x2="240" y2="85" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"></line>
-              <line x1="40" y1="20" x2="40" y2="85" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"></line>
-              <line x1="70" y1="85" x2="220" y2="30" stroke="#f59e0b" stroke-width="2.2"
-                filter="drop-shadow(0 0 6px #f59e0b)"></line>
-              <circle cx="70" cy="85" r="3" fill="#f59e0b"></circle>
-              <circle cx="120" cy="67" r="3" fill="#f59e0b"></circle>
-              <circle cx="170" cy="49" r="3" fill="#f59e0b"></circle>
-              <circle cx="220" cy="30" r="3" fill="#f59e0b"></circle>
-              <text x="140" y="100" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="middle">h = e · (ΔV / Δν)</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Planck's</span>
-              <span class="title-main">Constant</span>
-            </h3>
-            <p class="card-desc">Investigate photoelectric emission stopping potentials across light frequencies to
-              deduce Planck's constant h</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Planck's Constant experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-
-        <!-- 13. OPTICAL ATTENUATION (EXP 11) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all optics" data-exp-target="pof-attenuation"
-          data-name="Measuring Optical Power Attenuation in Plastic Optical Fiber">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: #eab308; stroke-dashoffset: 70;">
-                </circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <line x1="30" y1="85" x2="250" y2="85" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"></line>
-              <line x1="30" y1="20" x2="30" y2="85" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"></line>
-              <path d="M 40 30 Q 110 65 240 80" fill="none" stroke="#eab308" stroke-width="2.2"
-                filter="drop-shadow(0 0 6px #eab308)"></path>
-              <text x="140" y="100" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="middle">α = (10/L) · log(P₁ / P₂)</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Fiber</span>
-              <span class="title-main">Attenuation</span>
-            </h3>
-            <p class="card-desc">Evaluate transmission loss in dB/km, Rayleigh scattering, and absorption across plastic
-              optical fibre</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Optical Attenuation experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- 14. I-V CHARACTERISTICS (EXP 12) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all" data-exp-target="diode"
-          data-name="Diode V-I Characteristics">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: #6366f1; stroke-dashoffset: 65;">
-                </circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="6 4 18 12 6 20 6 4"></polygon>
-                  <line x1="18" y1="4" x2="18" y2="20"></line>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <line x1="20" y1="55" x2="260" y2="55" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"></line>
-              <line x1="140" y1="15" x2="140" y2="95" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"></line>
-              <!-- Diode knee curve -->
-              <path d="M 40 65 L 140 55 Q 180 55 210 20" fill="none" stroke="#6366f1" stroke-width="2.2"
-                filter="drop-shadow(0 0 6px #6366f1)"></path>
-              <text x="140" y="104" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="middle">I = I_0 · (e^(qV/ηkT) - 1)</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Diode</span>
-              <span class="title-main">I-V Curve</span>
-            </h3>
-            <p class="card-desc">Analyze forward knee potential, reverse Zener breakdown, dark current, and photovoltaic
-              response</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Diode I-V experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- LASER DIVERGENCE (EXP 9) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all optics" data-exp-target="laser-divergence"
-          data-name="Determination of Divergence of a Laser Beam">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: #38bdf8; stroke-dashoffset: 65;">
-                </circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <circle cx="12" cy="12" r="3"></circle>
-                  <line x1="12" y1="2" x2="12" y2="5"></line>
-                  <line x1="12" y1="19" x2="12" y2="22"></line>
-                  <line x1="2" y1="12" x2="5" y2="12"></line>
-                  <line x1="19" y1="12" x2="22" y2="12"></line>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <!-- Optical Bench Rail -->
-              <line x1="20" y1="88" x2="260" y2="88" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"></line>
-              <!-- Center Optical Axis -->
-              <line x1="30" y1="50" x2="255" y2="50" stroke="rgba(56,189,248,0.25)" stroke-dasharray="3,3" stroke-width="1"></line>
-              <!-- Diverging Gaussian Envelope -->
-              <path d="M 40 46 Q 130 42 240 28" fill="none" stroke="#38bdf8" stroke-width="2" filter="drop-shadow(0 0 6px #38bdf8)"></path>
-              <path d="M 40 54 Q 130 58 240 72" fill="none" stroke="#38bdf8" stroke-width="2" filter="drop-shadow(0 0 6px #38bdf8)"></path>
-              <polygon points="40,46 240,28 240,72 40,54" fill="rgba(56,189,248,0.12)"></polygon>
-              <!-- Laser Emitter Box -->
-              <rect x="22" y="38" width="18" height="24" rx="2" fill="#1e293b" stroke="#38bdf8" stroke-width="1"></rect>
-              <!-- Detector Reticle Screen -->
-              <line x1="240" y1="20" x2="240" y2="80" stroke="#f8fafc" stroke-width="3"></line>
-              <circle cx="240" cy="50" r="18" fill="none" stroke="rgba(56,189,248,0.4)" stroke-dasharray="2,2"></circle>
-              <circle cx="240" cy="50" r="4" fill="#ffffff" filter="drop-shadow(0 0 4px #38bdf8)"></circle>
-              <!-- Annotation -->
-              <text x="140" y="102" fill="rgba(148,163,184,0.75)" font-family="monospace" font-size="8" text-anchor="middle">θ ≈ (D₂ - D₁) / 2(z₂ - z₁)</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Laser</span>
-              <span class="title-main">Divergence</span>
-            </h3>
-            <p class="card-desc">Measure Gaussian beam expansion along an optical rail and determine divergence half-angle θ</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Laser Divergence experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- ULTRASONIC SENSOR (UDM) (EXP 10) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all sensors" data-exp-target="ultrasonic-sensor"
-          data-name="Ultrasonic Sensor (UDM)">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: #06b6d4; stroke-dashoffset: 55;">
-                </circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M2 12a10 10 0 0 1 10-10"></path>
-                  <path d="M6 12a6 6 0 0 1 6-6"></path>
-                  <path d="M10 12a2 2 0 0 1 2-2"></path>
-                  <circle cx="12" cy="12" r="1"></circle>
-                  <line x1="22" y1="4" x2="22" y2="20"></line>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <!-- Acoustic Bench Rail -->
-              <line x1="20" y1="88" x2="260" y2="88" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"></line>
-              <!-- Center Acoustic Axis -->
-              <line x1="45" y1="48" x2="240" y2="48" stroke="rgba(6,182,212,0.25)" stroke-dasharray="3,3" stroke-width="1"></line>
-              <!-- Ultrasonic Sensor Transceiver Module -->
-              <rect x="22" y="32" width="22" height="32" rx="3" fill="#1e293b" stroke="#06b6d4" stroke-width="1.2"></rect>
-              <circle cx="33" cy="40" r="5" fill="#0f172a" stroke="#06b6d4" stroke-width="1"></circle>
-              <circle cx="33" cy="56" r="5" fill="#0f172a" stroke="#06b6d4" stroke-width="1"></circle>
-              <!-- Outgoing 40 kHz Wavefronts (Pink) -->
-              <path d="M 60 36 A 25 25 0 0 1 60 60" fill="none" stroke="#f472b6" stroke-width="1.8" opacity="0.9"></path>
-              <path d="M 85 28 A 45 45 0 0 1 85 68" fill="none" stroke="#f472b6" stroke-width="1.8" opacity="0.7"></path>
-              <path d="M 110 20 A 65 65 0 0 1 110 76" fill="none" stroke="#f472b6" stroke-width="1.8" opacity="0.5"></path>
-              <!-- Reflected Echo Wavefronts (Cyan) -->
-              <path d="M 180 24 A 55 55 0 0 0 180 72" fill="none" stroke="#38bdf8" stroke-width="1.8" opacity="0.8" stroke-dasharray="3,2"></path>
-              <path d="M 150 32 A 35 35 0 0 0 150 64" fill="none" stroke="#38bdf8" stroke-width="1.8" opacity="0.6" stroke-dasharray="3,2"></path>
-              <!-- Reflector Target Plate -->
-              <rect x="235" y="18" width="8" height="60" rx="1.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"></rect>
-              <!-- Distance Annotation -->
-              <text x="140" y="102" fill="rgba(148,163,184,0.75)" font-family="monospace" font-size="8" text-anchor="middle">d = (v · t) / 2</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">Ultrasonic</span>
-              <span class="title-main">Sensor (UDM)</span>
-            </h3>
-            <p class="card-desc">Explore how an ultrasonic sensor measures distance using reflected sound waves and investigate the relationship between distance, echo time, and the speed of sound.</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform Ultrasonic Sensor experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-        <!-- 15. RTD / OPTICAL SENSORS (EXP 13) -->
-        <div class="lab-card active-lab" data-cursor="view" data-category="all sensors" data-exp-target="rtd-sensor"
-          data-name="RTD Sensors">
-          <div class="card-header-bar">
-            <div class="card-icon-badge">
-              <svg class="badge-ring" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-                <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: #14b8a6; stroke-dashoffset: 70;">
-                </circle>
-              </svg>
-              <div class="badge-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path>
-                </svg>
-              </div>
-            </div>
-            <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment"
-              title="Bookmark experiment">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="card-preview-art">
-            <svg viewBox="0 0 280 110" class="preview-svg">
-              <line x1="30" y1="85" x2="250" y2="85" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"></line>
-              <line x1="30" y1="20" x2="30" y2="85" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"></line>
-              <line x1="40" y1="70" x2="230" y2="25" stroke="#14b8a6" stroke-width="2.2"
-                filter="drop-shadow(0 0 6px #14b8a6)"></line>
-              <circle cx="80" cy="60" r="3" fill="#14b8a6"></circle>
-              <circle cx="135" cy="47" r="3" fill="#14b8a6"></circle>
-              <circle cx="190" cy="34" r="3" fill="#14b8a6"></circle>
-              <text x="140" y="100" fill="rgba(148,163,184,0.6)" font-family="monospace" font-size="8"
-                text-anchor="middle">R_T = R_0 · (1 + αT)</text>
-            </svg>
-          </div>
-
-          <div class="card-content-block">
-            <h3 class="card-title">
-              <span class="title-grad">RTD</span>
-              <span class="title-main">Sensors</span>
-            </h3>
-            <p class="card-desc">Investigate Callendar–Van Dusen Pt100/Pt1000 temperature-resistance characteristics and 2, 3, and 4-wire lead compensation.</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" aria-label="Perform RTD Sensors experiment">
-              Perform
-            </button>
-          </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
-
-      </div>
+      <div class="labs-grid" id="explorer-modal-labs-grid"></div>
     </div>
   </div>
 
   <!-- =====================================
        HELP & INTERACTIVE USER GUIDE MODAL
   ===================================== -->
-  <div id="help-modal" class="modal-overlay hidden">
+  <div id="help-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
     <div class="modal-card modal-card-lg help-modal-card">
       <div class="modal-header">
         <div>
@@ -10812,13 +10166,13 @@
   <!-- =====================================
        THEORY & FORMULAS MODAL
   ===================================== -->
-  <div id="theory-modal" class="modal-overlay hidden">
+  <div id="theory-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="theory-modal-title">
     <div class="modal-card modal-card-sm">
       <div class="modal-header">
         <div>
           <h2 id="theory-modal-title">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              style="color:#06b6d4;">
+              style="color:#06b6d4;" aria-hidden="true">
               <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
               <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
             </svg>
@@ -10826,7 +10180,7 @@
           </h2>
           <p id="theory-modal-desc">Mathematical foundations used by the PhysiX simulation engine</p>
         </div>
-        <button id="btn-close-theory" class="modal-close-btn" title="Close Formulas">
+        <button id="btn-close-theory" class="modal-close-btn" title="Close Formulas" aria-label="Close Formulas modal">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -10864,49 +10218,41 @@
         <!-- TAB 2: OPTICAL FIBRE NA -->
         <div id="theory-pane-exp2" class="theory-pane hidden">
           <div class="formula-block">
-            <h4>Aim & Scientific Principle</h4>
-            <p style="color:#cbd5e1; font-size:13px; margin-bottom:10px;">
-              <strong>Aim:</strong> To determine the Numerical Aperture (NA) and Acceptance Angle (θ_a) of an optical
-              fibre using the output light spot divergence method on a graduated optical bench.
+            <h4>Aim, Apparatus &amp; Physical Equations</h4>
+            <p style="font-size:13px; margin-bottom:10px;">
+              <strong>Aim:</strong> To determine the Numerical Aperture (NA), Acceptance Angle (θₐ), Acceptance Cone Angle (2θₐ), Critical Angle (θc), and emerging Spot Diameter (D) of a step-index optical fibre while verifying how core index (n₁), cladding index (n₂), external index (n₀), incident angle (θᵢ), and screen distance (L) govern light guidance.
             </p>
-            <p style="color:#cbd5e1; font-size:13px; margin-bottom:10px;">
-              <strong>Apparatus:</strong> Optical fibre trainer kit, power supply, 650nm red laser diode, step-index
-              optical fibre cable, precision NA measurement jig, white screen with concentric circles (1.0cm to 3.5cm),
-              graduated bench scale.
+            <p style="font-size:13px; margin-bottom:10px;">
+              <strong>Apparatus:</strong> Optical fibre trainer kit, laser emitter (adjustable incident angle θᵢ), step-index dielectric core–cladding fibre (n₁ &gt; n₂), external immersion medium (n₀), precision NA bench rail (5–100 cm), and calibrated screen detector.
             </p>
 
             <div class="formula-grid">
               <div class="formula-item">
-                <span class="f-name">Experimental NA Formula:</span>
-                <code>NA = \frac{W}{\sqrt{4L^2 + W^2}}</code>
+                <span class="f-name">Numerical Aperture (NA):</span>
+                <code>NA = \sqrt{n_1^2 - n_2^2}</code>
               </div>
               <div class="formula-item">
-                <span class="f-name">Waveguide Refractive Index Law:</span>
-                <code>NA = \sqrt{n_1^2 - n_2^2} = \sin(\theta_a)</code>
+                <span class="f-name">Acceptance Angle (θₐ):</span>
+                <code>\theta_a = \arcsin\!\left(\frac{NA}{n_0}\right), \quad 2\theta_a \text{ cone}</code>
               </div>
               <div class="formula-item">
-                <span class="f-name">Acceptance Cone Half-Angle:</span>
-                <code>\theta_a = \arcsin(NA)</code>
+                <span class="f-name">Core–Cladding Critical Angle (θc):</span>
+                <code>\theta_c = \arcsin\!\left(\frac{n_2}{n_1}\right)</code>
               </div>
               <div class="formula-item">
-                <span class="f-name">Mean Numerical Aperture:</span>
-                <code>\text{Mean } NA = \frac{1}{N} \sum_{i=1}^N NA_i</code>
+                <span class="f-name">Snell's Law &amp; Spot Diameter (D):</span>
+                <code>n_1\sin\theta_{\text{core}} = n_0\sin\theta_{\text{out}}, \quad D = 2L\tan\theta_{\text{out}}</code>
               </div>
             </div>
           </div>
 
           <div class="formula-block" style="margin-top:14px;">
-            <h4>Theoretical Foundations</h4>
-            <ul style="color:#94a3b8; font-size:12.5px; line-height:1.6; padding-left:18px;">
-              <li><strong>Optical Fibre:</strong> A cylindrical dielectric waveguide composed of a high-index
-                <strong>Core (n₁)</strong> surrounded by a lower-index <strong>Cladding (n₂)</strong>, where n₁ > n₂.
-              </li>
-              <li><strong>Total Internal Reflection (TIR):</strong> Light rays incident at angles greater than the
-                critical angle θ_c = arcsin(n₂/n₁) undergo total reflection at the core-cladding boundary.</li>
-              <li><strong>Acceptance Cone:</strong> The maximum cone of light rays incident on the fiber core face that
-                will be guided through the fiber by TIR.</li>
-              <li><strong>Diverging Output Spot:</strong> Upon exiting the fiber tip, the light beam diverges conically
-                with half-angle θ_a, forming a circular spot of diameter W on a screen at distance L.</li>
+            <h4>Key Optical Principles</h4>
+            <ul style="font-size:12.5px; line-height:1.6; padding-left:18px;">
+              <li><strong>Why n₁ &gt; n₂:</strong> Total Internal Reflection (TIR) requires light to strike a lower-index cladding (n₂ &lt; n₁) at wall incidence angle φ ≥ θc = sin⁻¹(n₂/n₁).</li>
+              <li><strong>Numerical Aperture Invariance:</strong> NA = √(n₁² − n₂²) depends solely on core and cladding indices and never changes with external medium n₀ or screen distance L.</li>
+              <li><strong>External Medium Effect:</strong> Increasing external index n₀ (e.g., air 1.00 → water 1.33) decreases sin⁻¹(NA/n₀), narrowing acceptance angle θₐ.</li>
+              <li><strong>Output Spot Divergence:</strong> At screen distance L, the emerging ray beam of angle θ_out expands linearly with distance: r = L tan(θ_out) and D = 2r.</li>
             </ul>
           </div>
         </div>
@@ -11758,14 +11104,14 @@
   <!-- =====================================
        PHYSICS QUIZ EVALUATION MODAL
   ===================================== -->
-  <div id="quiz-modal" class="modal-overlay hidden">
+  <div id="quiz-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quiz-modal-title">
     <div class="modal-card modal-card-quiz">
       <div class="modal-header">
         <div>
           <span class="quiz-badge-header" id="quiz-badge-header">MASTERY EVALUATION • EXP 1</span>
           <h2 id="quiz-modal-title">
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              style="color:#a855f7;">
+              style="color:#a855f7;" aria-hidden="true">
               <circle cx="12" cy="12" r="9"></circle>
               <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
               <line x1="12" y1="17" x2="12.01" y2="17"></line>
@@ -11774,7 +11120,7 @@
           </h2>
           <p id="quiz-modal-desc">Test your conceptual and mathematical understanding of projectile physics</p>
         </div>
-        <button id="btn-close-quiz" class="modal-close-btn" title="Close Quiz">
+        <button id="btn-close-quiz" class="modal-close-btn" title="Close Quiz" aria-label="Close Quiz">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -11786,6 +11132,13 @@
 
       <!-- ACTIVE QUIZ VIEW -->
       <div id="quiz-active-view" class="quiz-view">
+        <div id="quiz-focus-alert" class="quiz-focus-banner" role="status" aria-live="polite">
+          <svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span id="quiz-focus-alert-text">Focus Mode Active: Minimizing or switching tabs is not allowed and will automatically randomize a new question set.</span>
+        </div>
+
         <div class="quiz-top-info">
           <span class="quiz-progress-text">Question <span id="quiz-current-num">1</span> of <span
               id="quiz-total-num">10</span></span>
@@ -11843,8 +11196,46 @@
         </div>
 
         <div class="quiz-actions-bar">
-          <button id="btn-retake-quiz" class="quiz-btn quiz-btn-retake">🔄 Retake New Shuffled Quiz (10Q)</button>
+          <button id="btn-retake-quiz" class="quiz-btn quiz-btn-retake">Retake New Shuffled Quiz (10Q)</button>
+          <button id="btn-quiz-all-catalog" class="quiz-btn quiz-btn-catalog" type="button" data-route="/quiz">All 14 Quizzes</button>
           <button id="btn-quiz-to-sim" class="quiz-btn quiz-btn-sim">Back to Active Lab Experiment</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================
+       LEADERBOARD COMING SOON MODAL
+  ===================================== -->
+  <div id="leaderboard-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="leaderboard-modal-title">
+    <div class="modal-card modal-card-sm edu-coming-soon-card">
+      <div class="modal-header edu-coming-soon-header">
+        <button id="btn-close-leaderboard" class="modal-close-btn" title="Close" aria-label="Close Leaderboard notice">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="edu-coming-soon-body">
+        <div class="edu-coming-soon-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+            <path d="M4 22h16"></path>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+          </svg>
+        </div>
+        <span class="edu-coming-soon-kicker">UPCOMING FEATURE</span>
+        <h2 id="leaderboard-modal-title">Leaderboard Coming Soon</h2>
+        <p>
+          Global and classroom Physics Leaderboards will arrive in a future update. Continue completing experiments and quizzes to build your XP and rank!
+        </p>
+        <div class="edu-coming-soon-actions">
+          <button type="button" id="btn-leaderboard-ok" class="edu-btn edu-btn-primary edu-btn-pill">Got It</button>
+          <button type="button" id="btn-leaderboard-go-quiz" class="edu-btn edu-btn-outline edu-btn-pill" data-route="/quiz">Explore 14 Quizzes</button>
         </div>
       </div>
     </div>
@@ -11853,10 +11244,10 @@
   <!-- =====================================
        OPTICAL FIBRE QUIZ UPCOMING ALERT MODAL
   ===================================== -->
-  <div id="optical-quiz-alert-modal" class="modal-overlay hidden">
+  <div id="optical-quiz-alert-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Optical Fibre Quiz Notification">
     <div class="modal-card modal-card-sm" style="max-width: 480px; text-align: center;">
       <div class="modal-header" style="justify-content: flex-end; border-bottom: none; padding: 12px 16px 0 0;">
-        <button id="btn-close-of-quiz-alert" class="modal-close-btn" title="Close Notification">
+        <button id="btn-close-of-quiz-alert" class="modal-close-btn" title="Close Notification" aria-label="Close Notification">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -11864,17 +11255,17 @@
         </button>
       </div>
       <div style="padding: 10px 24px 28px 24px;">
-        <div
-          style="width: 58px; height: 58px; border-radius: 50%; background: rgba(168, 85, 247, 0.15); border: 1.5px solid #a855f7; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto; color: #c084fc; box-shadow: 0 0 20px rgba(168, 85, 247, 0.3);">
-          <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div class="of-alert-icon-ring"
+          style="width: 58px; height: 58px; border-radius: 50%; background: #EDE7FF; border: 1.5px solid #8B70D6; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto; color: #5E43AA;">
+          <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="12" cy="12" r="10"></circle>
             <line x1="12" y1="8" x2="12" y2="12"></line>
             <line x1="12" y1="16" x2="12.01" y2="16"></line>
           </svg>
         </div>
-        <h3 style="color: #fff; font-size: 19px; font-weight: 700; margin-bottom: 8px;">Optical Fibre Quiz • Coming Soon
+        <h3 class="of-alert-title" style="color: #242033; font-size: 19px; font-weight: 700; margin-bottom: 8px;">Optical Fibre Quiz • Coming Soon
         </h3>
-        <p style="color: #94a3b8; font-size: 13.5px; line-height: 1.6; margin-bottom: 22px;">
+        <p class="of-alert-desc" style="color: #4E4960; font-size: 13.5px; line-height: 1.6; margin-bottom: 22px;">
           The knowledge check for <strong>Experiment 2: Determination of Numerical Aperture</strong> will arrive in the
           upcoming version. You can take the 2D Kinematics Quiz in Experiment 1 anytime!
         </p>
@@ -11895,7 +11286,7 @@
   <!-- =====================================
        COMPREHENSIVE STUDENT PROFILE SECTION & MODAL
   ===================================== -->
-  <div id="profile-modal" class="modal-overlay hidden">
+  <div id="profile-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Student Profile and Lab Dossier">
     <div class="modal-card modal-card-profile-section">
       <div class="modal-header profile-section-header">
         <div class="profile-header-titles">
@@ -11903,7 +11294,7 @@
           <h2>Student Profile & Lab Dossier</h2>
           <p>Personalized physics credentials, telemetry analytics, and experimental kinematics records</p>
         </div>
-        <button id="btn-close-profile" class="modal-close-btn" title="Close Profile">
+        <button id="btn-close-profile" class="modal-close-btn" title="Close Profile" aria-label="Close Student Profile">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -12686,13 +12077,13 @@
   <!-- =====================================
        CUSTOMIZE STUDENT PROFILE MODAL
   ===================================== -->
-  <div id="edit-profile-modal" class="modal-overlay hidden">
+  <div id="edit-profile-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Customize Student Profile Dossier">
     <div class="modal-card modal-card-profile-edit">
       <div class="modal-header">
         <div>
           <h2>
             <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              style="color:#06b6d4;">
+              style="color:#06b6d4;" aria-hidden="true">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
             </svg>
@@ -12700,7 +12091,7 @@
           </h2>
           <p>Personalize your scientific avatar, credentials, institution, and research interests</p>
         </div>
-        <button id="btn-close-edit-profile" class="modal-close-btn" title="Close Customizer">
+        <button id="btn-close-edit-profile" class="modal-close-btn" title="Close Customizer" aria-label="Close Profile Customizer">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -12834,7 +12225,7 @@
   <!-- =====================================
        VECTRA AI COPILOT MODAL & DRAWER
   ===================================== -->
-  <div id="ai-copilot-modal" class="modal-overlay hidden">
+  <div id="ai-copilot-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Vectra AI Copilot">
     <div class="modal-card modal-card-ai">
       <!-- AI Header -->
       <div class="ai-header-card">
@@ -12852,7 +12243,7 @@
           </div>
           <p class="ai-subtitle">Intelligent Physics Problem Solver & Kinematics Tutor • Project 771808668914</p>
         </div>
-        <button id="btn-close-ai-copilot" class="modal-close-btn" title="Close Vectra AI">
+        <button id="btn-close-ai-copilot" class="modal-close-btn" title="Close Vectra AI" aria-label="Close Vectra AI">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -12943,7 +12334,7 @@
   <!-- =====================================
        OPTICAL FIBRE RESULTS & REPORT MODAL
   ===================================== -->
-  <div id="of-results-modal" class="modal-overlay hidden">
+  <div id="of-results-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Optical Fibre Laboratory Report">
     <div class="modal-card modal-card-report">
       <div class="modal-header">
         <div>
@@ -13033,7 +12424,7 @@
   <!-- =====================================
        COLOUR SENSOR RESULTS & REPORT MODAL
   ===================================== -->
-  <div id="cs-results-modal" class="modal-overlay hidden">
+  <div id="cs-results-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Colour Sensor Laboratory Report">
     <div class="modal-card modal-card-report">
       <div class="modal-header">
         <div>
@@ -13124,7 +12515,7 @@
   <!-- =====================================
        HALL EFFECT RESULTS & REPORT MODAL
   ===================================== -->
-  <div id="hall-results-modal" class="modal-overlay hidden">
+  <div id="hall-results-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Hall Effect Laboratory Report">
     <div class="modal-card modal-card-report">
       <div class="modal-header">
         <div>
@@ -13213,7 +12604,7 @@
   <!-- =====================================
        DIFFRACTION GRATING RESULTS & REPORT MODAL
   ===================================== -->
-  <div id="dg-results-modal" class="modal-overlay hidden">
+  <div id="dg-results-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Diffraction Grating Laboratory Report">
     <div class="modal-card modal-card-report">
       <div class="modal-header">
         <div>

@@ -1,43 +1,55 @@
 /* ==========================================================================
-   PhysiX — Ultra-Premium Scientific Light Mode Theme
-   Aesthetic Sky Blue, Cyan, Indigo & Luminous White Gradient System
+   PhysiX â€” Clean Educational Light Mode Theme (White & Soft Lavender Purple)
+   Primary bg: #FFFFFF | Secondary bg: #F7F5FF | Accent: #8B70D6 | Secondary: #EDE7FF
+   Text: #242033 | Muted: #777386 | Font: Inter
    ========================================================================== */
 
+:root,
 :root[data-theme="light"],
 html[data-theme="light"],
 body.light-mode,
 [data-theme="light"] {
-  --bg-main: #f0f9ff;
-  --bg-gradient: radial-gradient(circle at 10% 10%, #e0f2fe 0%, #f0f9ff 35%, #e0e7ff 70%, #bae6fd 100%);
-  --card-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 249, 255, 0.94) 100%);
-  --card-border: #bae6fd;
-  --card-border-glow: rgba(14, 165, 233, 0.25);
+  --bg-main: #FFFFFF;
+  --bg-secondary: #F7F5FF;
+  --bg-gradient: #FFFFFF;
+  --card-bg: #FFFFFF;
+  --card-border: #E8E3F8;
+  --card-border-glow: rgba(139, 112, 214, 0.22);
 
-  --accent-purple: #6366f1;
-  --accent-purple-glow: rgba(99, 102, 241, 0.3);
-  --accent-cyan: #0284c7;
-  --accent-blue: #2563eb;
-  --accent-green: #059669;
-  --accent-coral: #ef4444;
-  --accent-amber: #d97706;
+  --accent-purple: #8B70D6;
+  --accent-purple-hover: #785CC4;
+  --accent-purple-soft: #EDE7FF;
+  --accent-purple-glow: rgba(139, 112, 214, 0.16);
+  --accent-cyan: #8B70D6;
+  --accent-blue: #8B70D6;
+  --accent-green: #16A34A;
+  --accent-coral: #DC2626;
+  --accent-amber: #D97706;
 
-  --text-main: #0f172a;
-  --text-muted: #334155;
-  --text-dim: #64748b;
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --border-color: #bae6fd;
+  --text-main: #242033;
+  --text-muted: #777386;
+  --text-dim: #777386;
+  --text-primary: #242033;
+  --text-secondary: #777386;
+  --border-color: #E8E3F8;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-space: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 /* =====================================
-   BODY & AMBIENT CANVAS BACKGROUND
+   BODY & GLOBAL BASELINE
 ===================================== */
+html[data-theme="light"],
 body.light-mode,
-[data-theme="light"] body,
-html[data-theme="light"] body {
-  background: radial-gradient(circle at 10% 10%, #e0f2fe 0%, #f0f9ff 35%, #e0e7ff 70%, #bae6fd 100%) !important;
-  background-attachment: fixed !important;
-  color: #0f172a !important;
+[data-theme="light"] body {
+  background: #FFFFFF !important;
+  color: #242033 !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  overflow-x: hidden !important;
+  cursor: auto !important;
 }
 
 /* =====================================
@@ -237,7 +249,7 @@ body.light-mode p,
 [data-theme="light"] .workstation-title-group p,
 [data-theme="light"] .card-subtitle,
 [data-theme="light"] p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .current-lab-badge,
@@ -398,10 +410,10 @@ body.light-mode .of-wl-chip,
 [data-theme="light"] .of-btn-step,
 [data-theme="light"] .of-wl-chip {
   background: #ffffff !important;
-  border: 1.5px solid #bae6fd !important;
-  color: #0369a1 !important;
+  border: 1px solid #dfd5fa !important;
+  color: #4c3494 !important;
   font-weight: 600 !important;
-  box-shadow: 0 2px 6px rgba(14, 165, 233, 0.06) !important;
+  box-shadow: 0 2px 6px rgba(36, 32, 51, 0.04) !important;
 }
 
 body.light-mode .planet-btn:hover,
@@ -418,9 +430,9 @@ body.light-mode .of-wl-chip:hover,
 [data-theme="light"] .of-preset-btn:hover,
 [data-theme="light"] .of-btn-step:hover,
 [data-theme="light"] .of-wl-chip:hover {
-  background: #e0f2fe !important;
-  border-color: #0284c7 !important;
-  color: #0c4a6e !important;
+  background: #f7f5ff !important;
+  border-color: #8b70d6 !important;
+  color: #5e43aa !important;
   transform: translateY(-1px) !important;
 }
 
@@ -436,11 +448,11 @@ body.light-mode .of-wl-chip.active,
 [data-theme="light"] .comp-pair-btn.active,
 [data-theme="light"] .of-preset-btn.active,
 [data-theme="light"] .of-wl-chip.active {
-  background: linear-gradient(135deg, #0284c7, #2563eb) !important;
-  border-color: #0284c7 !important;
+  background: #8b70d6 !important;
+  border-color: #785cc4 !important;
   color: #ffffff !important;
   font-weight: 700 !important;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35) !important;
+  box-shadow: 0 4px 12px rgba(139, 112, 214, 0.28) !important;
 }
 
 /* =====================================
@@ -448,14 +460,14 @@ body.light-mode .of-wl-chip.active,
 ===================================== */
 body.light-mode .toggles-group,
 [data-theme="light"] .toggles-group {
-  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%) !important;
-  border: 1.5px solid #bae6fd !important;
-  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.08) !important;
+  background: #f7f5ff !important;
+  border: 1px solid #e4def6 !important;
+  box-shadow: none !important;
 }
 
 body.light-mode .toggle-control,
 [data-theme="light"] .toggle-control {
-  color: #0f172a !important;
+  color: #242033 !important;
 }
 
 body.light-mode .toggle-slider,
@@ -466,18 +478,18 @@ body.light-mode .toggle-slider,
 body.light-mode .toggle-slider::after,
 [data-theme="light"] .toggle-slider::after {
   background: #ffffff !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18) !important;
 }
 
 body.light-mode .toggle-control input:checked + .toggle-slider,
 [data-theme="light"] .toggle-control input:checked + .toggle-slider {
-  background: linear-gradient(135deg, #0284c7, #6366f1) !important;
-  box-shadow: 0 0 10px rgba(2, 132, 199, 0.4) !important;
+  background: #8b70d6 !important;
+  box-shadow: 0 0 8px rgba(139, 112, 214, 0.35) !important;
 }
 
 body.light-mode .toggle-text,
 [data-theme="light"] .toggle-text {
-  color: #0f172a !important;
+  color: #242033 !important;
   font-weight: 600 !important;
 }
 
@@ -511,10 +523,10 @@ body.light-mode #of-btn-view-results,
 [data-theme="light"] #clear-trails,
 [data-theme="light"] #of-btn-auto-setup,
 [data-theme="light"] #of-btn-view-results {
-  background: linear-gradient(135deg, #ffffff, #f0f9ff) !important;
-  border: 1.5px solid #bae6fd !important;
-  color: #0369a1 !important;
-  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.12) !important;
+  background: #ffffff !important;
+  border: 1px solid #dfd5fa !important;
+  color: #4c3494 !important;
+  box-shadow: 0 2px 8px rgba(36, 32, 51, 0.04) !important;
 }
 
 body.light-mode .reset-btn:hover,
@@ -529,46 +541,46 @@ body.light-mode #of-btn-view-results:hover,
 [data-theme="light"] #clear-trails:hover,
 [data-theme="light"] #of-btn-auto-setup:hover,
 [data-theme="light"] #of-btn-view-results:hover {
-  background: linear-gradient(135deg, #e0f2fe, #bae6fd) !important;
-  border-color: #0284c7 !important;
-  color: #0c4a6e !important;
-  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25) !important;
-  transform: translateY(-2px) !important;
+  background: #f7f5ff !important;
+  border-color: #8b70d6 !important;
+  color: #5e43aa !important;
+  box-shadow: 0 4px 12px rgba(139, 112, 214, 0.14) !important;
+  transform: translateY(-1px) !important;
 }
 
 /* Complementary Angle Law Card */
 body.light-mode .complementary-card,
 [data-theme="light"] .complementary-card {
-  background: linear-gradient(135deg, #ffffff, #f0f9ff) !important;
-  border: 1.5px solid #bae6fd !important;
+  background: #ffffff !important;
+  border: 1px solid #e4def6 !important;
 }
 
 body.light-mode .comp-title,
 [data-theme="light"] .comp-title {
-  color: #0f172a !important;
+  color: #242033 !important;
   font-weight: 700 !important;
 }
 
 body.light-mode .comp-results-box,
 [data-theme="light"] .comp-results-box {
-  background: #f0f9ff !important;
-  border: 1.5px solid #bae6fd !important;
+  background: #f7f5ff !important;
+  border: 1px solid #e4def6 !important;
 }
 
 body.light-mode .comp-col,
 [data-theme="light"] .comp-col {
   background: #ffffff !important;
-  border: 1px solid #bae6fd !important;
+  border: 1px solid #e4def6 !important;
 }
 
 body.light-mode .comp-stat,
 [data-theme="light"] .comp-stat {
-  color: #0f172a !important;
+  color: #242033 !important;
 }
 
 body.light-mode .comp-stat strong,
 [data-theme="light"] .comp-stat strong {
-  color: #0284c7 !important;
+  color: #5e43aa !important;
 }
 
 /* =====================================
@@ -595,7 +607,7 @@ body.light-mode .result-box,
 
 body.light-mode .result-label,
 [data-theme="light"] .result-label {
-  color: #475569 !important;
+  color: #0f172a !important;
   font-weight: 700 !important;
 }
 
@@ -726,7 +738,7 @@ body.light-mode .obs-empty-state h4,
 
 body.light-mode .obs-empty-state p,
 [data-theme="light"] .obs-empty-state p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .obs-empty-icon,
@@ -862,18 +874,19 @@ body.light-mode .of-proc-step,
 
 body.light-mode .of-proc-step .step-num,
 [data-theme="light"] .of-proc-step .step-num {
-  background: #e0f2fe !important;
-  border: 1.5px solid #bae6fd !important;
-  color: #0284c7 !important;
+  background: #ede7ff !important;
+  border: 1.5px solid #d7c9fa !important;
+  color: #5e43aa !important;
   font-weight: 800 !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
 }
 
 body.light-mode .of-proc-step.step-current .step-num,
 [data-theme="light"] .of-proc-step.step-current .step-num {
-  background: #0284c7 !important;
-  border-color: #0284c7 !important;
+  background: #5e43aa !important;
+  border-color: #5e43aa !important;
   color: #ffffff !important;
-  box-shadow: 0 0 12px rgba(2, 132, 199, 0.45) !important;
+  box-shadow: 0 0 12px rgba(94, 67, 170, 0.4) !important;
 }
 
 body.light-mode .of-proc-step.step-done .step-num,
@@ -896,7 +909,7 @@ body.light-mode .step-details strong,
 
 body.light-mode .step-details span,
 [data-theme="light"] .step-details span {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .proc-arrow,
@@ -909,15 +922,15 @@ body.light-mode .of-bench-card,
 body.light-mode .of-screen-panel,
 [data-theme="light"] .of-bench-card,
 [data-theme="light"] .of-screen-panel {
-  background: linear-gradient(135deg, #ffffff, #f0f9ff) !important;
-  border: 1.5px solid #bae6fd !important;
+  background: #ffffff !important;
+  border: 1px solid #e4def6 !important;
 }
 
 body.light-mode .of-bench-hud-pill,
 [data-theme="light"] .of-bench-hud-pill {
-  background: #e0f2fe !important;
-  border: 1px solid #bae6fd !important;
-  color: #0369a1 !important;
+  background: #ede7ff !important;
+  border: 1px solid #d7c9fa !important;
+  color: #5e43aa !important;
   font-weight: 700 !important;
 }
 
@@ -925,20 +938,20 @@ body.light-mode .of-canvas-wrapper,
 body.light-mode .of-target-canvas-wrapper,
 [data-theme="light"] .of-canvas-wrapper,
 [data-theme="light"] .of-target-canvas-wrapper {
-  background: #f0f9ff !important;
-  border: 1.5px solid #bae6fd !important;
+  background: #f7f5ff !important;
+  border: 1px solid #e4def6 !important;
   border-radius: 12px !important;
 }
 
 body.light-mode .of-hardware-deck,
 [data-theme="light"] .of-hardware-deck {
-  background: linear-gradient(135deg, #f0f9ff, #e0f2fe) !important;
-  border-top: 1.5px solid #bae6fd !important;
+  background: #f7f5ff !important;
+  border-top: 1px solid #e4def6 !important;
 }
 
 body.light-mode .of-deck-label,
 [data-theme="light"] .of-deck-label {
-  color: #0369a1 !important;
+  color: #5e43aa !important;
   font-weight: 800 !important;
   font-size: 12.5px !important;
 }
@@ -998,42 +1011,42 @@ body.light-mode .of-wl-readout strong,
 
 body.light-mode .of-bench-footer,
 [data-theme="light"] .of-bench-footer {
-  background: #f8fafc !important;
-  border-top: 1px solid #bae6fd !important;
+  background: #f7f5ff !important;
+  border-top: 1px solid #e4def6 !important;
 }
 
 body.light-mode .of-hint-text,
 [data-theme="light"] .of-hint-text {
-  color: #0369a1 !important;
+  color: #4e4960 !important;
   font-weight: 600 !important;
 }
 
 body.light-mode .of-screen-header,
 [data-theme="light"] .of-screen-header {
-  border-bottom: 1.5px solid #bae6fd !important;
+  border-bottom: 1px solid #ece7fa !important;
 }
 
 body.light-mode .val-dist,
 [data-theme="light"] .val-dist {
-  color: #0284c7 !important;
+  color: #5e43aa !important;
   font-weight: 800 !important;
 }
 
 body.light-mode .of-stats-summary-bar,
 [data-theme="light"] .of-stats-summary-bar {
-  background: linear-gradient(135deg, #ffffff, #f0f9ff) !important;
-  border: 1.5px solid #bae6fd !important;
+  background: #ffffff !important;
+  border: 1px solid #e4def6 !important;
   border-radius: 12px !important;
 }
 
 body.light-mode .of-stat-item,
 [data-theme="light"] .of-stat-item {
-  border-right: 1.5px solid #bae6fd !important;
+  border-right: 1px solid #ece7fa !important;
 }
 
 body.light-mode .of-stat-lbl,
 [data-theme="light"] .of-stat-lbl {
-  color: #0369a1 !important;
+  color: #5e43aa !important;
   font-weight: 700 !important;
 }
 
@@ -1065,9 +1078,9 @@ body.light-mode .text-yellow,
 
 body.light-mode .of-sweep-zone,
 [data-theme="light"] .of-sweep-zone {
-  background: #e0f2fe !important;
-  border: 1px solid #bae6fd !important;
-  color: #0369a1 !important;
+  background: #ede7ff !important;
+  border: 1px solid #d7c9fa !important;
+  color: #5e43aa !important;
   font-weight: 700 !important;
 }
 
@@ -1104,7 +1117,7 @@ body.light-mode .of-rep-metric,
 
 body.light-mode .of-rep-metric span,
 [data-theme="light"] .of-rep-metric span {
-  color: #475569 !important;
+  color: #0f172a !important;
   font-weight: 600 !important;
 }
 
@@ -1140,9 +1153,9 @@ body.light-mode .cs-procedure-ribbon,
 
 body.light-mode .cs-proc-step .step-num,
 [data-theme="light"] .cs-proc-step .step-num {
-  background: #fdf4ff !important;
-  border: 1.5px solid #f0abfc !important;
-  color: #9333ea !important;
+  background: #ede7ff !important;
+  border: 1.5px solid #d7c9fa !important;
+  color: #5e43aa !important;
   font-weight: 800 !important;
 }
 
@@ -1150,15 +1163,15 @@ body.light-mode .cs-bench-card,
 body.light-mode .cs-screen-panel,
 [data-theme="light"] .cs-bench-card,
 [data-theme="light"] .cs-screen-panel {
-  background: linear-gradient(135deg, #ffffff, #fdf4ff) !important;
-  border: 1.5px solid #f0abfc !important;
+  background: #ffffff !important;
+  border: 1px solid #e4def6 !important;
 }
 
 body.light-mode .cs-bench-hud-pill,
 [data-theme="light"] .cs-bench-hud-pill {
-  background: #fdf4ff !important;
-  border: 1px solid #f0abfc !important;
-  color: #7e22ce !important;
+  background: #ede7ff !important;
+  border: 1px solid #d7c9fa !important;
+  color: #5e43aa !important;
   font-weight: 700 !important;
 }
 
@@ -1166,20 +1179,20 @@ body.light-mode .cs-canvas-wrapper,
 body.light-mode .cs-target-canvas-wrapper,
 [data-theme="light"] .cs-canvas-wrapper,
 [data-theme="light"] .cs-target-canvas-wrapper {
-  background: #f8fafc !important;
-  border: 1.5px solid #e2e8f0 !important;
+  background: #f7f5ff !important;
+  border: 1px solid #e4def6 !important;
   border-radius: 12px !important;
 }
 
 body.light-mode .cs-hardware-deck,
 [data-theme="light"] .cs-hardware-deck {
-  background: linear-gradient(135deg, #fdf4ff, #fae8ff) !important;
-  border-top: 1.5px solid #f0abfc !important;
+  background: #f7f5ff !important;
+  border-top: 1px solid #e4def6 !important;
 }
 
 body.light-mode .cs-deck-label,
 [data-theme="light"] .cs-deck-label {
-  color: #7e22ce !important;
+  color: #5e43aa !important;
   font-weight: 800 !important;
 }
 
@@ -1202,7 +1215,7 @@ body.light-mode .cs-hw-switch .hw-switch-state,
 [data-theme="light"] .cs-hw-switch .hw-switch-state {
   background: #f1f5f9 !important;
   border: 1px solid #cbd5e1 !important;
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .cs-power-switch,
@@ -1382,7 +1395,7 @@ body.light-mode .ai-title-row h3,
 
 body.light-mode .ai-subtitle,
 [data-theme="light"] .ai-subtitle {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .ai-status-pill,
@@ -1446,7 +1459,7 @@ body.light-mode .ai-msg-bot .ai-msg-header strong,
 
 body.light-mode .ai-msg-bot .ai-msg-time,
 [data-theme="light"] .ai-msg-bot .ai-msg-time {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .ai-msg-user .ai-msg-content,
@@ -1470,7 +1483,7 @@ body.light-mode #ai-chat-input,
 
 body.light-mode #ai-chat-input::placeholder,
 [data-theme="light"] #ai-chat-input::placeholder {
-  color: #94a3b8 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .btn-ai-send,
@@ -1482,7 +1495,7 @@ body.light-mode .btn-ai-send,
 body.light-mode .btn-ai-clear,
 [data-theme="light"] .btn-ai-clear {
   background: #f1f5f9 !important;
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .ai-fab-btn,
@@ -1537,7 +1550,7 @@ body.light-mode .profile-handle,
 
 body.light-mode .profile-email-meta,
 [data-theme="light"] .profile-email-meta {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .profile-pill,
@@ -1624,7 +1637,7 @@ body.light-mode .section-card-title h4,
 
 body.light-mode .info-label,
 [data-theme="light"] .info-label {
-  color: #475569 !important;
+  color: #0f172a !important;
   font-weight: 700 !important;
 }
 
@@ -1662,7 +1675,7 @@ body.light-mode .meta-row,
 
 body.light-mode .meta-key,
 [data-theme="light"] .meta-key {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .meta-val,
@@ -1680,7 +1693,7 @@ body.light-mode .telemetry-stat-card,
 
 body.light-mode .t-label,
 [data-theme="light"] .t-label {
-  color: #475569 !important;
+  color: #0f172a !important;
   font-weight: 700 !important;
 }
 
@@ -1692,7 +1705,7 @@ body.light-mode .t-val,
 
 body.light-mode .t-sub,
 [data-theme="light"] .t-sub {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .t-grade-badge,
@@ -1717,7 +1730,7 @@ body.light-mode .badges-intro-bar h4,
 
 body.light-mode .badges-intro-bar p,
 [data-theme="light"] .badges-intro-bar p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .badges-progress-pill,
@@ -1757,7 +1770,7 @@ body.light-mode .badge-card-desc,
 body.light-mode .badge-card-content p,
 [data-theme="light"] .badge-card-desc,
 [data-theme="light"] .badge-card-content p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .logs-header-bar h4,
@@ -1768,7 +1781,7 @@ body.light-mode .logs-header-bar h4,
 
 body.light-mode .logs-header-bar p,
 [data-theme="light"] .logs-header-bar p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .flight-logs-table-wrapper,
@@ -1841,7 +1854,7 @@ body.light-mode .auth-subtab-btn.active,
 
 body.light-mode .auth-desc,
 [data-theme="light"] .auth-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
   font-weight: 500 !important;
 }
 
@@ -2380,7 +2393,7 @@ body.light-mode #optical-quiz-alert-modal h3,
 
 body.light-mode #optical-quiz-alert-modal p,
 [data-theme="light"] #optical-quiz-alert-modal p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 /* Labs Explorer Modal */
@@ -2571,7 +2584,7 @@ body.light-mode .help-hero-body h3,
 
 body.light-mode .help-hero-body p,
 [data-theme="light"] .help-hero-body p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .help-section-card,
@@ -2598,7 +2611,7 @@ body.light-mode .help-step-item h5,
 
 body.light-mode .help-step-item p,
 [data-theme="light"] .help-step-item p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .help-ui-item,
@@ -2620,7 +2633,7 @@ body.light-mode .help-card-inner-header h5,
 
 body.light-mode .help-card-inner p,
 [data-theme="light"] .help-card-inner p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .export-item,
@@ -2636,7 +2649,7 @@ body.light-mode .export-icon-pill,
 
 body.light-mode .export-item p,
 [data-theme="light"] .export-item p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 /* ====================================================
@@ -2657,7 +2670,7 @@ body.light-mode .levelup-info h3,
 
 body.light-mode .levelup-info p,
 [data-theme="light"] .levelup-info p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .levelup-crest-inner,
@@ -2747,7 +2760,7 @@ body.light-mode .streak-metric-item.highlight-fire,
 
 body.light-mode .streak-metric-label,
 [data-theme="light"] .streak-metric-label {
-  color: #475569 !important;
+  color: #0f172a !important;
   font-weight: 800 !important;
 }
 
@@ -2765,13 +2778,13 @@ body.light-mode .highlight-fire .streak-metric-val strong,
 
 body.light-mode .streak-unit,
 [data-theme="light"] .streak-unit {
-  color: #64748b !important;
+  color: #1e293b !important;
   font-weight: 700 !important;
 }
 
 body.light-mode .streak-subnote,
 [data-theme="light"] .streak-subnote {
-  color: #475569 !important;
+  color: #0f172a !important;
   font-weight: 600 !important;
 }
 
@@ -2801,7 +2814,7 @@ body.light-mode .streak-lost-card h3,
 
 body.light-mode .streak-lost-card p,
 [data-theme="light"] .streak-lost-card p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .streak-user-tag,
@@ -2844,7 +2857,7 @@ body.light-mode .streak-milestone-card h3,
 
 body.light-mode .streak-milestone-card p,
 [data-theme="light"] .streak-milestone-card p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .streak-milestone-badge-box,
@@ -2889,14 +2902,14 @@ body.light-mode .exp-detail-title,
 
 body.light-mode .exp-detail-desc,
 [data-theme="light"] .exp-detail-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .detail-meta-tag,
 [data-theme="light"] .detail-meta-tag {
   background: #f1f5f9 !important;
   border-color: #e2e8f0 !important;
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .detail-meta-tag strong,
@@ -2965,7 +2978,7 @@ body.light-mode .step-info h4,
 
 body.light-mode .step-info p,
 [data-theme="light"] .step-info p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .manual-formula-card,
@@ -2987,7 +3000,7 @@ body.light-mode .manual-formula-card .f-eq,
 
 body.light-mode .manual-formula-card .f-desc,
 [data-theme="light"] .manual-formula-card .f-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .obs-table-wrap,
@@ -3039,7 +3052,7 @@ body.light-mode .bottom-cta-text h3,
 
 body.light-mode .bottom-cta-text p,
 [data-theme="light"] .bottom-cta-text p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .btn-secondary-back,
@@ -3089,7 +3102,7 @@ body.light-mode .dg-deck-group,
 
 body.light-mode .dg-deck-label,
 [data-theme="light"] .dg-deck-label {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .dg-deck-val,
@@ -3127,7 +3140,7 @@ body.light-mode .dg-order-select-btn,
 [data-theme="light"] .dg-order-select-btn {
   background: #f1f5f9 !important;
   border-color: #cbd5e1 !important;
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .dg-order-pill.active,
@@ -3159,7 +3172,7 @@ body.light-mode .dg-res-card,
 
 body.light-mode .dg-res-label,
 [data-theme="light"] .dg-res-label {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .dg-res-value,
@@ -3207,7 +3220,7 @@ body.light-mode .tutorial-card-desc,
 
 body.light-mode .tutorial-counter,
 [data-theme="light"] .tutorial-counter {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .tutorial-badge,
@@ -3219,7 +3232,7 @@ body.light-mode .tutorial-badge,
 
 body.light-mode .tutorial-close-btn,
 [data-theme="light"] .tutorial-close-btn {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .tutorial-close-btn:hover,
@@ -3235,7 +3248,7 @@ body.light-mode .tutorial-progress-bar,
 
 body.light-mode .tutorial-btn-skip,
 [data-theme="light"] .tutorial-btn-skip {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode .tutorial-btn-skip:hover,
@@ -3293,7 +3306,7 @@ body.light-mode .sandbox-title-wrap h2,
 
 body.light-mode .sandbox-title-wrap p,
 [data-theme="light"] .sandbox-title-wrap p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .sandbox-badge,
@@ -3340,7 +3353,7 @@ body.light-mode .sandbox-live-indicator,
 
 body.light-mode .sandbox-viewport-tip,
 [data-theme="light"] .sandbox-viewport-tip {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .sandbox-canvas-bar,
@@ -3467,7 +3480,6 @@ body.light-mode .shc-btn-reset,
   background: linear-gradient(135deg, #dc2626, #ef4444) !important;
   border-color: #b91c1c !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35) !important;
 }
 
 body.light-mode .shc-btn-kick,
@@ -3614,7 +3626,7 @@ body.light-mode .challenge-item h4,
 
 body.light-mode .challenge-item p,
 [data-theme="light"] .challenge-item p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .challenge-reward-pill,
@@ -3628,7 +3640,7 @@ body.light-mode .challenge-status-tag.pending,
 [data-theme="light"] .challenge-status-tag.pending {
   background: #f1f5f9 !important;
   border: 1px solid #cbd5e1 !important;
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .challenge-status-tag.completed,
@@ -3670,7 +3682,7 @@ body.light-mode .dg-procedure-ribbon .of-proc-step strong,
 
 body.light-mode .dg-procedure-ribbon .of-proc-step span,
 [data-theme="light"] .dg-procedure-ribbon .of-proc-step span {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .dg-procedure-ribbon .step-num,
@@ -3793,7 +3805,7 @@ body.light-mode .of-screen-header h3,
 
 body.light-mode .of-screen-header p,
 [data-theme="light"] .of-screen-header p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .dg-screen-canvas-wrapper,
@@ -3912,7 +3924,7 @@ body.light-mode .dg-results-container .result-val,
 
 body.light-mode .dg-results-container .result-sub,
 [data-theme="light"] .dg-results-container .result-sub {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 /* Diffraction Challenges & Observations Cards */
@@ -3927,12 +3939,12 @@ body.light-mode .dg-observations-card,
 
 body.light-mode #dg-obs-empty,
 [data-theme="light"] #dg-obs-empty {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #dg-obs-empty p,
 [data-theme="light"] #dg-obs-empty p {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 /* Observation Table Buttons */
@@ -4023,7 +4035,7 @@ body.light-mode .modal-header h2,
 
 body.light-mode #quiz-modal-desc,
 [data-theme="light"] #quiz-modal-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .quiz-top-info,
@@ -4175,41 +4187,43 @@ body.light-mode #theory-modal h2,
 
 body.light-mode #theory-modal-desc,
 [data-theme="light"] #theory-modal-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode #theory-modal .formula-block,
 [data-theme="light"] #theory-modal .formula-block {
-  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%) !important;
-  border: 1.5px solid #bae6fd !important;
-  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.06) !important;
+  background: #F7F5FF !important;
+  border: 1px solid #E4DEF6 !important;
+  box-shadow: 0 4px 16px rgba(36, 32, 51, 0.05) !important;
 }
 
 body.light-mode #theory-modal .formula-block h4,
 [data-theme="light"] #theory-modal .formula-block h4 {
-  color: #0f172a !important;
-  border-bottom: 1.5px solid #bae6fd !important;
+  color: #242033 !important;
+  border-bottom: 1px solid #E4DEF6 !important;
   padding-bottom: 8px !important;
 }
 
 body.light-mode #theory-modal .formula-item,
 [data-theme="light"] #theory-modal .formula-item {
-  background: #ffffff !important;
-  border: 1px solid #bae6fd !important;
-  box-shadow: 0 2px 6px rgba(14, 165, 233, 0.05) !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+  box-shadow: 0 2px 6px rgba(36, 32, 51, 0.04) !important;
 }
 
 body.light-mode #theory-modal .formula-item .f-name,
 [data-theme="light"] #theory-modal .formula-item .f-name {
-  color: #0369a1 !important;
+  color: #5E43AA !important;
   font-weight: 700 !important;
 }
 
 body.light-mode #theory-modal .formula-item code,
 [data-theme="light"] #theory-modal .formula-item code {
-  background: #f0f9ff !important;
-  border: 1px solid #bae6fd !important;
-  color: #0f172a !important;
+  background: #F7F5FF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #242033 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
 }
 
 body.light-mode #theory-modal ul,
@@ -4288,7 +4302,7 @@ body.light-mode .home-title-x,
 
 body.light-mode .home-subtitle,
 [data-theme="light"] .home-subtitle {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .home-subtitle:hover,
@@ -4400,7 +4414,7 @@ body.light-mode .achievement-institution-text,
 
 body.light-mode .achievement-tagline-motto,
 [data-theme="light"] .achievement-tagline-motto {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .home-scroll-hint,
@@ -4474,7 +4488,7 @@ body.light-mode .about-feature-item .feat-label,
 
 body.light-mode .about-feature-item .feat-text,
 [data-theme="light"] .about-feature-item .feat-text {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 /* Concept Cards & Workflow Cards */
@@ -4506,7 +4520,7 @@ body.light-mode .feature-card p,
 [data-theme="light"] .concept-card p,
 [data-theme="light"] .workflow-card p,
 [data-theme="light"] .feature-card p {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .concept-icon-box,
@@ -4642,7 +4656,7 @@ body.light-mode .exp-detail-title,
 
 body.light-mode .exp-detail-desc,
 [data-theme="light"] .exp-detail-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .exp-detail-header-badge,
@@ -4705,7 +4719,7 @@ body.light-mode .legal-tab-bar,
 body.light-mode .legal-tab-btn,
 [data-theme="light"] .legal-tab-btn {
   background: transparent !important;
-  color: #475569 !important;
+  color: #0f172a !important;
   border: none !important;
 }
 
@@ -4809,7 +4823,7 @@ body.light-mode .card-title .title-grad,
 
 body.light-mode .card-desc,
 [data-theme="light"] .card-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode .btn-perform,
@@ -5013,7 +5027,7 @@ body.light-mode .shc-btn-clear .btn-dish,
 
 body.light-mode .shc-btn-clear .btn-label,
 [data-theme="light"] .shc-btn-clear .btn-label {
-  color: #475569 !important;
+  color: #0f172a !important;
   text-shadow: none !important;
 }
 
@@ -5027,7 +5041,7 @@ body.light-mode .shc-knurled-slider,
 
 body.light-mode .shc-slider-label-col label,
 [data-theme="light"] .shc-slider-label-col label {
-  color: #475569 !important;
+  color: #0f172a !important;
   font-weight: 700 !important;
 }
 
@@ -5075,66 +5089,369 @@ body.light-mode .shc-scene-objects-list .sandbox-obj-pill,
 
 /* ==========================================================================
    EXP 2: OPTICAL FIBRE CONTROLLER & HARDWARE DECK (LIGHT MODE)
+   Unified Precision Brushed-Aluminum Chassis & Matched Anodized Controls
    ========================================================================== */
 body.light-mode .of-hardware-deck.of-kit-panel,
 [data-theme="light"] .of-hardware-deck.of-kit-panel {
-  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
-  border-top: 1px solid #bae6fd !important;
+  background: linear-gradient(180deg, #f5f3ff 0%, #ece7fc 100%) !important;
+  border-top: 1px solid #dfd5fa !important;
+  padding: 20px 20px 24px !important;
 }
 
 body.light-mode .kit-chassis,
 [data-theme="light"] .kit-chassis {
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 45%, #f1f5f9 100%) !important;
-  border: 1.5px solid #cbd5e1 !important;
+  background-color: #e4e9f2 !important;
+  background-image:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0px, rgba(255, 255, 255, 0.24) 1px, transparent 1px, transparent 3px),
+    linear-gradient(180deg, #eff3f8 0%, #e2e8f0 48%, #d2dbe8 100%) !important;
+  border: 2px solid #94a3b8 !important;
+  border-radius: 16px !important;
+  padding: 24px 26px 54px 26px !important;
   box-shadow:
-    0 16px 40px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 #ffffff !important;
+    0 18px 36px rgba(15, 23, 42, 0.14),
+    0 4px 10px rgba(15, 23, 42, 0.08),
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 0 rgba(100, 116, 139, 0.35) !important;
 }
 
 body.light-mode .kit-bolt,
 [data-theme="light"] .kit-bolt {
-  background: radial-gradient(circle at 35% 35%, #ffffff 10%, #cbd5e1 60%, #94a3b8 100%) !important;
-  border: 1px solid #94a3b8 !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15) !important;
+  width: 14px !important;
+  height: 14px !important;
+  background: radial-gradient(circle at 35% 35%, #ffffff 10%, #cbd5e1 62%, #64748b 100%) !important;
+  border: 1.5px solid #475569 !important;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.22), inset 0 1px 1px #ffffff !important;
+}
+
+body.light-mode .kit-bolt::after,
+[data-theme="light"] .kit-bolt::after {
+  background: #1e293b !important;
+}
+
+body.light-mode .kit-title-header,
+[data-theme="light"] .kit-title-header {
+  margin-bottom: 18px !important;
+  padding-bottom: 10px !important;
+  border-bottom: 1.5px solid rgba(100, 116, 139, 0.32) !important;
 }
 
 body.light-mode .kit-title-header h2,
 [data-theme="light"] .kit-title-header h2 {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.16em !important;
   color: #0f172a !important;
-  text-shadow: none !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+body.light-mode .kit-controls-row,
+[data-theme="light"] .kit-controls-row {
+  gap: 12px !important;
+  padding: 0 4px !important;
+  align-items: stretch !important;
+}
+
+body.light-mode .kit-section-col,
+[data-theme="light"] .kit-section-col {
+  flex: 1 1 124px !important;
+  min-width: 118px !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 12px 8px 12px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(241, 245, 249, 0.88) 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.65) !important;
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.85) !important;
 }
 
 body.light-mode .kit-label-top,
 body.light-mode .kit-label-bot,
 [data-theme="light"] .kit-label-top,
 [data-theme="light"] .kit-label-bot {
-  color: #334155 !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  color: #0f172a !important;
   font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+body.light-mode .kit-label-top,
+[data-theme="light"] .kit-label-top {
+  font-size: 10.5px !important;
+  line-height: 1.25 !important;
+  min-height: 26px !important;
+}
+
+body.light-mode .kit-label-bot,
+[data-theme="light"] .kit-label-bot {
+  font-size: 11px !important;
 }
 
 body.light-mode .kit-sub-label,
 [data-theme="light"] .kit-sub-label {
-  color: #64748b !important;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+  color: #1e293b !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  background: rgba(226, 232, 240, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.55) !important;
+  border-radius: 4px !important;
+  padding: 2px 7px !important;
+  margin-top: 0 !important;
+  opacity: 1 !important;
+}
+
+body.light-mode .kit-indicator-led,
+[data-theme="light"] .kit-indicator-led {
+  width: 11px !important;
+  height: 11px !important;
+  background: radial-gradient(circle at 40% 40%, #64748b 0%, #334155 70%, #0f172a 100%) !important;
+  border: 1.5px solid #94a3b8 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.65) !important;
+}
+
+body.light-mode .kit-indicator-led.led-green.active,
+[data-theme="light"] .kit-indicator-led.led-green.active {
+  background: radial-gradient(circle at 38% 38%, #bbf7d0 10%, #22c55e 55%, #15803d 100%) !important;
+  border-color: #16a34a !important;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.85), 0 0 18px rgba(34, 197, 94, 0.45) !important;
+}
+
+body.light-mode .kit-indicator-led.led-red.active,
+[data-theme="light"] .kit-indicator-led.led-red.active {
+  background: radial-gradient(circle at 38% 38%, #fecaca 10%, #ef4444 55%, #b91c1c 100%) !important;
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85), 0 0 18px rgba(239, 68, 68, 0.45) !important;
+}
+
+body.light-mode .laser-hazard-glyph,
+[data-theme="light"] .laser-hazard-glyph {
+  color: #475569 !important;
+}
+
+body.light-mode .laser-hazard-glyph.active-hazard,
+[data-theme="light"] .laser-hazard-glyph.active-hazard {
+  color: #dc2626 !important;
+}
+
+/* --- All 5 Hardware Controls Unified: Brushed Steel Trim + Satin Graphite Actuator --- */
+body.light-mode .concave-button,
+[data-theme="light"] .concave-button {
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+body.light-mode .concave-button:focus-visible,
+[data-theme="light"] .concave-button:focus-visible {
+  outline: 2.5px solid #8b70d6 !important;
+  outline-offset: 4px !important;
 }
 
 body.light-mode .concave-bezel,
 [data-theme="light"] .concave-bezel {
-  background: linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 50%, #94a3b8 100%) !important;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12), inset 0 1px 0 #ffffff !important;
+  border-radius: 50% !important;
+  background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 48%, #64748b 100%) !important;
+  border: 1.5px solid #94a3b8 !important;
+  padding: 4px !important;
+  box-shadow:
+    0 6px 14px rgba(15, 23, 42, 0.22),
+    inset 0 1.5px 1px #ffffff !important;
 }
 
 body.light-mode .concave-dish,
 [data-theme="light"] .concave-dish {
-  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #f1f5f9 60%, #e2e8f0 100%) !important;
-  border: 1px solid #cbd5e1 !important;
-  box-shadow: inset 0 4px 8px rgba(15, 23, 42, 0.12) !important;
+  border-radius: 50% !important;
+  background-color: #1e293b !important;
+  background-image: radial-gradient(circle at 50% 45%, #334155 0%, #1e293b 62%, #0f172a 100%) !important;
+  border: 1px solid #475569 !important;
+  box-shadow:
+    inset 0 5px 10px rgba(0, 0, 0, 0.65),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.14) !important;
 }
 
 body.light-mode .concave-text-laser,
 body.light-mode .icon-power,
 [data-theme="light"] .concave-text-laser,
 [data-theme="light"] .icon-power {
-  color: #334155 !important;
+  font-family: 'Inter', sans-serif !important;
+  color: #f8fafc !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  font-size: 12px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Active ON Illuminated Pushbutton States */
+body.light-mode .concave-button.btn-power.active .concave-bezel,
+[data-theme="light"] .concave-button.btn-power.active .concave-bezel {
+  border-color: #22c55e !important;
+  box-shadow:
+    0 0 16px rgba(34, 197, 94, 0.45),
+    0 6px 14px rgba(15, 23, 42, 0.25),
+    inset 0 1.5px 1px #ffffff !important;
+}
+
+body.light-mode .concave-button.btn-power.active .concave-dish,
+[data-theme="light"] .concave-button.btn-power.active .concave-dish {
+  background-color: #065f46 !important;
+  background-image: radial-gradient(circle at 50% 50%, #059669 0%, #065f46 60%, #022c22 100%) !important;
+  border-color: #34d399 !important;
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(34, 197, 94, 0.5) !important;
+}
+
+body.light-mode .concave-button.btn-power.active .icon-power,
+[data-theme="light"] .concave-button.btn-power.active .icon-power {
+  color: #bbf7d0 !important;
+  filter: drop-shadow(0 0 8px rgba(74, 222, 128, 0.9)) !important;
+}
+
+body.light-mode .concave-button.btn-laser.active .concave-bezel,
+[data-theme="light"] .concave-button.btn-laser.active .concave-bezel {
+  border-color: #ef4444 !important;
+  box-shadow:
+    0 0 16px rgba(239, 68, 68, 0.45),
+    0 6px 14px rgba(15, 23, 42, 0.25),
+    inset 0 1.5px 1px #ffffff !important;
+}
+
+body.light-mode .concave-button.btn-laser.active .concave-dish,
+[data-theme="light"] .concave-button.btn-laser.active .concave-dish {
+  background-color: #991b1b !important;
+  background-image: radial-gradient(circle at 50% 50%, #dc2626 0%, #991b1b 60%, #450a0a 100%) !important;
+  border-color: #f87171 !important;
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(239, 68, 68, 0.55) !important;
+}
+
+body.light-mode .concave-button.btn-laser.active .concave-text-laser,
+[data-theme="light"] .concave-button.btn-laser.active .concave-text-laser {
+  color: #ffffff !important;
+  text-shadow: 0 0 10px rgba(254, 202, 202, 0.95) !important;
+}
+
+/* Controls 3 & 5: Emitter Port & Receiving Port Matched Precision Flanges */
+body.light-mode .optical-port-assembly .flange-plate,
+[data-theme="light"] .optical-port-assembly .flange-plate {
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: 10px !important;
+  background: linear-gradient(135deg, #334155 0%, #1e293b 55%, #0f172a 100%) !important;
+  border: 2px solid #94a3b8 !important;
+  outline: 2px solid #cbd5e1 !important;
+  box-shadow:
+    0 6px 14px rgba(15, 23, 42, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.25) !important;
+}
+
+body.light-mode .optical-port-assembly .flange-screw,
+[data-theme="light"] .optical-port-assembly .flange-screw {
+  background: radial-gradient(circle at 35% 35%, #ffffff 10%, #cbd5e1 65%, #64748b 100%) !important;
+  border: 1px solid #475569 !important;
+}
+
+body.light-mode .optical-port-assembly .barrel-ring,
+[data-theme="light"] .optical-port-assembly .barrel-ring {
+  width: 46px !important;
+  height: 46px !important;
+  background: radial-gradient(circle at 35% 35%, #f8fafc 10%, #cbd5e1 48%, #64748b 85%, #334155 100%) !important;
+  border: 1.5px solid #94a3b8 !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 1px 1px #ffffff !important;
+}
+
+body.light-mode .optical-port-assembly .barrel-core,
+[data-theme="light"] .optical-port-assembly .barrel-core {
+  background: #0f172a !important;
+  border: 1.5px solid #475569 !important;
+}
+
+body.light-mode .kit-chassis.cable-emitter-connected .emitter-assembly .flange-plate,
+body.light-mode .kit-chassis.cable-receiver-connected .receiver-assembly .flange-plate,
+[data-theme="light"] .kit-chassis.cable-emitter-connected .emitter-assembly .flange-plate,
+[data-theme="light"] .kit-chassis.cable-receiver-connected .receiver-assembly .flange-plate {
+  border-color: #10b981 !important;
+  box-shadow:
+    0 0 14px rgba(16, 185, 129, 0.32),
+    0 6px 14px rgba(15, 23, 42, 0.22) !important;
+}
+
+/* Control 4: Precision Jig Clamp Matched Metallic Block + Knurled Thumbscrew */
+body.light-mode .jig-clamp-assembly .knurled-head,
+[data-theme="light"] .jig-clamp-assembly .knurled-head {
+  background-color: #cbd5e1 !important;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(15, 23, 42, 0.22) 0px, rgba(15, 23, 42, 0.22) 2px, transparent 2px, transparent 4px),
+    linear-gradient(90deg, #64748b 0%, #f1f5f9 50%, #475569 100%) !important;
+  border: 1px solid #64748b !important;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.22), inset 0 1px 0 #ffffff !important;
+}
+
+body.light-mode .jig-clamp-assembly .clamp-metal-block,
+[data-theme="light"] .jig-clamp-assembly .clamp-metal-block {
+  width: 78px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  background: linear-gradient(180deg, #475569 0%, #334155 45%, #1e293b 100%) !important;
+  border: 2px solid #94a3b8 !important;
+  outline: 2px solid #cbd5e1 !important;
+  box-shadow:
+    0 6px 14px rgba(15, 23, 42, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.28) !important;
+}
+
+body.light-mode .jig-clamp-assembly.clamped .clamp-metal-block,
+[data-theme="light"] .jig-clamp-assembly.clamped .clamp-metal-block {
+  border-color: #10b981 !important;
+  box-shadow:
+    0 0 14px rgba(16, 185, 129, 0.35),
+    0 6px 14px rgba(15, 23, 42, 0.22) !important;
+}
+
+body.light-mode .optical-port-assembly:hover .flange-plate,
+body.light-mode .jig-clamp-assembly:hover .clamp-metal-block,
+[data-theme="light"] .optical-port-assembly:hover .flange-plate,
+[data-theme="light"] .jig-clamp-assembly:hover .clamp-metal-block {
+  border-color: #8b70d6 !important;
+  box-shadow: 0 0 14px rgba(139, 112, 214, 0.35), 0 6px 14px rgba(15, 23, 42, 0.2) !important;
+}
+
+/* Crisp Pill Badge for Fiber Cable Label (Never Collides or Fades) */
+body.light-mode .fiber-cable-label,
+[data-theme="light"] .fiber-cable-label {
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid #94a3b8 !important;
+  border-radius: 999px !important;
+  padding: 2px 10px !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+  white-space: nowrap !important;
+  opacity: 0.85 !important;
+}
+
+body.light-mode .kit-chassis.cable-emitter-connected .fiber-cable-label,
+[data-theme="light"] .kit-chassis.cable-emitter-connected .fiber-cable-label {
+  opacity: 1 !important;
+  border-color: #d97706 !important;
+  color: #78350f !important;
+  background: #fef3c7 !important;
 }
 
 /* ==========================================================================
@@ -5347,7 +5664,7 @@ body.light-mode .ref-card-link,
 
 body.light-mode .refs-empty,
 [data-theme="light"] .refs-empty {
-  color: #475569 !important;
+  color: #0f172a !important;
   border-color: rgba(14, 165, 233, 0.3) !important;
 }
 
@@ -5445,5 +5762,4110 @@ body.light-mode .formula-latex,
 
 body.light-mode .tutorial-card-desc .katex,
 [data-theme="light"] .tutorial-card-desc .katex {
-  color: #0284c7 !important;
+  color: #5E43AA !important;
 }
+
+/* ==========================================================================
+   UNIFIED EDUCATIONAL LIGHT-PURPLE THEME & MOBILE POLISH (SITE-WIDE)
+   ========================================================================== */
+
+/* 1. Typography: Clean Inter across the entire educational platform */
+body.light-mode,
+body.light-mode h1,
+body.light-mode h2,
+body.light-mode h3,
+body.light-mode h4,
+body.light-mode h5,
+body.light-mode h6,
+body.light-mode p,
+body.light-mode span,
+body.light-mode a,
+body.light-mode button,
+body.light-mode input,
+body.light-mode select,
+body.light-mode textarea,
+body.light-mode label,
+body.light-mode th,
+body.light-mode td,
+body.light-mode li {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+body.light-mode code,
+body.light-mode .font-mono,
+body.light-mode .hud-value,
+body.light-mode .result-val,
+body.light-mode .shc-num-val,
+body.light-mode .shc-vfd-digit {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+}
+
+/* Disable heavy custom cursor overrides if present */
+body.light-mode button,
+body.light-mode a,
+body.light-mode [role="button"],
+body.light-mode .clickable {
+  cursor: pointer !important;
+}
+
+/* 2. Lab Workspace Header & Navigation */
+body.light-mode .header {
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border-bottom: 1px solid #EAE5F9 !important;
+  box-shadow: 0 2px 10px rgba(36, 32, 51, 0.04) !important;
+  padding: 10px 24px !important;
+  gap: 14px !important;
+}
+
+body.light-mode .logo h1 {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #242033 !important;
+  color: #242033 !important;
+  font-size: 1.35rem !important;
+  font-weight: 800 !important;
+  filter: none !important;
+}
+
+body.light-mode .logo h1 span {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #8B70D6 !important;
+  color: #8B70D6 !important;
+  font-size: 1.45rem !important;
+  filter: none !important;
+}
+
+body.light-mode .logo p {
+  color: #777386 !important;
+  font-size: 0.7rem !important;
+  letter-spacing: 0.04em !important;
+  text-transform: none !important;
+}
+
+body.light-mode .nav-svg-atom,
+body.light-mode .nav-orbit-stroke,
+body.light-mode .nav-core-center,
+body.light-mode .nav-svg-electron {
+  filter: none !important;
+}
+
+body.light-mode .nav-btn {
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+  color: #242033 !important;
+  box-shadow: 0 1px 4px rgba(36, 32, 51, 0.04) !important;
+  backdrop-filter: none !important;
+  font-weight: 500 !important;
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  transform: none !important;
+}
+
+body.light-mode .nav-btn:hover {
+  background: #F7F5FF !important;
+  border-color: #8B70D6 !important;
+  color: #5E43AA !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+body.light-mode .nav-btn-quiz {
+  background: #EDE7FF !important;
+  border-color: #D5C8FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .nav-btn-quiz .badge-count {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+}
+
+body.light-mode .nav-btn-home-back {
+  background: #F7F5FF !important;
+  border-color: #DED4FA !important;
+  color: #5E43AA !important;
+  font-weight: 600 !important;
+}
+
+.header-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.lab-mobile-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid #E4DEF6;
+  background: #FFFFFF;
+  color: #242033;
+  align-items: center;
+  justify-content: center;
+}
+
+.lab-mobile-menu-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+body.light-mode .user-chip {
+  background: #EDE7FF !important;
+  border: 1px solid #DED4FA !important;
+  box-shadow: none !important;
+  padding: 5px 12px 5px 6px !important;
+}
+
+body.light-mode .user-chip:hover {
+  background: #E2D8FE !important;
+  border-color: #8B70D6 !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .user-avatar {
+  background: #FFFFFF !important;
+  color: #8B70D6 !important;
+}
+
+body.light-mode .user-name {
+  color: #242033 !important;
+  font-size: 0.82rem !important;
+}
+
+body.light-mode .user-status {
+  color: #5E43AA !important;
+  font-size: 0.7rem !important;
+}
+
+/* 3. Unify Simulator Cards, Panels, Buttons & Inputs to White / Lavender / Soft Purple */
+body.light-mode .simulation-card,
+body.light-mode .controls-card,
+body.light-mode .controls-panel,
+body.light-mode .vectors-card,
+body.light-mode .data-card,
+body.light-mode .challenges-card,
+body.light-mode .observations-card,
+body.light-mode .workstation-card,
+body.light-mode .result,
+body.light-mode .result-box,
+body.light-mode .of-bench-card,
+body.light-mode .of-screen-panel,
+body.light-mode .cs-bench-card,
+body.light-mode .cs-screen-panel,
+body.light-mode .dg-screen-panel,
+body.light-mode .planck-lab-header,
+body.light-mode .planck-panel,
+body.light-mode .challenge-item,
+body.light-mode .complementary-card,
+body.light-mode .obs-table-wrapper,
+body.light-mode .of-stats-summary-bar,
+body.light-mode .standalone-card,
+body.light-mode .standalone-quick-index,
+body.light-mode .exp-detail-header-card,
+body.light-mode .exp-detail-card,
+body.light-mode .manual-section,
+body.light-mode .ref-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: 0 2px 12px rgba(36, 32, 51, 0.04) !important;
+  color: #242033 !important;
+}
+
+body.light-mode .control-group,
+body.light-mode .slider-group,
+body.light-mode .toggles-group,
+body.light-mode .comp-results-box,
+body.light-mode .of-hardware-deck,
+body.light-mode .cs-hardware-deck,
+body.light-mode .of-bench-footer,
+body.light-mode .cs-bench-footer,
+body.light-mode .formula-item,
+body.light-mode .formula-card,
+body.light-mode .obs-empty-state,
+body.light-mode .help-step-item,
+body.light-mode .help-ui-item,
+body.light-mode .help-card-inner,
+body.light-mode .help-ctrl-row,
+body.light-mode .export-item {
+  background: #F7F5FF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: none !important;
+}
+
+body.light-mode #simulation,
+body.light-mode .of-canvas-wrapper,
+body.light-mode .of-target-canvas-wrapper,
+body.light-mode .cs-canvas-wrapper,
+body.light-mode .cs-target-canvas-wrapper {
+  background: #F7F5FF !important;
+  border: 1px solid #E4DEF6 !important;
+}
+
+body.light-mode .simulation-top-bar,
+body.light-mode .controls-header,
+body.light-mode .workstation-header,
+body.light-mode .of-screen-header,
+body.light-mode .modal-header {
+  border-bottom: 1px solid #ECE7FA !important;
+}
+
+body.light-mode h1,
+body.light-mode h2,
+body.light-mode h3,
+body.light-mode h4,
+body.light-mode h5,
+body.light-mode .controls-header h2,
+body.light-mode .workstation-title-group h3,
+body.light-mode .result-val,
+body.light-mode .hud-value,
+body.light-mode .control-name,
+body.light-mode .toggle-text {
+  color: #242033 !important;
+}
+
+body.light-mode p,
+body.light-mode .workstation-title-group p,
+body.light-mode .card-subtitle,
+body.light-mode .result-label,
+body.light-mode .challenge-info p,
+body.light-mode .obs-empty-state p {
+  color: #777386 !important;
+}
+
+body.light-mode .current-lab-badge,
+body.light-mode .of-bench-hud-pill,
+body.light-mode .cs-bench-hud-pill,
+body.light-mode .obs-count-pill,
+body.light-mode .result-sub,
+body.light-mode .hud-label,
+body.light-mode .range-labels,
+body.light-mode .standalone-kicker-badge,
+body.light-mode .exp-detail-header-badge,
+body.light-mode .card-num-badge {
+  background: #EDE7FF !important;
+  border-color: #DED4FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .hud-label,
+body.light-mode .range-labels {
+  background: transparent !important;
+  border: none !important;
+}
+
+body.light-mode .telemetry-hud {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: 0 4px 14px rgba(36, 32, 51, 0.05) !important;
+}
+
+body.light-mode .hud-item {
+  border-right-color: #ECE7FA !important;
+}
+
+/* Buttons & Interactive Controls */
+body.light-mode .launch-btn,
+body.light-mode .record-btn,
+body.light-mode .btn-obs-record,
+body.light-mode .btn-perform,
+body.light-mode .btn-start-simulator,
+body.light-mode .btn-ai-send,
+body.light-mode .auth-btn-primary,
+body.light-mode .quiz-btn-next,
+body.light-mode .lab-card-btn.btn-active-lab,
+body.light-mode #dg-btn-record,
+body.light-mode #dg-btn-view-results {
+  background: #8B70D6 !important;
+  border: 1px solid #8B70D6 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(139, 112, 214, 0.22) !important;
+  transform: none !important;
+}
+
+body.light-mode .launch-btn:hover,
+body.light-mode .record-btn:hover,
+body.light-mode .btn-obs-record:hover,
+body.light-mode .btn-perform:hover,
+body.light-mode .btn-start-simulator:hover,
+body.light-mode .btn-ai-send:hover,
+body.light-mode .auth-btn-primary:hover,
+body.light-mode .quiz-btn-next:hover {
+  background: #785CC4 !important;
+  border-color: #785CC4 !important;
+  box-shadow: 0 4px 12px rgba(139, 112, 214, 0.28) !important;
+  transform: none !important;
+}
+
+body.light-mode .planet-btn,
+body.light-mode .height-btn,
+body.light-mode .preset-btn,
+body.light-mode .comp-pair-btn,
+body.light-mode .of-preset-btn,
+body.light-mode .of-btn-step,
+body.light-mode .of-wl-chip,
+body.light-mode .reset-btn,
+body.light-mode .clear-btn,
+body.light-mode .btn-obs-clear,
+body.light-mode .btn-obs-export,
+body.light-mode .btn-obs-export-pdf,
+body.light-mode .cat-pill,
+body.light-mode .lab-card-btn,
+body.light-mode .btn-secondary,
+body.light-mode .btn-secondary-back,
+body.light-mode .standalone-link-btn,
+body.light-mode .standalone-btn-back,
+body.light-mode .profile-tab-btn,
+body.light-mode .help-tab-btn,
+body.light-mode .theory-tab-btn,
+body.light-mode .auth-subtab-btn,
+body.light-mode .quiz-btn-prev,
+body.light-mode .ai-suggestion-chip {
+  background: #FFFFFF !important;
+  border: 1px solid #E2DCF5 !important;
+  color: #242033 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+body.light-mode .planet-btn:hover,
+body.light-mode .height-btn:hover,
+body.light-mode .preset-btn:hover,
+body.light-mode .of-wl-chip:hover,
+body.light-mode .reset-btn:hover,
+body.light-mode .clear-btn:hover,
+body.light-mode .cat-pill:hover,
+body.light-mode .standalone-link-btn:hover,
+body.light-mode .standalone-btn-back:hover,
+body.light-mode .ai-suggestion-chip:hover {
+  background: #F7F5FF !important;
+  border-color: #8B70D6 !important;
+  color: #5E43AA !important;
+  transform: none !important;
+}
+
+body.light-mode .planet-btn.active,
+body.light-mode .height-btn.active,
+body.light-mode .preset-btn.active,
+body.light-mode .comp-pair-btn.active,
+body.light-mode .of-preset-btn.active,
+body.light-mode .of-wl-chip.active,
+body.light-mode .cat-pill.active,
+body.light-mode .exp-switch-btn.active,
+body.light-mode .profile-tab-btn.active,
+body.light-mode .help-tab-btn.active,
+body.light-mode .theory-tab-btn.active,
+body.light-mode .auth-subtab-btn.active,
+body.light-mode .dg-order-select-btn.active {
+  background: #8B70D6 !important;
+  border-color: #8B70D6 !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+
+/* Sliders */
+body.light-mode input[type="range"],
+body.light-mode input[type="range"]::-webkit-slider-runnable-track,
+body.light-mode input[type="range"]::-moz-range-track {
+  background: #EDE7FF !important;
+  border-color: #DED4FA !important;
+}
+
+body.light-mode input[type="range"]::-webkit-slider-thumb,
+body.light-mode input[type="range"]::-moz-range-thumb {
+  background: #8B70D6 !important;
+  border: 2px solid #FFFFFF !important;
+  box-shadow: 0 1px 4px rgba(36, 32, 51, 0.25) !important;
+}
+
+body.light-mode .toggle-control input:checked + .toggle-slider {
+  background: #8B70D6 !important;
+  box-shadow: none !important;
+}
+
+/* Tables */
+body.light-mode table.obs-table th,
+body.light-mode .flight-logs-table th,
+body.light-mode .manual-table th {
+  background: #F7F5FF !important;
+  color: #5E43AA !important;
+  border-bottom: 1px solid #E4DEF6 !important;
+}
+
+body.light-mode table.obs-table td,
+body.light-mode .flight-logs-table td,
+body.light-mode .manual-table td {
+  background: #FFFFFF !important;
+  color: #242033 !important;
+  border-bottom: 1px solid #F1EDFC !important;
+}
+
+body.light-mode table.obs-table tr:hover td,
+body.light-mode .flight-logs-table tr:hover td {
+  background: #F7F5FF !important;
+}
+
+/* Modals (Quiz, Theory, Help, Profile, Vectra AI, Results) */
+body.light-mode .modal-overlay {
+  background: rgba(36, 32, 51, 0.42) !important;
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+}
+
+body.light-mode .modal-card,
+body.light-mode .modal-card-lg,
+body.light-mode .modal-card-sm,
+body.light-mode .modal-card-quiz,
+body.light-mode .modal-card-ai,
+body.light-mode .modal-card-profile-section,
+body.light-mode .modal-card-profile-edit,
+body.light-mode .help-modal-card,
+body.light-mode .legal-modal-card,
+body.light-mode .email-verification-card,
+body.light-mode #theory-modal .modal-card,
+body.light-mode #help-modal .modal-card,
+body.light-mode #optical-quiz-alert-modal .modal-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: 0 20px 50px rgba(36, 32, 51, 0.14) !important;
+  color: #242033 !important;
+}
+
+body.light-mode .modal-close-btn {
+  background: #F7F5FF !important;
+  border: 1px solid #E4DEF6 !important;
+  color: #242033 !important;
+}
+
+body.light-mode .modal-close-btn:hover {
+  background: #EDE7FF !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .ai-header-card,
+body.light-mode .profile-hero-card,
+body.light-mode .help-hero-card,
+body.light-mode .guest-upgrade-banner,
+body.light-mode .ai-telemetry-context-bar {
+  background: #F7F5FF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .profile-header-titles h2 {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #242033 !important;
+  color: #242033 !important;
+}
+
+body.light-mode .ai-msg-user .ai-msg-content {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+}
+
+body.light-mode .ai-msg-bot .ai-msg-content {
+  background: #FFFFFF !important;
+  border: 1px solid #E8E3F8 !important;
+  color: #242033 !important;
+}
+
+body.light-mode .ai-msg-bot .ai-msg-header strong,
+body.light-mode .context-chip,
+body.light-mode .profile-kicker,
+body.light-mode .profile-handle,
+body.light-mode .xp-level-text {
+  color: #5E43AA !important;
+}
+
+body.light-mode .profile-xp-bar-fill,
+body.light-mode .quiz-progress-fill {
+  background: #8B70D6 !important;
+}
+
+body.light-mode .profile-xp-bar-bg,
+body.light-mode .quiz-progress-track {
+  background: #EDE7FF !important;
+}
+
+body.light-mode .quiz-option-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+  color: #242033 !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .quiz-option-card:hover {
+  background: #F7F5FF !important;
+  border-color: #8B70D6 !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .quiz-option-card.selected {
+  background: #EDE7FF !important;
+  border-color: #8B70D6 !important;
+  color: #242033 !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .quiz-option-card.selected .quiz-option-marker {
+  background: #8B70D6 !important;
+  border-color: #8B70D6 !important;
+  color: #FFFFFF !important;
+}
+
+/* Floating Vectra AI Button - Clean Simulator Copilot, Hidden on Standalone/Homepage & Active Modals */
+body.light-mode.on-homepage #btn-ai-fab,
+body.light-mode.on-standalone-page #btn-ai-fab,
+body.light-mode:has(.modal-overlay:not(.hidden)) #btn-ai-fab {
+  display: none !important;
+}
+
+body.light-mode .ai-fab-btn {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #785CC4 !important;
+  box-shadow: 0 6px 20px rgba(36, 32, 51, 0.14) !important;
+  padding: 8px 14px !important;
+  bottom: 14px !important;
+  right: 16px !important;
+  font-size: 0.82rem !important;
+  z-index: 94 !important;
+}
+
+body.light-mode .ai-fab-btn svg {
+  stroke: #FFFFFF !important;
+}
+
+body.light-mode .fab-glow-effect {
+  display: none !important;
+}
+
+/* Toast */
+body.light-mode .toast,
+body.light-mode .toast-notification {
+  background: #FFFFFF !important;
+  border: 1px solid #8B70D6 !important;
+  color: #242033 !important;
+  box-shadow: 0 8px 24px rgba(36, 32, 51, 0.12) !important;
+}
+
+/* 4. Standalone Pages (/experiments, /experiment/:id, /terms, /privacy) - Unified White & Light-Purple Theme */
+body.light-mode .physix-standalone-page,
+[data-theme="light"] .physix-standalone-page {
+  background: #FFFFFF !important;
+  color: #242033 !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+body.light-mode .standalone-navbar,
+[data-theme="light"] .standalone-navbar {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-bottom: 1px solid #ECE7FA !important;
+  box-shadow: 0 2px 10px rgba(36, 32, 51, 0.04) !important;
+  max-width: 100% !important;
+  height: auto !important;
+  padding: 0 !important;
+}
+
+body.light-mode .standalone-navbar .standalone-brand-title,
+[data-theme="light"] .standalone-navbar .standalone-brand-title {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #242033 !important;
+  color: #242033 !important;
+  text-transform: none !important;
+  letter-spacing: -0.02em !important;
+}
+
+body.light-mode .standalone-atom-icon,
+[data-theme="light"] .standalone-atom-icon {
+  filter: none !important;
+}
+
+body.light-mode .standalone-page-footer,
+[data-theme="light"] .standalone-page-footer {
+  background: #FAF8FF !important;
+  border-top: 1px solid #ECE7FA !important;
+  color: #777386 !important;
+  padding: 28px 16px !important;
+  border-radius: 16px !important;
+}
+
+body.light-mode .standalone-page-footer .footer-link-btn {
+  color: #5B5670 !important;
+  font-family: 'Inter', sans-serif !important;
+}
+
+body.light-mode .standalone-page-footer .footer-link-btn:hover {
+  color: #8B70D6 !important;
+}
+
+/* Redesigned /experiments Catalog UI */
+body.light-mode .exp-edu-catalog-page {
+  background: linear-gradient(180deg, #FAF8FF 0%, #FFFFFF 280px, #FFFFFF 100%) !important;
+}
+
+body.light-mode .exp-edu-container {
+  max-width: 1240px !important;
+  padding: 28px 24px 48px !important;
+  gap: 20px !important;
+}
+
+body.light-mode .exp-edu-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 24px 28px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F4F0FF 100%);
+  border: 1px solid #EAE4FA;
+  border-radius: 18px;
+  box-shadow: 0 4px 18px rgba(36, 32, 51, 0.04);
+}
+
+body.light-mode .exp-edu-hero-left {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+body.light-mode .exp-edu-hero-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+body.light-mode .exp-edu-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #242033;
+}
+
+body.light-mode .exp-edu-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #DFD5FA;
+  box-shadow: 0 2px 10px rgba(139, 112, 214, 0.08);
+  color: #5E43AA;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+body.light-mode .exp-edu-subtitle {
+  margin: 0;
+  font-size: 0.96rem;
+  color: #625D76;
+  line-height: 1.5;
+}
+
+body.light-mode .exp-edu-toolbar {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 14px !important;
+  margin-bottom: 8px !important;
+}
+
+body.light-mode #physix-experiments-page .exp-search-box,
+body.light-mode #physix-quiz-page .exp-search-box {
+  flex: 1 1 280px !important;
+  max-width: 440px !important;
+  width: 100% !important;
+  position: relative;
+}
+
+body.light-mode #physix-experiments-page .exp-search-box .search-icon,
+body.light-mode #physix-quiz-page .exp-search-box .search-icon {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 17px;
+  height: 17px;
+  color: #7E66C6;
+  z-index: 2;
+  pointer-events: none;
+}
+
+body.light-mode #physix-experiments-page .exp-search-input,
+body.light-mode #physix-quiz-page .exp-search-input {
+  width: 100% !important;
+  padding: 11px 16px 11px 42px !important;
+  background: #FFFFFF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #DFD8F5 !important;
+  color: #242033 !important;
+  border-radius: 999px !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 0.9rem !important;
+  box-shadow: 0 2px 8px rgba(36, 32, 51, 0.03) !important;
+}
+
+body.light-mode #physix-experiments-page .exp-search-input:focus,
+body.light-mode #physix-quiz-page .exp-search-input:focus {
+  border-color: #8B70D6 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(139, 112, 214, 0.14) !important;
+}
+
+body.light-mode .exp-edu-grid-section {
+  width: 100%;
+  padding: 0;
+}
+
+@media (min-width: 901px) {
+  body.light-mode .exp-edu-navbar .exp-edu-back-btn {
+    display: none !important;
+  }
+}
+
+@media (max-width: 900px) {
+  body.light-mode .exp-edu-navbar .exp-edu-nav-links,
+  body.light-mode .exp-edu-navbar .exp-edu-profile-btn {
+    display: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  body.light-mode .exp-edu-container {
+    padding: 16px 14px 36px !important;
+  }
+
+  body.light-mode .exp-edu-hero {
+    padding: 18px 16px;
+  }
+
+  body.light-mode #physix-experiments-page .exp-search-input,
+  body.light-mode #physix-quiz-page .exp-search-input {
+    font-size: 0.84rem !important;
+  }
+
+  body.light-mode .exp-page-cat-pills {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.light-mode .exp-page-cat-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.light-mode .exp-cat-pill {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+body.light-mode .exp-edu-tagline {
+  padding: 0 12px 16px !important;
+  margin-bottom: 14px !important;
+}
+
+/* Replace heavy pinned horizontal scroll-jacking on /experiments with a clean, fast responsive grid */
+body.light-mode #physix-experiments-page .exp-gallery-section,
+body.light-mode #physix-experiments-page .exp-gallery-wrap,
+body.light-mode #physix-experiments-page .exp-gallery-viewport {
+  position: static !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+body.light-mode #physix-experiments-page .exp-gallery-ambient-bg,
+body.light-mode #physix-experiments-page .exp-gallery-top-controls,
+body.light-mode #physix-experiments-page .exp-gallery-intro-panel,
+body.light-mode #physix-experiments-page .exp-gallery-progress-bar-wrap {
+  display: none !important;
+}
+
+body.light-mode #physix-experiments-page .exp-gallery-track {
+  transform: none !important;
+  width: 100% !important;
+  display: block !important;
+  padding: 0 !important;
+}
+
+/* Kept unified under white & light-purple standalone overrides */
+body.light-mode #physix-experiments-page #exp-page-labs-grid {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+  width: 100% !important;
+  padding: 0 !important;
+}
+
+@media (max-width: 1200px) {
+  body.light-mode #physix-experiments-page #exp-page-labs-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 900px) {
+  body.light-mode #physix-experiments-page #exp-page-labs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  body.light-mode #physix-experiments-page #exp-page-labs-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+body.light-mode .exp-page-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+body.light-mode .exp-cat-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #E4DEF6;
+  background: #FFFFFF;
+  color: #5B5670;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+body.light-mode .exp-cat-pill:hover {
+  background: #F7F5FF;
+  color: #242033;
+  border-color: #C9B9F5;
+}
+
+body.light-mode .exp-cat-pill.active {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+  border-color: #8B70D6 !important;
+  font-weight: 600;
+}
+
+body.light-mode .edu-catalog-shell {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
+body.light-mode .edu-catalog-card {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  padding: 12px 12px 15px !important;
+  border-radius: 18px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #EAE4F9 !important;
+  box-shadow: 0 4px 16px rgba(36, 32, 51, 0.04) !important;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+body.light-mode .edu-catalog-card:hover {
+  transform: translateY(-3px);
+  border-color: #C4B2F3 !important;
+  box-shadow: 0 12px 26px rgba(139, 112, 214, 0.12) !important;
+}
+
+body.light-mode .edu-catalog-card .edu-card-bookmark {
+  position: absolute !important;
+  top: 8px !important;
+  right: 8px !important;
+  z-index: 2 !important;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.78) !important;
+  border: 1px solid #E8E3F8 !important;
+  color: #8A849F !important;
+  opacity: 0.65;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  transition: opacity 0.18s ease, color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+body.light-mode .edu-catalog-card:hover .edu-card-bookmark,
+body.light-mode .edu-catalog-card .edu-card-bookmark:focus-visible,
+body.light-mode .edu-catalog-card .edu-card-bookmark.bookmarked {
+  opacity: 1;
+}
+
+body.light-mode .edu-catalog-card .edu-card-bookmark svg {
+  width: 14px;
+  height: 14px;
+}
+
+body.light-mode .edu-catalog-card .edu-card-bookmark.bookmarked {
+  color: #8B70D6 !important;
+  border-color: #8B70D6 !important;
+  background: #FFFFFF !important;
+}
+
+body.light-mode .edu-catalog-card .edu-card-bookmark.bookmarked svg {
+  fill: #8B70D6;
+}
+
+body.light-mode .edu-catalog-card .edu-exp-banner {
+  position: relative;
+  height: 128px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 8px 6px 0;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #F7F5FF 0%, #EFE9FF 100%) !important;
+  border: 1px solid #EAE3FA;
+}
+
+body.light-mode .edu-catalog-card .edu-exp-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 6px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #E5DDFB;
+  box-shadow: 0 2px 6px rgba(36, 32, 51, 0.06);
+  color: #5E43AA !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+body.light-mode .edu-catalog-card .edu-exp-badge-ico {
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.light-mode .edu-catalog-card .edu-exp-badge-ico svg {
+  width: 100%;
+  height: 100%;
+}
+
+body.light-mode .edu-catalog-card .edu-exp-artwork,
+body.light-mode .edu-catalog-card .edu-exp-artwork svg {
+  width: 100%;
+  height: 100%;
+  max-height: 112px;
+  display: block;
+}
+
+body.light-mode .edu-catalog-card .edu-exp-body {
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+body.light-mode .edu-catalog-card .edu-exp-card-title {
+  margin: 0 0 6px !important;
+  font-size: 0.98rem !important;
+  font-weight: 700 !important;
+  color: #242033 !important;
+  -webkit-text-fill-color: #242033 !important;
+}
+
+body.light-mode .edu-catalog-card .edu-exp-card-desc {
+  margin: 0 0 14px !important;
+  font-size: 0.82rem !important;
+  line-height: 1.45 !important;
+  color: #625D76 !important;
+  flex: 1;
+}
+
+body.light-mode .edu-catalog-card .edu-btn-card {
+  width: 100% !important;
+  padding: 9px 14px !important;
+  border-radius: 999px !important;
+  background: #8B70D6 !important;
+  border-color: #8B70D6 !important;
+  color: #FFFFFF !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+
+body.light-mode .edu-catalog-card .edu-btn-card:hover {
+  background: #775AC7 !important;
+  border-color: #775AC7 !important;
+}
+
+body.light-mode #physix-experiments-page .card-perspective-shell,
+body.light-mode #physix-experiments-page .lab-card {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  transform: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+body.light-mode .lab-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: 0 2px 12px rgba(36, 32, 51, 0.04) !important;
+}
+
+body.light-mode .card-ambient-nebula,
+body.light-mode .card-white-light-effect,
+body.light-mode .card-specular-rim,
+body.light-mode .card-fx-glare {
+  display: none !important;
+}
+
+body.light-mode .card-preview-art {
+  background: #F7F5FF !important;
+  border: 1px solid #ECE7FA !important;
+  color: #8B70D6 !important;
+}
+
+body.light-mode .card-title .title-grad {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #8B70D6 !important;
+  color: #8B70D6 !important;
+}
+
+body.light-mode .card-title .title-main {
+  color: #242033 !important;
+  -webkit-text-fill-color: #242033 !important;
+}
+
+body.light-mode .card-desc {
+  color: #777386 !important;
+}
+
+/* Override dark backgrounds in Exp 8-14 stylesheets */
+body.light-mode #exp-planck-section,
+body.light-mode #exp-pof-attenuation-section,
+body.light-mode #exp-diode-section,
+body.light-mode #exp-laser-divergence-section,
+body.light-mode #exp-ultrasonic-sensor-section,
+body.light-mode #exp-wedge-film-section,
+body.light-mode #exp-newtons-rings-section,
+body.light-mode #exp-rtd-sensor-section {
+  background: transparent !important;
+  color: #242033 !important;
+}
+
+body.light-mode .diode-procedure-ribbon,
+body.light-mode .pof-procedure-ribbon,
+body.light-mode .wf-procedure-ribbon,
+body.light-mode .nr-procedure-ribbon,
+body.light-mode .rtd-procedure-ribbon,
+body.light-mode .ld-procedure-ribbon,
+body.light-mode .us-procedure-ribbon {
+  background: #F7F5FF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: none !important;
+}
+
+/* 5. Mobile & Tablet UI Polish (Prevent Crowding & Horizontal Overflow) */
+@media (max-width: 960px) {
+  body.light-mode .header {
+    padding: 10px 14px !important;
+    flex-wrap: wrap !important;
+    position: sticky !important;
+    top: 0 !important;
+  }
+
+  .lab-mobile-menu-btn {
+    display: inline-flex !important;
+  }
+
+  body.light-mode .header .nav-links {
+    display: none !important;
+    width: 100% !important;
+    order: 4 !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding-top: 12px !important;
+    margin-top: 8px !important;
+    border-top: 1px solid #EAE5F9 !important;
+  }
+
+  body.light-mode .header .nav-links.is-mobile-open {
+    display: flex !important;
+  }
+
+  body.light-mode .header .nav-btn {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+
+  body.light-mode .header .user-info {
+    display: none !important;
+  }
+
+  body.light-mode .header .user-chip {
+    padding: 4px !important;
+  }
+
+  body.light-mode .header .nav-btn-home-back span {
+    display: inline !important;
+  }
+}
+
+@media (max-width: 768px) {
+  body.light-mode .dashboard,
+  body.light-mode .of-dashboard,
+  body.light-mode .cs-dashboard,
+  body.light-mode .hall-dashboard,
+  body.light-mode .dg-dashboard,
+  body.light-mode .diode-dashboard,
+  body.light-mode .pof-dashboard,
+  body.light-mode .planck-grid,
+  body.light-mode .ld-dashboard,
+  body.light-mode .us-dashboard,
+  body.light-mode .wf-dashboard,
+  body.light-mode .nr-dashboard,
+  body.light-mode .rtd-dashboard {
+    grid-template-columns: 1fr !important;
+    width: calc(100% - 20px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    gap: 14px !important;
+  }
+
+  body.light-mode .simulation-card,
+  body.light-mode .controls-card,
+  body.light-mode .controls-panel,
+  body.light-mode .workstation-card,
+  body.light-mode .lab-workstation-container,
+  body.light-mode .results-container,
+  body.light-mode .of-bench-card,
+  body.light-mode .of-screen-panel,
+  body.light-mode .cs-bench-card,
+  body.light-mode .cs-screen-panel {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 14px !important;
+    box-sizing: border-box !important;
+  }
+
+  body.light-mode #simulation {
+    height: auto !important;
+    min-height: 240px !important;
+  }
+
+  body.light-mode canvas {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  body.light-mode .results-card,
+  body.light-mode .challenges-grid,
+  body.light-mode .of-report-metrics-grid,
+  body.light-mode .streak-metrics-grid,
+  body.light-mode .form-row-2 {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  body.light-mode .obs-table-wrapper,
+  body.light-mode .flight-logs-table-wrapper,
+  body.light-mode .of-report-table-wrapper {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  body.light-mode .modal-card,
+  body.light-mode .modal-card-lg,
+  body.light-mode .modal-card-sm,
+  body.light-mode .modal-card-quiz,
+  body.light-mode .modal-card-ai,
+  body.light-mode .modal-card-profile-section,
+  body.light-mode .modal-card-profile-edit {
+    width: calc(100% - 16px) !important;
+    max-height: 92vh !important;
+    padding: 16px !important;
+    border-radius: 14px !important;
+  }
+
+  body.light-mode .standalone-navbar {
+    padding: 10px 14px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  body.light-mode .standalone-nav-links {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  body.light-mode .exp-detail-cta-bar,
+  body.light-mode .bottom-cta-actions {
+    flex-direction: column !important;
+  }
+
+  body.light-mode .exp-detail-cta-bar > *,
+  body.light-mode .bottom-cta-actions > * {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  body.light-mode .ai-fab-btn {
+    bottom: 14px !important;
+    right: 14px !important;
+    padding: 9px 12px !important;
+    font-size: 0.8rem !important;
+  }
+}
+
+/* ==========================================================================
+   6. EXPERIMENT SCROLL ARCHITECTURE, STICKY NAVBAR & RELOAD RESILIENCE
+   ========================================================================== */
+html {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: clip !important;
+}
+
+body.light-mode {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-y: visible !important;
+  overflow-x: clip !important;
+}
+
+/* Remove decorative fixed shooting-star pseudo elements from lab header */
+body.light-mode .header::before,
+body.light-mode .header::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Keep top navigation bar sticky and accessible on all desktop & mobile experiment reloads */
+body.light-mode:not(.on-homepage):not(.on-standalone-page) .header {
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  z-index: 95 !important;
+  display: flex !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Ensure standalone navbar remains usable on mobile */
+@media (max-width: 640px) {
+  body.light-mode .standalone-navbar .standalone-link-btn {
+    display: inline-flex !important;
+    padding: 6px 10px !important;
+    font-size: 0.78rem !important;
+  }
+}
+
+/* ==========================================================================
+   7. SHARED TYPOGRAPHY, ANTI-OVERFLOW & RESPONSIVE EXPERIMENT FIXES
+   ========================================================================== */
+body.light-mode .exp-section-wrapper {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  max-width: 100% !important;
+  padding-bottom: 48px !important;
+}
+
+/* Prevent flex/grid children across all 14 labs from overflowing or colliding */
+body.light-mode .exp-section-wrapper *,
+body.light-mode .exp-section-wrapper *::before,
+body.light-mode .exp-section-wrapper *::after {
+  box-sizing: border-box;
+}
+
+body.light-mode .exp-section-wrapper .dashboard,
+body.light-mode .exp-section-wrapper [class*="-dashboard"],
+body.light-mode .exp-section-wrapper [class*="-shell"],
+body.light-mode .exp-section-wrapper [class*="-grid"],
+body.light-mode .exp-section-wrapper [class*="-col"],
+body.light-mode .exp-section-wrapper [class*="-panel"],
+body.light-mode .exp-section-wrapper [class*="-card"] {
+  min-width: 0;
+}
+
+body.light-mode .exp-section-wrapper h1,
+body.light-mode .exp-section-wrapper h2,
+body.light-mode .exp-section-wrapper h3,
+body.light-mode .exp-section-wrapper h4,
+body.light-mode .exp-section-wrapper p,
+body.light-mode .exp-section-wrapper label,
+body.light-mode .exp-section-wrapper .control-name,
+body.light-mode .exp-section-wrapper .toggle-text {
+  line-height: 1.45;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+body.light-mode .exp-section-wrapper canvas {
+  max-width: 100% !important;
+}
+
+body.light-mode .edu-explanation-text {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  white-space: normal !important;
+  line-height: 1.55;
+}
+
+@media (max-width: 768px) {
+  body.light-mode .cs-hardware-deck {
+    flex-direction: column !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+  }
+
+  body.light-mode .cs-deck-section,
+  body.light-mode .cs-swatches-grid {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  body.light-mode .cs-swatches-grid {
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  body.light-mode .cs-swatch-chip {
+    min-width: 0 !important;
+    width: 100% !important;
+    white-space: normal !important;
+    padding: 7px 6px !important;
+  }
+
+  body.light-mode .sandbox-dashboard,
+  body.light-mode .sandbox-controls-col,
+  body.light-mode .sandbox-viewport-col,
+  body.light-mode .sandbox-telemetry-col,
+  body.light-mode .sandbox-hardware-controller,
+  body.light-mode .shc-panel,
+  body.light-mode .shc-row,
+  body.light-mode .shc-controls-row,
+  body.light-mode .shc-speed-group {
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  body.light-mode .shc-controls-row,
+  body.light-mode .shc-speed-group,
+  body.light-mode .sandbox-master-controls-card,
+  body.light-mode .sandbox-speed-row,
+  body.light-mode .sandbox-tabs,
+  body.light-mode .sandbox-inspector-tabs,
+  body.light-mode .graph-tabs {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  body.light-mode .sandbox-spawn-grid {
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)) !important;
+  }
+
+  body.light-mode .sandbox-planet-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  body.light-mode .ld-waist-grid,
+  body.light-mode .ld-wl-grid,
+  body.light-mode .ld-dist-presets {
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)) !important;
+  }
+
+  body.light-mode .exp-switch-btn,
+  body.light-mode .btn-control,
+  body.light-mode .nav-btn {
+    white-space: normal !important;
+    text-align: center;
+  }
+}
+
+/* ==========================================================================
+   8. INTERACTIVE ACTION-DRIVEN GUIDED WALKTHROUGH STYLES (LIGHT MODE)
+   ========================================================================== */
+body.light-mode .tutorial-spotlight {
+  pointer-events: none !important;
+  border: 2.5px solid #8B70D6 !important;
+  border-radius: 12px !important;
+  box-shadow:
+    0 0 0 9999px rgba(36, 32, 51, 0.42),
+    0 0 0 4px rgba(139, 112, 214, 0.25),
+    0 10px 28px rgba(139, 112, 214, 0.28) !important;
+  animation: tutorialSpotlightLightPulse 2.2s infinite ease-in-out !important;
+}
+
+@keyframes tutorialSpotlightLightPulse {
+  0%, 100% {
+    border-color: #8B70D6;
+    box-shadow:
+      0 0 0 9999px rgba(36, 32, 51, 0.42),
+      0 0 0 4px rgba(139, 112, 214, 0.22),
+      0 10px 28px rgba(139, 112, 214, 0.24);
+  }
+  50% {
+    border-color: #6E50C3;
+    box-shadow:
+      0 0 0 9999px rgba(36, 32, 51, 0.42),
+      0 0 0 7px rgba(139, 112, 214, 0.34),
+      0 12px 32px rgba(139, 112, 214, 0.36);
+  }
+}
+
+.tutorial-target-active {
+  position: relative;
+  z-index: 99993 !important;
+  pointer-events: auto !important;
+}
+
+body.light-mode .tutorial-card {
+  background: #FFFFFF !important;
+  border: 1px solid #DED4FA !important;
+  border-radius: 16px !important;
+  color: #242033 !important;
+  box-shadow: 0 20px 50px rgba(36, 32, 51, 0.18), 0 4px 14px rgba(139, 112, 214, 0.14) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+body.light-mode .tutorial-badge {
+  background: #EDE7FF !important;
+  color: #5E43AA !important;
+  border: 1px solid #D7C9FA !important;
+}
+
+body.light-mode .tutorial-counter {
+  color: #777386 !important;
+}
+
+body.light-mode .tutorial-close-btn {
+  color: #777386 !important;
+}
+
+body.light-mode .tutorial-close-btn:hover {
+  background: #F7F5FF !important;
+  color: #242033 !important;
+}
+
+body.light-mode .tutorial-card-title {
+  color: #242033 !important;
+  font-size: 1rem !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .tutorial-card-desc {
+  color: #4E4960 !important;
+  font-size: 0.9rem !important;
+  line-height: 1.55 !important;
+}
+
+body.light-mode .tutorial-progress-bar {
+  background: #EDE7FF !important;
+  height: 6px !important;
+}
+
+body.light-mode .tutorial-progress-fill {
+  background: #8B70D6 !important;
+}
+
+.tutorial-action-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+  transition: all 0.25s ease;
+}
+
+.tutorial-action-status.is-waiting {
+  background: #F7F5FF;
+  border: 1px solid #DED4FA;
+  color: #5E43AA;
+}
+
+.tutorial-action-status.is-done {
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+}
+
+.tutorial-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tutorial-action-status.is-waiting .tutorial-status-dot {
+  background: #8B70D6;
+  animation: tutorialDotPulse 1.4s infinite ease-in-out;
+}
+
+.tutorial-action-status.is-done .tutorial-status-dot {
+  background: #10B981;
+}
+
+@keyframes tutorialDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.55; }
+}
+
+body.light-mode .tutorial-btn-skip,
+body.light-mode .tutorial-btn-restart {
+  background: transparent !important;
+  color: #777386 !important;
+  border: 1px solid transparent !important;
+}
+
+body.light-mode .tutorial-btn-skip:hover,
+body.light-mode .tutorial-btn-restart:hover {
+  color: #242033 !important;
+  background: #F7F5FF !important;
+}
+
+body.light-mode .tutorial-btn-back {
+  background: #FFFFFF !important;
+  color: #242033 !important;
+  border: 1px solid #DDD6F6 !important;
+}
+
+body.light-mode .tutorial-btn-back:hover {
+  background: #F7F5FF !important;
+  border-color: #8B70D6 !important;
+}
+
+body.light-mode .tutorial-btn-next {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(139, 112, 214, 0.25) !important;
+}
+
+body.light-mode .tutorial-btn-next:hover:not(:disabled) {
+  background: #775AC7 !important;
+}
+
+body.light-mode .tutorial-btn-next:disabled,
+body.light-mode .tutorial-btn-next.tutorial-btn-locked {
+  background: #E7E1FA !important;
+  color: #7D72A3 !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+}
+
+body.light-mode .tutorial-btn-finish {
+  background: #10B981 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25) !important;
+}
+
+.tutorial-complete-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+}
+
+.tutorial-complete-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #10B981;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   9. UNIFIED EDUCATIONAL THEME (INTER TYPOGRAPHY, QUIZZES, LEADERBOARD,
+      ALL 14 SIMULATIONS, FRAME OVERFLOW FIXES & PROFILE DOSSIER)
+   ========================================================================== */
+
+/* 9A. Global Clean Font Consistency (Inter everywhere except KaTeX math) */
+html,
+body.light-mode,
+html body.light-mode *:not(.katex):not(.katex *):not(.katex-display):not(.katex-display *):not(svg):not(svg *),
+html body.light-mode .exp-section-wrapper *:not(.katex):not(.katex *):not(.katex-display):not(.katex-display *):not(svg):not(svg *),
+html body.light-mode #exp-ultrasonic-sensor-section *:not(.katex):not(.katex *):not(svg):not(svg *),
+html body.light-mode #exp-wedge-film-section *:not(.katex):not(.katex *):not(svg):not(svg *) {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+body.light-mode code,
+body.light-mode pre,
+body.light-mode kbd {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+/* 9B. Unified Clean White & Light-Purple Simulator Workspace Header */
+body.light-mode:not(.on-homepage):not(.on-standalone-page) .header {
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid #EAE4FA !important;
+  box-shadow: 0 2px 12px rgba(36, 32, 51, 0.05) !important;
+  padding: 10px 20px !important;
+  gap: 14px !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+body.light-mode .header .logo {
+  flex-shrink: 0 !important;
+  gap: 10px !important;
+}
+
+body.light-mode .header .logo h1 {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #242033 !important;
+  color: #242033 !important;
+  font-size: 1.25rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+}
+
+body.light-mode .header .logo h1 span {
+  -webkit-text-fill-color: #8B70D6 !important;
+  color: #8B70D6 !important;
+}
+
+body.light-mode .header .logo p {
+  color: #777386 !important;
+  font-size: 0.74rem !important;
+  font-weight: 500 !important;
+}
+
+body.light-mode .header .nav-links {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+}
+
+body.light-mode .header .nav-btn,
+body.light-mode .header .user-chip {
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+  color: #242033 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 2px 6px rgba(36, 32, 51, 0.03) !important;
+  padding: 7px 13px !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  line-height: 1.2 !important;
+  transform: none !important;
+}
+
+body.light-mode .header .nav-btn:hover,
+body.light-mode .header .user-chip:hover {
+  background: #F7F5FF !important;
+  border-color: #8B70D6 !important;
+  color: #5E43AA !important;
+  box-shadow: 0 4px 12px rgba(139, 112, 214, 0.14) !important;
+}
+
+body.light-mode .header .nav-btn-quiz {
+  background: #EDE7FF !important;
+  border-color: #D7C9FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .header .nav-btn-quiz .badge-count {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  padding: 2px 7px !important;
+  border-radius: 999px !important;
+  font-size: 0.7rem !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .header .nav-btn-home-back {
+  background: #F7F5FF !important;
+  border-color: #DFD5FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .header .user-avatar {
+  background: #EDE7FF !important;
+  color: #5E43AA !important;
+  border: 1px solid #D7C9FA !important;
+}
+
+body.light-mode .header .user-chip {
+  max-width: 210px !important;
+  min-width: 0 !important;
+}
+
+body.light-mode .header .user-text-group {
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+body.light-mode .header .user-name {
+  color: #242033 !important;
+  font-weight: 600 !important;
+  display: block !important;
+  max-width: 130px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+body.light-mode .header .user-status-sub {
+  color: #777386 !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 1360px) {
+  body.light-mode .header .logo p {
+    display: none !important;
+  }
+
+  body.light-mode .header .nav-links {
+    gap: 6px !important;
+  }
+
+  body.light-mode .header .nav-btn,
+  body.light-mode .header .user-chip {
+    padding: 6px 10px !important;
+    font-size: 0.78rem !important;
+  }
+}
+
+body.light-mode .header-right-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+
+body.light-mode .lab-mobile-menu-btn {
+  display: none !important;
+  background: #F7F5FF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #5E43AA !important;
+  border-radius: 10px !important;
+}
+
+@media (max-width: 1180px) {
+  body.light-mode:not(.on-homepage):not(.on-standalone-page) .header {
+    padding: 10px 14px !important;
+  }
+
+  body.light-mode .header .nav-links {
+    display: none !important;
+    position: absolute !important;
+    top: calc(100% + 6px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E4DEF6 !important;
+    border-radius: 16px !important;
+    padding: 12px !important;
+    box-shadow: 0 18px 40px rgba(36, 32, 51, 0.14) !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    z-index: 120 !important;
+  }
+
+  body.light-mode .header .nav-links.is-mobile-open {
+    display: flex !important;
+  }
+
+  body.light-mode .header .nav-links .nav-btn {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+
+  body.light-mode .lab-mobile-menu-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 38px !important;
+    height: 38px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  body.light-mode .header .logo p {
+    display: none !important;
+  }
+
+  body.light-mode .header .user-chip {
+    padding: 5px 9px !important;
+  }
+
+  body.light-mode .header .user-text-group {
+    display: none !important;
+  }
+}
+
+/* 9C. Experiment Sections â€” Cohesive Light-Purple Cards, Buttons & Frame Safety */
+body.light-mode .exp-section-wrapper {
+  background: transparent !important;
+  color: #242033 !important;
+}
+
+body.light-mode .exp-hero-banner,
+body.light-mode .exp-title-card,
+body.light-mode .panel,
+body.light-mode .control-panel,
+body.light-mode .sim-panel,
+body.light-mode .controls-card,
+body.light-mode .telemetry-panel,
+body.light-mode .observation-panel,
+body.light-mode .observations-card,
+body.light-mode .diode-graph-card,
+body.light-mode .diode-table-card,
+body.light-mode .diode-panel,
+body.light-mode .pof-card,
+body.light-mode .planck-card,
+body.light-mode .ld-card,
+body.light-mode .ld-panel,
+body.light-mode .udm-card,
+body.light-mode .wf-card,
+body.light-mode .nr-card,
+body.light-mode .rtd-card,
+body.light-mode .cs-card,
+body.light-mode .hall-card,
+body.light-mode .dg-card,
+body.light-mode .of-card {
+  background: #FFFFFF !important;
+  border-color: #E8E3F8 !important;
+  box-shadow: 0 4px 18px rgba(36, 32, 51, 0.04) !important;
+  color: #242033 !important;
+}
+
+/* Uniform light-purple procedure strip & step badges inside all simulations */
+body.light-mode .diode-process-bar,
+body.light-mode .wf-process-bar,
+body.light-mode .nr-process-bar,
+body.light-mode .udm-process-bar,
+body.light-mode .rtd-process-bar,
+body.light-mode .pof-process-bar,
+body.light-mode .ld-process-bar,
+body.light-mode .planck-process-bar,
+body.light-mode .mode-guide-bar {
+  background: #FFFFFF !important;
+  border: 1px solid #EAE4FA !important;
+  border-radius: 14px !important;
+  box-shadow: 0 2px 10px rgba(36, 32, 51, 0.03) !important;
+}
+
+body.light-mode .step-badge,
+body.light-mode .diode-proc-step .step-num,
+body.light-mode .wf-proc-step .step-num,
+body.light-mode .nr-proc-step .step-num {
+  background: #EDE7FF !important;
+  color: #5E43AA !important;
+  border: 1px solid #D7C9FA !important;
+}
+
+body.light-mode .diode-proc-step .step-details strong,
+body.light-mode .panel-header h3,
+body.light-mode .card-header h3,
+body.light-mode .pof-card-header h4 {
+  color: #242033 !important;
+}
+
+body.light-mode .diode-proc-step .step-details span {
+  color: #777386 !important;
+}
+
+/* Normalize Dark Slate / Cyan Buttons Across All Simulations to White & Soft Purple */
+body.light-mode .exp-section-wrapper .btn-primary,
+body.light-mode .exp-section-wrapper .launch-btn,
+body.light-mode .exp-section-wrapper .btn-obs-record,
+body.light-mode .exp-section-wrapper .planck-primary-button,
+body.light-mode .exp-section-wrapper .btn-record-gradient,
+body.light-mode #diode-btn-record,
+body.light-mode #pof-btn-measure {
+  background: #8B70D6 !important;
+  background-image: none !important;
+  border: 1px solid #8B70D6 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(139, 112, 214, 0.22) !important;
+}
+
+body.light-mode .exp-section-wrapper .btn-primary:hover,
+body.light-mode .exp-section-wrapper .launch-btn:hover,
+body.light-mode .exp-section-wrapper .btn-obs-record:hover,
+body.light-mode .exp-section-wrapper .planck-primary-button:hover,
+body.light-mode #diode-btn-record:hover,
+body.light-mode #pof-btn-measure:hover {
+  background: #7659C6 !important;
+  border-color: #7659C6 !important;
+  color: #FFFFFF !important;
+}
+
+body.light-mode .exp-section-wrapper .btn-secondary,
+body.light-mode .exp-section-wrapper .btn-toggle,
+body.light-mode .exp-section-wrapper .btn-sm,
+body.light-mode .exp-section-wrapper .bias-mode-btn,
+body.light-mode .exp-section-wrapper .planck-control-button,
+body.light-mode .exp-section-wrapper .wf-btn-mini,
+body.light-mode .exp-section-wrapper .btn-obs-action:not(.btn-obs-record),
+body.light-mode .exp-section-wrapper .btn-step,
+body.light-mode .exp-section-wrapper .btn-preset,
+body.light-mode #pof-mode-out,
+body.light-mode #pof-unit-uw,
+body.light-mode #ld-btn-graph-diam {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  border: 1px solid #DFD8F5 !important;
+  color: #242033 !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .exp-section-wrapper .btn-toggle.active,
+body.light-mode .exp-section-wrapper .btn-sm.active,
+body.light-mode .exp-section-wrapper .bias-mode-btn.active,
+body.light-mode .exp-section-wrapper .planck-control-button.active,
+body.light-mode .exp-section-wrapper .wf-btn-mini.active,
+body.light-mode .exp-section-wrapper .btn-preset.active,
+body.light-mode .exp-section-wrapper .btn-toggle-source.active,
+body.light-mode .exp-section-wrapper .ld-preset-btn.active {
+  background: #EDE7FF !important;
+  border-color: #8B70D6 !important;
+  color: #5E43AA !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode input[type="range"] {
+  accent-color: #8B70D6 !important;
+}
+
+/* Clean Telemetry Cards & Fix Text Clipping on .result-sub / .result-label */
+body.light-mode .result-item,
+body.light-mode .result-card {
+  background: #F7F5FF !important;
+  border: 1px solid #E8E3F8 !important;
+  color: #242033 !important;
+  min-width: 0 !important;
+}
+
+body.light-mode .result-label,
+body.light-mode .result-sub,
+body.light-mode .ld-rc-label,
+body.light-mode .hall-hud-rh-sub,
+body.light-mode .hall-hud-carrier-sub {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: initial !important;
+  overflow-wrap: anywhere !important;
+  line-height: 1.35 !important;
+  color: #5E5973 !important;
+}
+
+body.light-mode .result-value,
+body.light-mode .result-val {
+  color: #5E43AA !important;
+}
+
+/* Fix Physics Sandbox Hardware Controller Out-of-Frame Clipping & Light-Purple Finish */
+body.light-mode #sandbox-hardware-controller,
+body.light-mode .sandbox-hardware-controller {
+  background: #F7F5FF !important;
+  border: 1px solid #DFD5FA !important;
+  box-shadow: 0 8px 24px rgba(36, 32, 51, 0.06) !important;
+  color: #242033 !important;
+  overflow: visible !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 18px !important;
+}
+
+body.light-mode .sandbox-hardware-controller::before {
+  display: none !important;
+}
+
+body.light-mode .shc-header-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  border-bottom: 1px solid #E4DEF6 !important;
+  background: #FFFFFF !important;
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+  margin-bottom: 14px !important;
+}
+
+body.light-mode .shc-brand-title {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #242033 !important;
+  color: #242033 !important;
+  filter: none !important;
+  letter-spacing: 0.02em !important;
+}
+
+body.light-mode .shc-brand-sub,
+body.light-mode .shc-cluster-label,
+body.light-mode .shc-box-title {
+  color: #5E43AA !important;
+  text-shadow: none !important;
+}
+
+body.light-mode .shc-deck-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important;
+  gap: 12px !important;
+  width: 100% !important;
+}
+
+body.light-mode .shc-deck-col,
+body.light-mode .shc-box,
+body.light-mode .sandbox-controller-col {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+body.light-mode .shc-box {
+  background: #FFFFFF !important;
+  border: 1px solid #EAE4FA !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .exp-hero-banner h1,
+body.light-mode .exp-hero-banner h2,
+body.light-mode .exp-title-card h1,
+body.light-mode .exp-title-card h2,
+body.light-mode .sandbox-header-card h2,
+body.light-mode #exp-sandbox-section h2,
+body.light-mode .hero-banner-title,
+body.light-mode .exp-hero-title {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #242033 !important;
+  color: #242033 !important;
+}
+
+body.light-mode .shc-buttons-row,
+body.light-mode .shc-speed-group,
+body.light-mode .shc-master-actions,
+body.light-mode .shc-force-tools-row,
+body.light-mode .shc-dpad-mini,
+body.light-mode .shc-impulse-group {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+body.light-mode .shc-vfd-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+body.light-mode .shc-vfd-module {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+body.light-mode .shc-concave-btn {
+  background: #F7F5FF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #242033 !important;
+  border-radius: 10px !important;
+  min-width: 54px !important;
+  padding: 7px 10px !important;
+  height: auto !important;
+  width: auto !important;
+}
+
+body.light-mode .shc-concave-btn.shc-mini-btn {
+  min-width: 34px !important;
+  padding: 6px 8px !important;
+}
+
+body.light-mode .shc-concave-btn .btn-recess,
+body.light-mode .shc-concave-btn .btn-dish {
+  display: none !important;
+}
+
+body.light-mode .shc-concave-btn .btn-label {
+  color: #242033 !important;
+  text-shadow: none !important;
+}
+
+body.light-mode .shc-concave-btn.active {
+  background: #EDE7FF !important;
+  border-color: #8B70D6 !important;
+  color: #5E43AA !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .shc-concave-btn.active .btn-label,
+body.light-mode .shc-btn-speed.active .btn-label,
+body.light-mode .shc-btn-kick .btn-label {
+  color: #5E43AA !important;
+  text-shadow: none !important;
+}
+
+body.light-mode .shc-concave-btn.shc-btn-run {
+  background: #8B70D6 !important;
+  border-color: #8B70D6 !important;
+  color: #FFFFFF !important;
+}
+
+body.light-mode .shc-concave-btn.shc-btn-run .run-text {
+  color: #FFFFFF !important;
+  text-shadow: none !important;
+}
+
+body.light-mode .shc-concave-btn.shc-btn-reset {
+  background: #FFFFFF !important;
+  border-color: #F3C6C6 !important;
+  color: #B91C1C !important;
+}
+
+/* 9D. Quiz Page (/quiz), Quiz Modal & Focus Alert Banners */
+body.light-mode .quiz-focus-rule-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #F7F5FF;
+  border: 1px solid #E2D9FA;
+  color: #4A378B;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+body.light-mode .quiz-focus-rule-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #EDE7FF;
+  color: #6E50C3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+body.light-mode .quiz-focus-rule-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+body.light-mode .edu-quiz-score-pill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #E5DDFB;
+  color: #5E43AA;
+  font-size: 0.7rem;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(36, 32, 51, 0.06);
+}
+
+body.light-mode .edu-quiz-score-pill.has-score {
+  background: #EDE7FF;
+  border-color: #8B70D6;
+  color: #4A378B;
+}
+
+body.light-mode .quiz-focus-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #F7F5FF;
+  border: 1px solid #DFD5FA;
+  color: #5E43AA;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+body.light-mode .quiz-focus-banner.is-warning {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #991B1B;
+}
+
+body.light-mode .modal-card-quiz {
+  background: #FFFFFF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: 0 20px 50px rgba(36, 32, 51, 0.16) !important;
+  color: #242033 !important;
+}
+
+body.light-mode .quiz-badge-header {
+  background: #EDE7FF !important;
+  border: 1px solid #D7C9FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .quiz-progress-text,
+body.light-mode .quiz-progress-percent {
+  color: #5E43AA !important;
+}
+
+body.light-mode .quiz-score-pill {
+  background: #F7F5FF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .quiz-progress-track {
+  background: #EDE7FF !important;
+  border: 1px solid #DFD5FA !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .quiz-progress-fill {
+  background: #8B70D6 !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .quiz-btn,
+body.light-mode .quiz-nav-action-btn {
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+}
+
+body.light-mode .quiz-btn-next,
+body.light-mode .quiz-btn-retake {
+  background: #8B70D6 !important;
+  border-color: #8B70D6 !important;
+  color: #FFFFFF !important;
+}
+
+body.light-mode .quiz-btn-prev,
+body.light-mode .quiz-btn-sim,
+body.light-mode .quiz-btn-catalog {
+  background: #F7F5FF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #5E43AA !important;
+}
+
+/* 9E. Leaderboard Coming Soon Modal */
+body.light-mode .edu-coming-soon-card {
+  max-width: 460px !important;
+  padding: 24px 26px 28px !important;
+  text-align: center;
+}
+
+body.light-mode .edu-coming-soon-header {
+  border-bottom: none !important;
+  padding: 0 !important;
+  justify-content: flex-end !important;
+  margin-bottom: 4px !important;
+}
+
+body.light-mode .edu-coming-soon-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+body.light-mode .edu-coming-soon-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: #EDE7FF;
+  color: #6E50C3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+body.light-mode .edu-coming-soon-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+body.light-mode .edu-coming-soon-kicker {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #F7F5FF;
+  border: 1px solid #DFD5FA;
+  color: #5E43AA;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+body.light-mode .edu-coming-soon-body h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #242033;
+}
+
+body.light-mode .edu-coming-soon-body p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #625D76;
+}
+
+body.light-mode .edu-coming-soon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* 9F. Profile Dossier â€” Clean White & Light-Purple Theme + Full Mobile Responsiveness */
+body.light-mode .modal-card-profile-section,
+body.light-mode .modal-card-profile-edit {
+  background: #FFFFFF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: 0 20px 50px rgba(36, 32, 51, 0.16) !important;
+  box-sizing: border-box !important;
+}
+
+body.light-mode .profile-header-titles h2 {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #242033 !important;
+  color: #242033 !important;
+  font-weight: 800 !important;
+}
+
+body.light-mode .profile-header-titles p,
+body.light-mode .profile-email-meta {
+  color: #777386 !important;
+}
+
+body.light-mode .profile-kicker,
+body.light-mode .profile-handle,
+body.light-mode .xp-level-text {
+  color: #5E43AA !important;
+}
+
+body.light-mode .profile-hero-card {
+  background: #F7F5FF !important;
+  border: 1px solid #E8E3F8 !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .profile-avatar-large {
+  border-color: #D7C9FA !important;
+  background: #FFFFFF !important;
+}
+
+body.light-mode .profile-level-badge {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+  border: 2px solid #FFFFFF !important;
+}
+
+body.light-mode #hero-student-name,
+body.light-mode .xp-progress-readout,
+body.light-mode .section-card-title h4,
+body.light-mode .info-val,
+body.light-mode .meta-val,
+body.light-mode .t-val {
+  color: #242033 !important;
+}
+
+body.light-mode .profile-pill,
+body.light-mode .p-interest-tag,
+body.light-mode .t-grade-badge {
+  background: #EDE7FF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .profile-pill.pill-streak {
+  background: #FFFFFF !important;
+  border-color: #DFD5FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .profile-xp-track-box {
+  background: #FFFFFF !important;
+  border: 1px solid #EAE4FA !important;
+}
+
+body.light-mode .profile-xp-bar-bg {
+  background: #EDE7FF !important;
+}
+
+body.light-mode .profile-xp-bar-fill {
+  background: #8B70D6 !important;
+}
+
+body.light-mode .btn-hero-action {
+  background: #FFFFFF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #242033 !important;
+  border-radius: 999px !important;
+}
+
+body.light-mode .btn-hero-action:hover {
+  background: #EDE7FF !important;
+  border-color: #8B70D6 !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .profile-tabs-bar {
+  background: #F7F5FF !important;
+  border: 1px solid #EAE4FA !important;
+}
+
+body.light-mode .profile-tab-btn {
+  background: #FFFFFF !important;
+  border: 1px solid #E8E3F8 !important;
+  color: #4E4960 !important;
+}
+
+body.light-mode .profile-tab-btn.active {
+  background: #8B70D6 !important;
+  border-color: #8B70D6 !important;
+  color: #FFFFFF !important;
+}
+
+body.light-mode .overview-section-card,
+body.light-mode .telemetry-stat-card,
+body.light-mode .badge-card,
+body.light-mode .streak-metric-card {
+  background: #FFFFFF !important;
+  border: 1px solid #EAE4FA !important;
+  box-shadow: 0 3px 12px rgba(36, 32, 51, 0.04) !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+body.light-mode .section-card-title svg,
+body.light-mode .profile-header-titles h2 svg {
+  color: #8B70D6 !important;
+}
+
+body.light-mode .info-label,
+body.light-mode .meta-key,
+body.light-mode .t-label,
+body.light-mode .t-sub {
+  color: #777386 !important;
+}
+
+body.light-mode .info-bio-box,
+body.light-mode .metadata-table {
+  background: #F7F5FF !important;
+  border: 1px solid #EAE4FA !important;
+  color: #242033 !important;
+}
+
+@media (max-width: 768px) {
+  body.light-mode .modal-card-profile-section,
+  body.light-mode .modal-card-profile-edit {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    padding: 14px !important;
+    overflow-x: hidden !important;
+  }
+
+  body.light-mode .profile-hero-card {
+    padding: 14px !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+  }
+
+  body.light-mode .profile-hero-main {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 12px !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  body.light-mode .profile-hero-details {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  body.light-mode .profile-name-row,
+  body.light-mode .profile-meta-row,
+  body.light-mode .profile-badges-row {
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+  }
+
+  body.light-mode .profile-pill {
+    white-space: normal !important;
+    max-width: 100% !important;
+    word-break: break-word !important;
+  }
+
+  body.light-mode .profile-hero-actions {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  body.light-mode .btn-hero-action {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 9px 10px !important;
+    font-size: 0.82rem !important;
+  }
+
+  body.light-mode .profile-tabs-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    overflow: visible !important;
+    padding: 6px !important;
+  }
+
+  body.light-mode .profile-tab-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 8px 6px !important;
+    font-size: 0.78rem !important;
+    white-space: normal !important;
+    line-height: 1.25 !important;
+  }
+
+  body.light-mode .profile-overview-grid,
+  body.light-mode .telemetry-stats-grid,
+  body.light-mode .badges-grid,
+  body.light-mode .streak-metrics-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+    width: 100% !important;
+  }
+
+  body.light-mode .overview-section-card,
+  body.light-mode .telemetry-stat-card {
+    padding: 14px !important;
+  }
+
+  body.light-mode .modal-card-quiz .quiz-actions-bar {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  body.light-mode .modal-card-quiz .quiz-actions-bar > * {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+}
+
+/* =====================================
+   SECTION 10: PROJECTILE COORDINATE GRAPH & CLEAN SIMULATION CARD
+   ===================================== */
+body.light-mode .simulation-card::before,
+body.light-mode .simulation-card::after {
+  display: none !important;
+  content: none !important;
+}
+
+body.light-mode #exp-projectile-section .simulation-card {
+  align-self: start !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+body.light-mode #exp-projectile-section .simulation-top-bar {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  padding: 12px 16px !important;
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #E8E3F8 !important;
+  pointer-events: auto !important;
+}
+
+body.light-mode #exp-projectile-section #simulation {
+  background: #FFFFFF !important;
+  border: none !important;
+  height: auto !important;
+  aspect-ratio: 1000 / 600;
+}
+
+body.light-mode #exp-projectile-section .telemetry-hud {
+  position: static !important;
+  bottom: auto !important;
+  right: auto !important;
+  width: 100% !important;
+  justify-content: space-between !important;
+  background: #F7F5FF !important;
+  border: none !important;
+  border-top: 1px solid #E8E3F8 !important;
+  border-radius: 0 0 20px 20px !important;
+  box-shadow: none !important;
+  padding: 12px 20px !important;
+  backdrop-filter: none !important;
+}
+
+body.light-mode #exp-projectile-section .hud-item {
+  border-right: 1px solid #E2DAF6 !important;
+  padding-right: 14px !important;
+  flex: 1 1 0;
+}
+
+body.light-mode #exp-projectile-section .hud-item:last-child {
+  border-right: none !important;
+  padding-right: 0 !important;
+}
+
+body.light-mode #exp-projectile-section .hud-label {
+  color: #5C5672 !important;
+}
+
+body.light-mode #exp-projectile-section .hud-value {
+  color: #5E43AA !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+
+/* =====================================
+   SECTION 11: UNIVERSAL WCAG AA TEXT CONTRAST ACROSS ALL 14 SIMULATORS
+   ===================================== */
+
+/* Shared XP badges, separators & inline semantic value accents */
+body.light-mode .xp-highlight,
+body.light-mode [id$="-user-total-challenge-xp"],
+body.light-mode #user-total-challenge-xp {
+  color: #92400E !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .xp-separator {
+  color: #6E6A80 !important;
+}
+
+body.light-mode .xp-tag {
+  color: #92400E !important;
+  background: #FEF3C7 !important;
+  border-color: #F59E0B !important;
+}
+
+body.light-mode .text-yellow,
+body.light-mode .of-stat-val.text-yellow,
+body.light-mode .ld-rc-val.text-yellow,
+body.light-mode .wf-stat-val.text-yellow {
+  color: #92400E !important;
+}
+
+body.light-mode .text-cyan,
+body.light-mode .of-stat-val.text-cyan,
+body.light-mode .wf-stat-val.text-cyan {
+  color: #0369A1 !important;
+}
+
+body.light-mode .text-purple,
+body.light-mode .wf-stat-val.text-purple {
+  color: #5E43AA !important;
+}
+
+body.light-mode .text-green,
+body.light-mode .wf-stat-val.text-green {
+  color: #047857 !important;
+}
+
+/* Primary action & gradient record buttons across labs */
+body.light-mode .btn-primary-action,
+body.light-mode .btn-record-gradient,
+body.light-mode #ld-btn-record,
+body.light-mode #udm-btn-record-deck,
+body.light-mode #wf-btn-record-deck,
+body.light-mode #exp-ultrasonic-sensor-section #udm-btn-record-deck,
+body.light-mode #exp-wedge-film-section #wf-btn-record-deck {
+  background-color: #8B70D6 !important;
+  background-image: linear-gradient(135deg, #8B70D6 0%, #6D52BA 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid #7456C8 !important;
+}
+
+body.light-mode .reset-btn,
+body.light-mode #exp-sandbox-section #sb-btn-reset,
+body.light-mode #exp-sandbox-section .btn-reset,
+body.light-mode #exp-sandbox-section .btn-reset .btn-dish,
+body.light-mode #exp-sandbox-section #btn-sandbox-reset,
+body.light-mode #exp-sandbox-section .shc-btn-reset,
+body.light-mode #exp-sandbox-section #btn-sandbox-reset .btn-dish,
+body.light-mode #exp-sandbox-section .shc-btn-reset .btn-dish {
+  background-color: #DC2626 !important;
+  background-image: linear-gradient(135deg, #EF4444 0%, #B91C1C 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid #991B1B !important;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.28) !important;
+}
+
+body.light-mode #exp-sandbox-section #btn-sandbox-reset:hover,
+body.light-mode #exp-sandbox-section .shc-btn-reset:hover,
+body.light-mode #exp-sandbox-section #btn-sandbox-reset:hover .btn-dish,
+body.light-mode #exp-sandbox-section .shc-btn-reset:hover .btn-dish {
+  background-color: #B91C1C !important;
+  background-image: linear-gradient(135deg, #DC2626 0%, #991B1B 100%) !important;
+}
+
+body.light-mode #exp-sandbox-section #btn-sandbox-reset .btn-recess,
+body.light-mode #exp-sandbox-section .shc-btn-reset .btn-recess {
+  background: rgba(153, 27, 27, 0.25) !important;
+  border-color: #991B1B !important;
+}
+
+body.light-mode #exp-sandbox-section .reset-text,
+body.light-mode #exp-sandbox-section #btn-sandbox-reset .reset-text,
+body.light-mode #exp-sandbox-section .shc-btn-reset .reset-text {
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .reset-btn .reset-text {
+  color: #FFFFFF !important;
+}
+
+/* Exp 1: Projectile value readouts */
+body.light-mode #exp-projectile-section .val-velocity { color: #BE123C !important; }
+body.light-mode #exp-projectile-section .val-angle { color: #0369A1 !important; }
+body.light-mode #exp-projectile-section .val-height { color: #B45309 !important; }
+body.light-mode #exp-projectile-section .val-gravity { color: #047857 !important; }
+
+/* Exp 2: Optical Fibre status pill warning */
+body.light-mode #exp-optical-section #of-match-badge.pill-warning,
+body.light-mode #exp-optical-section .of-status-pill.pill-warning {
+  color: #B91C1C !important;
+  background-color: #FEE2E2 !important;
+  border-color: #FCA5A5 !important;
+}
+
+/* Exp 3: Colour Sensor */
+body.light-mode #exp-colour-sensor-section .cs-custom-palette-box span,
+body.light-mode #exp-colour-sensor-section .cs-swatch-section-lbl,
+body.light-mode #exp-colour-sensor-section span {
+  color: inherit;
+}
+body.light-mode #exp-colour-sensor-section .cs-palette-hint,
+body.light-mode #exp-colour-sensor-section .cs-swatch-panel span:not(.xp-highlight):not(.cs-badge):not([class*="val"]) {
+  color: #4E4960 !important;
+}
+body.light-mode #exp-colour-sensor-section #cs-match-badge.pill-offline,
+body.light-mode #exp-colour-sensor-section .cs-status-pill.pill-offline {
+  color: #B91C1C !important;
+  background: #FEE2E2 !important;
+  border-color: #FCA5A5 !important;
+}
+
+/* Exp 4: Hall Effect */
+body.light-mode #exp-hall-effect-section .hall-thickness-note,
+body.light-mode #exp-hall-effect-section .hall-sub-note,
+body.light-mode #exp-hall-effect-section span[style*="#94a3b8"],
+body.light-mode #exp-hall-effect-section span[style*="148, 163, 184"] {
+  color: #4E4960 !important;
+}
+
+/* Exp 5: Diffraction Grating */
+body.light-mode #exp-diffraction-section .proc-arrow {
+  color: #5E43AA !important;
+}
+body.light-mode #exp-diffraction-section .dg-wl-preset-btn.active,
+body.light-mode #exp-diffraction-section .dg-density-preset-btn.active {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+  border-color: #7456C8 !important;
+}
+body.light-mode #exp-diffraction-section #dg-angle-val,
+body.light-mode #exp-diffraction-section #dg-fringe-val {
+  color: #5E43AA !important;
+}
+body.light-mode #exp-diffraction-section #dg-btn-toggle-laser.active {
+  background: #047857 !important;
+  color: #FFFFFF !important;
+  border-color: #065F46 !important;
+}
+
+/* Exp 6: Physics Sandbox */
+body.light-mode #exp-sandbox-section .preset-label {
+  color: #4E4960 !important;
+}
+body.light-mode #exp-sandbox-section #edu-fma-equation,
+body.light-mode #exp-sandbox-section .edu-equation {
+  background: #F7F5FF !important;
+  color: #242033 !important;
+  border: 1px solid #DFD7F5 !important;
+}
+body.light-mode #exp-sandbox-section #edu-fma-equation span,
+body.light-mode #exp-sandbox-section .edu-equation span {
+  color: #5E43AA !important;
+}
+
+/* Exp 7: PN Diode V-I */
+body.light-mode #exp-diode-section .terminal-lbl.red-txt { color: #B91C1C !important; }
+body.light-mode #exp-diode-section .terminal-lbl.black-txt { color: #1E293B !important; }
+body.light-mode #exp-diode-section #diode-rev-knob-val { color: #5E43AA !important; }
+body.light-mode #exp-diode-section .status-check-circle {
+  background: #047857 !important;
+  color: #FFFFFF !important;
+}
+
+/* Exp 8 / POF Attenuation */
+body.light-mode #exp-pof-attenuation-section #pof-meter-status-pill {
+  color: #047857 !important;
+  background: #DCFCE7 !important;
+  border-color: #86EFAC !important;
+}
+body.light-mode #exp-pof-attenuation-section #pof-meter-unit {
+  color: #0369A1 !important;
+}
+body.light-mode #exp-pof-attenuation-section #pof-deck-power-badge {
+  background: #EDE7FF !important;
+  color: #5E43AA !important;
+  border: 1px solid #D4C8FA !important;
+}
+body.light-mode #exp-pof-attenuation-section #pof-val-source-power {
+  color: #0369A1 !important;
+}
+body.light-mode #exp-pof-attenuation-section .pof-ctrl-row,
+body.light-mode #exp-pof-attenuation-section .pof-ctrl-box,
+body.light-mode #exp-pof-attenuation-section .pof-align-col,
+body.light-mode #exp-pof-attenuation-section .pof-align-lbl,
+body.light-mode #exp-pof-attenuation-section .pof-length-control-box,
+body.light-mode #exp-pof-attenuation-section .pof-length-header,
+body.light-mode #exp-pof-attenuation-section .pof-bend-control-box,
+body.light-mode #exp-pof-attenuation-section .pof-length-presets,
+body.light-mode #exp-pof-attenuation-section .pof-preset-bar,
+body.light-mode #exp-pof-attenuation-section .pof-control-card {
+  background-color: #F7F5FF !important;
+  background-image: none !important;
+  color: #242033 !important;
+}
+body.light-mode #exp-pof-attenuation-section #pof-val-input-align,
+body.light-mode #exp-pof-attenuation-section #pof-val-output-align {
+  color: #0369A1 !important;
+}
+body.light-mode #exp-pof-attenuation-section #pof-display-length {
+  color: #92400E !important;
+}
+body.light-mode #exp-pof-attenuation-section .pof-preset-lbl,
+body.light-mode #exp-pof-attenuation-section .pof-ctrl-row span,
+body.light-mode #exp-pof-attenuation-section .pof-align-lbl span,
+body.light-mode #exp-pof-attenuation-section .pof-length-header label,
+body.light-mode #exp-pof-attenuation-section .pof-ctrl-box label,
+body.light-mode #exp-pof-attenuation-section label {
+  color: #242033 !important;
+}
+
+/* Exp 9 / Planck's Constant */
+body.light-mode #exp-planck-section .planck-eyebrow {
+  color: #5E43AA !important;
+}
+body.light-mode #exp-planck-section #planck-filter-hud-badge,
+body.light-mode #exp-planck-section #planck-filter-hud-badge strong {
+  background: #EDE7FF !important;
+  color: #4A3194 !important;
+  border-color: #D4C8FA !important;
+}
+body.light-mode #exp-planck-section #planck-volt-slider-val,
+body.light-mode #exp-planck-section #planck-intensity-val {
+  color: #0369A1 !important;
+}
+body.light-mode #exp-planck-section #planck-obs-count-badge {
+  background: #EDE7FF !important;
+  color: #5E43AA !important;
+}
+
+/* Exp 10 / Laser Divergence */
+body.light-mode #exp-laser-divergence-section .ld-panel-badge {
+  background: #EDE7FF !important;
+  color: #5E43AA !important;
+}
+body.light-mode #exp-laser-divergence-section #ld-btn-toggle-laser.active {
+  background: #047857 !important;
+  color: #FFFFFF !important;
+  border-color: #065F46 !important;
+}
+body.light-mode #exp-laser-divergence-section .ld-card-sparkle {
+  color: #5E43AA !important;
+}
+body.light-mode #exp-laser-divergence-section .ld-stat-chip-val {
+  color: #5E43AA !important;
+}
+
+/* Exp 11 / Ultrasonic Sensor (UDM) */
+body.light-mode #exp-ultrasonic-sensor-section #udm-btn-continuous-ping.active {
+  background: #0369A1 !important;
+  color: #FFFFFF !important;
+  border-color: #075985 !important;
+}
+
+/* Exp 12 / Wedge Film */
+body.light-mode #exp-wedge-film-section #wf-preset-sodium.active-pill {
+  background: #5E43AA !important;
+  color: #FFFFFF !important;
+  border-color: #4A3194 !important;
+}
+body.light-mode #exp-wedge-film-section #wf-btn-light-toggle.active {
+  background: #0369A1 !important;
+  color: #FFFFFF !important;
+  border-color: #075985 !important;
+}
+body.light-mode #exp-wedge-film-section .wf-result-stats,
+body.light-mode #exp-wedge-film-section .wf-stat-row {
+  background: #F7F5FF !important;
+  border-color: #E2DAF6 !important;
+}
+body.light-mode #exp-wedge-film-section .wf-stat-lbl {
+  color: #4E4960 !important;
+}
+body.light-mode #exp-wedge-film-section #wf-hud-ref-diam { color: #0369A1 !important; }
+body.light-mode #exp-wedge-film-section #wf-hud-beta { color: #5E43AA !important; }
+body.light-mode #exp-wedge-film-section #wf-hud-calc-diam { color: #92400E !important; }
+body.light-mode #exp-wedge-film-section #wf-hud-error { color: #047857 !important; }
+
+/* Exp 13 / Newton's Rings */
+body.light-mode #exp-newtons-rings-section .nr-eyebrow,
+body.light-mode #exp-newtons-rings-section .nr-badge,
+body.light-mode #exp-newtons-rings-section #nr-hud-ring,
+body.light-mode #exp-newtons-rings-section #nr-wl-slider-val,
+body.light-mode #exp-newtons-rings-section #nr-kpi-wl,
+body.light-mode #exp-newtons-rings-section #nr-obs-count-badge {
+  color: #5E43AA !important;
+}
+body.light-mode #exp-newtons-rings-section .nr-badge {
+  background: #EDE7FF !important;
+  border-color: #D4C8FA !important;
+}
+body.light-mode #exp-newtons-rings-section #nr-pos-slider-val,
+body.light-mode #exp-newtons-rings-section #nr-radius-slider-val,
+body.light-mode #exp-newtons-rings-section #nr-kpi-radius {
+  color: #0369A1 !important;
+}
+body.light-mode #exp-newtons-rings-section #nr-kpi-calc-wl {
+  color: #047857 !important;
+}
+body.light-mode #exp-newtons-rings-section #nr-btn-zero {
+  background: #EDE7FF !important;
+  color: #4A3194 !important;
+  border-color: #D4C8FA !important;
+}
+body.light-mode #exp-newtons-rings-section small {
+  color: #4E4960 !important;
+}
+body.light-mode #exp-newtons-rings-section .nr-mission-reward {
+  color: #92400E !important;
+  background: #FEF3C7 !important;
+}
+body.light-mode #exp-newtons-rings-section #nr-btn-clear-obs {
+  color: #B91C1C !important;
+  background: #FEE2E2 !important;
+  border-color: #FCA5A5 !important;
+}
+
+/* Exp 14 / RTD Sensor */
+body.light-mode #exp-rtd-sensor-section .rtd-eyebrow,
+body.light-mode #exp-rtd-sensor-section #rtd-temp-slider-val,
+body.light-mode #exp-rtd-sensor-section #rtd-current-slider-val,
+body.light-mode #exp-rtd-sensor-section #rtd-obs-count-badge,
+body.light-mode #exp-rtd-sensor-section #rtd-kpi-tcr {
+  color: #0F766E !important;
+}
+body.light-mode #exp-rtd-sensor-section #rtd-kpi-error,
+body.light-mode #exp-rtd-sensor-section strong {
+  color: #242033 !important;
+}
+body.light-mode #exp-rtd-sensor-section .rtd-badge,
+body.light-mode #exp-rtd-sensor-section .rtd-mission-reward,
+body.light-mode #exp-rtd-sensor-section #rtd-missions-list span,
+body.light-mode #exp-rtd-sensor-section .rtd-status-pill {
+  color: #0F766E !important;
+  background-color: #CCFBF1 !important;
+}
+body.light-mode #exp-rtd-sensor-section [style*="#5eead4"],
+body.light-mode #exp-rtd-sensor-section [style*="#4ade80"],
+body.light-mode #exp-rtd-sensor-section [style*="#2dd4bf"],
+body.light-mode #exp-rtd-sensor-section [style*="94, 234, 212"],
+body.light-mode #exp-rtd-sensor-section [style*="74, 222, 128"] {
+  color: #0F766E !important;
+}
+body.light-mode #exp-rtd-sensor-section #rtd-btn-clear {
+  color: #B91C1C !important;
+  background: #FEE2E2 !important;
+  border-color: #FCA5A5 !important;
+}
+body.light-mode #exp-rtd-sensor-section #rtd-obs-empty,
+body.light-mode #exp-rtd-sensor-section #rtd-obs-empty strong {
+  color: #4E4960 !important;
+}
+
+/* Inline pale muted slate colors inside light-mode simulators */
+body.light-mode .exp-section-wrapper [style*="color: #94a3b8"],
+body.light-mode .exp-section-wrapper [style*="color:#94a3b8"],
+body.light-mode .exp-section-wrapper [style*="color: rgb(148, 163, 184)"] {
+  color: #4E4960 !important;
+}
+body.light-mode .exp-section-wrapper [style*="color: #cbd5e1"],
+body.light-mode .exp-section-wrapper [style*="color:#cbd5e1"] {
+  color: #242033 !important;
+}
+
+/* Explore Labs Hub modal updated cards */
+body.light-mode #explorer-modal .modal-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E8E3F8 !important;
+  color: #242033 !important;
+}
+
+body.light-mode #explorer-modal .hub-filter-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  margin-bottom: 18px !important;
+}
+
+body.light-mode #explorer-modal .cat-pill {
+  background: #F7F5FF !important;
+  color: #4E4960 !important;
+  border: 1px solid #DFD7F5 !important;
+  font-weight: 600 !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+
+body.light-mode #explorer-modal .cat-pill:hover {
+  background: #EDE7FF !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode #explorer-modal .cat-pill.active {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+  border-color: #7456C8 !important;
+}
+
+body.light-mode #explorer-modal .labs-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)) !important;
+  gap: 18px !important;
+  align-items: stretch !important;
+  padding: 4px 2px 12px !important;
+}
+
+/* Quiz XP Earned Pill & Detailed Right/Wrong Solution Card */
+body.light-mode .quiz-xp-earned-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #EDE7FF;
+  color: #5E43AA;
+  border: 1px solid #D4C8FA;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+body.light-mode #quiz-review-list .review-item {
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+}
+
+body.light-mode #quiz-review-list .review-q {
+  color: #242033 !important;
+  font-weight: 600 !important;
+}
+
+body.light-mode #quiz-review-list .review-exp {
+  background: #F7F5FF !important;
+  border: 1px solid #E4DEF6 !important;
+  color: #242033 !important;
+}
+
+body.light-mode #quiz-review-list .review-user-ans {
+  color: #065F46 !important;
+}
+
+body.light-mode #quiz-review-list .review-user-ans.wrong {
+  color: #B91C1C !important;
+}
+
+body.light-mode #quiz-review-list .review-correct-ans {
+  color: #047857 !important;
+}
+
+body.light-mode .graffiti-xp,
+body.light-mode .challenge-graffiti-xp {
+  color: #92400E !important;
+}
+
+/* Dual action buttons on experiment cards (Theory + Start Simulation) */
+body.light-mode .edu-catalog-footer.edu-dual-actions {
+  display: grid !important;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+body.light-mode .edu-catalog-footer.edu-dual-actions .edu-btn-card-theory {
+  background: #F7F5FF !important;
+  color: #5E43AA !important;
+  border: 1px solid #D4C8FA !important;
+  padding: 9px 10px !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+}
+
+body.light-mode .edu-catalog-footer.edu-dual-actions .edu-btn-card-theory:hover {
+  background: #EDE7FF !important;
+  border-color: #8B70D6 !important;
+}
+
+body.light-mode .edu-catalog-footer.edu-dual-actions .edu-btn-card {
+  padding: 9px 10px !important;
+  font-size: 0.82rem !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+}
+
+body.light-mode .review-solution-diag {
+  margin: 6px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #F7F5FF;
+  border: 1px solid #E4DEF6;
+  color: #242033;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+body.light-mode .review-item.is-correct .review-solution-diag {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #065F46;
+}
+
+body.light-mode .review-item.is-incorrect .review-solution-diag {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #7F1D1D;
+}
+
+/* Leaderboard All-Time Leadership Tiers & Weekly #1 Claim Banner */
+body.light-mode .lb-podium-leadership {
+  margin: 4px 0 2px;
+}
+
+body.light-mode .lb-leadership-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #EDE7FF;
+  color: #5E43AA;
+  border: 1px solid #D4C8FA;
+  margin-left: 6px;
+}
+
+body.light-mode .lb-leadership-pill.tier-gold {
+  background: #FEF3C7;
+  color: #92400E;
+  border-color: #F59E0B;
+}
+
+body.light-mode .lb-leadership-pill.tier-silver {
+  background: #E2E8F0;
+  color: #1E293B;
+  border-color: #CBD5E1;
+}
+
+body.light-mode .lb-weekly-claim-banner {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  color: #78350F;
+  font-size: 0.92rem;
+}
+
+/* ==========================================================================
+   10. AVISHKAR AUDIT: STANDALONE PAGES, CONTRAST, RESPONSIVE & ACCESSIBILITY
+   ========================================================================== */
+
+/* 10A. Standalone Pages (/terms, /privacy, /experiment/:id Lab Manual) Light Mode */
+body.light-mode .standalone-hero {
+  padding-top: 16px;
+}
+
+body.light-mode .standalone-brand-badge,
+body.light-mode .standalone-kicker {
+  background: #EDE7FF !important;
+  border: 1px solid #D7C9FA !important;
+  color: #5E43AA !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .standalone-title {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #242033 !important;
+  color: #242033 !important;
+  font-size: clamp(1.75rem, 3.5vw, 2.55rem) !important;
+}
+
+body.light-mode .standalone-lead,
+body.light-mode .exp-detail-subtitle {
+  color: #4E4960 !important;
+}
+
+body.light-mode .meta-chip,
+body.light-mode .detail-meta-tag {
+  background: #F7F5FF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #4E4960 !important;
+}
+
+body.light-mode .meta-chip strong,
+body.light-mode .detail-meta-tag strong {
+  color: #242033 !important;
+}
+
+body.light-mode .standalone-quick-index,
+body.light-mode .standalone-card,
+body.light-mode .manual-section,
+body.light-mode .pillar-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+  box-shadow: 0 4px 18px rgba(36, 32, 51, 0.04) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.light-mode .pillar-card:hover,
+body.light-mode .standalone-card:hover,
+body.light-mode .manual-section:hover {
+  border-color: #C9B9F5 !important;
+  box-shadow: 0 8px 24px rgba(139, 112, 214, 0.1) !important;
+}
+
+body.light-mode .pillar-card h3 {
+  color: #242033 !important;
+}
+
+body.light-mode .pillar-card p,
+body.light-mode .card-article-body p,
+body.light-mode .standalone-styled-list li,
+body.light-mode .manual-sec-content,
+body.light-mode .manual-ordered-list li,
+body.light-mode .manual-list li {
+  color: #3D3852 !important;
+}
+
+body.light-mode .standalone-styled-list li strong,
+body.light-mode .manual-ordered-list li strong,
+body.light-mode .manual-list li strong,
+body.light-mode .manual-section strong,
+body.light-mode .standalone-card strong {
+  color: #242033 !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .card-article-body code,
+body.light-mode .standalone-card code,
+body.light-mode .manual-section code,
+body.light-mode .of-formula-recap code {
+  background: #EDE7FF !important;
+  color: #4C3494 !important;
+  border: 1px solid #D7C9FA !important;
+  padding: 2px 7px !important;
+  border-radius: 5px !important;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+  font-weight: 600 !important;
+}
+
+body.light-mode .standalone-callout {
+  background: #F5F2FF !important;
+  border-left: 4px solid #8B70D6 !important;
+  border-top: 1px solid #E4DEF6 !important;
+  border-right: 1px solid #E4DEF6 !important;
+  border-bottom: 1px solid #E4DEF6 !important;
+  color: #242033 !important;
+}
+
+body.light-mode .standalone-callout strong {
+  color: #5E43AA !important;
+}
+
+body.light-mode .card-num-badge,
+body.light-mode .sec-number {
+  background: #EDE7FF !important;
+  border: 1px solid #D7C9FA !important;
+  color: #5E43AA !important;
+  padding: 4px 10px !important;
+  border-radius: 8px !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-size: 0.85rem !important;
+  height: fit-content !important;
+}
+
+body.light-mode .index-tag {
+  background: #F7F5FF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #4C3494 !important;
+  font-weight: 600 !important;
+}
+
+body.light-mode .index-tag:hover {
+  background: #EDE7FF !important;
+  border-color: #8B70D6 !important;
+  color: #3E287C !important;
+}
+
+body.light-mode .manual-sec-header {
+  border-bottom: 1px solid #ECE7FA !important;
+}
+
+body.light-mode .manual-sec-header h2,
+body.light-mode .card-article-body h2 {
+  color: #242033 !important;
+}
+
+body.light-mode .manual-formula-card {
+  background: #F7F5FF !important;
+  border: 1px solid #E4DEF6 !important;
+}
+
+body.light-mode .manual-formula-card .f-title {
+  color: #242033 !important;
+}
+
+body.light-mode .manual-formula-card .f-unit {
+  background: #EDE7FF !important;
+  border: 1px solid #D7C9FA !important;
+  color: #4C3494 !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .manual-formula-card .f-eq {
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+  color: #242033 !important;
+}
+
+body.light-mode .manual-formula-card .f-desc {
+  color: #4E4960 !important;
+}
+
+body.light-mode .btn-start-simulator {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 18px rgba(139, 112, 214, 0.28) !important;
+}
+
+body.light-mode .btn-start-simulator:hover {
+  background: #7659C6 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 22px rgba(118, 89, 198, 0.34) !important;
+  transform: translateY(-1px) !important;
+}
+
+body.light-mode .btn-secondary-back {
+  background: #FFFFFF !important;
+  border: 1px solid #DFD5FA !important;
+  color: #4C3494 !important;
+}
+
+body.light-mode .btn-secondary-back:hover {
+  background: #F7F5FF !important;
+  border-color: #8B70D6 !important;
+  color: #242033 !important;
+}
+
+body.light-mode .metric-box {
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+  box-shadow: 0 2px 10px rgba(36, 32, 51, 0.04) !important;
+}
+
+body.light-mode .metric-val {
+  color: #5E43AA !important;
+}
+
+body.light-mode .metric-lbl {
+  color: #4E4960 !important;
+}
+
+/* Lab Performance Report Modals & Optical Alert Modal Light Polish */
+body.light-mode .of-report-banner {
+  background: #F7F5FF !important;
+  border: 1px solid #E4DEF6 !important;
+  border-left: 4px solid #8B70D6 !important;
+  color: #242033 !important;
+}
+
+body.light-mode .of-report-banner h3,
+body.light-mode .of-rep-metric strong {
+  color: #242033 !important;
+}
+
+body.light-mode .of-report-banner p,
+body.light-mode .of-rep-metric span,
+body.light-mode .of-banner-sub {
+  color: #4E4960 !important;
+}
+
+body.light-mode .of-rep-metric,
+body.light-mode .of-formula-recap {
+  background: #F7F5FF !important;
+  border: 1px solid #E4DEF6 !important;
+  color: #242033 !important;
+}
+
+/* 10B. Mobile & Tablet Responsiveness Fixes (360px - 1024px) */
+body.light-mode .standalone-page-footer .footer-nav-group {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 6px 10px !important;
+  max-width: 100% !important;
+}
+
+@media (max-width: 768px) {
+  body.light-mode .formula-card-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  body.light-mode .manual-section,
+  body.light-mode .standalone-card {
+    padding: 1.25rem 1.1rem !important;
+  }
+
+  body.light-mode #exp-sandbox-section .shc-concave-btn,
+  body.light-mode #exp-sandbox-section .shc-btn-speed,
+  body.light-mode #exp-sandbox-section #btn-add-ball,
+  body.light-mode #exp-sandbox-section #btn-add-box,
+  body.light-mode #exp-sandbox-section #btn-add-platform,
+  body.light-mode #exp-sandbox-section .sandbox-obj-pill,
+  body.light-mode #exp-sandbox-section .sandbox-planet-presets button {
+    min-height: 36px !important;
+    padding: 7px 12px !important;
+  }
+
+  body.light-mode #exp-colour-sensor-section .cs-mystery-guess-btn,
+  body.light-mode #exp-colour-sensor-section .cs-filter-btn {
+    min-height: 36px !important;
+    padding: 7px 10px !important;
+  }
+}
+
+@media (max-width: 640px) {
+  body.light-mode .exp-page-cat-pills {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    max-width: 100% !important;
+  }
+
+  body.light-mode .exp-cat-pill {
+    min-height: 36px !important;
+    white-space: nowrap !important;
+    flex-shrink: 1 !important;
+  }
+
+  body.light-mode #exp-colour-sensor-section .cs-filter-buttons-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  body.light-mode #exp-colour-sensor-section .cs-filter-btn {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+/* 10C. Global Keyboard Accessibility (:focus-visible & Reduced Motion) */
+:is(button, a, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2.5px solid #5E43AA !important;
+  outline-offset: 2px !important;
+}
+
+/* 10D. Modal Z-Index, Legacy Blue/Amber Harmonization, FAB Clearance & Mobile Ribbons */
+body.light-mode .modal-overlay,
+body.light-mode .of-results-modal-overlay,
+body.light-mode #quiz-modal,
+body.light-mode #help-modal,
+body.light-mode #theory-modal,
+body.light-mode #profile-modal,
+body.light-mode #edit-profile-modal,
+body.light-mode #ai-copilot-modal,
+body.light-mode #explorer-modal,
+body.light-mode #optical-quiz-alert-modal,
+body.light-mode #hall-results-modal,
+body.light-mode #dg-results-modal,
+body.light-mode #cs-results-modal {
+  z-index: 100020 !important;
+}
+
+body.light-mode .exp-section-wrapper {
+  padding-bottom: 84px !important;
+}
+
+body.light-mode #exp-projectile-section .control-group {
+  padding: 10px 14px !important;
+  margin-bottom: 8px !important;
+}
+
+body.light-mode .toast,
+body.light-mode .toast-notification {
+  bottom: 68px !important;
+}
+
+body.light-mode #planck-amp-unit {
+  display: inline !important;
+  white-space: nowrap !important;
+}
+
+body.light-mode .graph-tab-btn.active,
+body.light-mode #diode-tab-graph-fwd.active,
+body.light-mode #diode-tab-graph-rev.active {
+  background: #EDE7FF !important;
+  border-color: #8B70D6 !important;
+  color: #5E43AA !important;
+  font-weight: 700 !important;
+}
+
+body.light-mode .quiz-title,
+body.light-mode .modal-card h2,
+body.light-mode .modal-card h3,
+body.light-mode .help-modal-card h2 {
+  text-shadow: none !important;
+}
+
+body.light-mode .modal-card-quiz {
+  padding: 20px 24px !important;
+  gap: 10px !important;
+}
+
+body.light-mode .quiz-focus-banner {
+  padding: 8px 12px !important;
+  margin: 4px 0 !important;
+}
+
+body.light-mode .help-step-badge {
+  background: #8B70D6 !important;
+  color: #FFFFFF !important;
+}
+
+body.light-mode .btn-help-start-tour {
+  background: #EDE7FF !important;
+  border: 1px solid #D7C9FA !important;
+  color: #5E43AA !important;
+}
+
+body.light-mode .btn-help-start-tour:hover {
+  background: #8B70D6 !important;
+  border-color: #8B70D6 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 14px rgba(139, 112, 214, 0.25) !important;
+}
+
+body.light-mode .help-step-item,
+body.light-mode .help-ui-item,
+body.light-mode .help-card-inner,
+body.light-mode .badge-item-card,
+body.light-mode .formula-card {
+  background: #F7F5FF !important;
+  background-image: none !important;
+  border: 1px solid #E4DEF6 !important;
+}
+
+body.light-mode .help-step-item h5,
+body.light-mode .help-ui-label,
+body.light-mode .help-card-inner-header h5 {
+  color: #242033 !important;
+}
+
+body.light-mode .help-step-item p,
+body.light-mode .help-ui-desc,
+body.light-mode .help-card-inner p {
+  color: #4E4960 !important;
+}
+
+body.light-mode .help-step-item code,
+body.light-mode .help-card-inner code,
+body.light-mode .badges-progress-pill,
+body.light-mode .badge-card-icon {
+  background: #EDE7FF !important;
+  color: #4C3494 !important;
+  border: 1px solid #D7C9FA !important;
+}
+
+body.light-mode .formula-latex {
+  background: #FFFFFF !important;
+  border: 1px solid #E4DEF6 !important;
+  padding: 10px 14px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  box-shadow: none !important;
+}
+
+body.light-mode .formula-latex .katex,
+body.light-mode .f-eq .katex,
+body.light-mode .math-callout .katex {
+  color: #4C3494 !important;
+}
+
+body.light-mode .formula-label,
+body.light-mode .theory-card-header a {
+  color: #5E43AA !important;
+}
+
+body.light-mode .standalone-nav-links {
+  align-items: center !important;
+}
+
+body.light-mode .standalone-navbar .standalone-link-btn,
+body.light-mode .standalone-navbar .standalone-btn-back {
+  height: auto !important;
+  min-height: 36px !important;
+  align-items: center !important;
+  padding: 7px 14px !important;
+}
+
+@media (max-width: 768px) {
+  body.light-mode .cs-procedure-ribbon,
+  body.light-mode .of-procedure-ribbon,
+  body.light-mode .pof-procedure-ribbon {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    justify-content: flex-start !important;
+    padding: 10px 12px !important;
+  }
+
+  body.light-mode .cs-proc-step,
+  body.light-mode .of-proc-step {
+    flex: 1 1 135px !important;
+    min-width: 0 !important;
+  }
+
+  body.light-mode .cs-procedure-ribbon .proc-arrow,
+  body.light-mode .of-procedure-ribbon .proc-arrow,
+  body.light-mode .pof-procedure-ribbon .proc-arrow {
+    display: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  body.light-mode .ai-fab-btn {
+    width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+    bottom: 14px !important;
+    right: 14px !important;
+  }
+
+  body.light-mode .ai-fab-btn .fab-label {
+    display: none !important;
+  }
+
+  body.light-mode .cs-bench-hud-pill,
+  body.light-mode .of-bench-hud-pill {
+    font-size: 0.68rem !important;
+    padding: 4px 8px !important;
+    max-width: 175px !important;
+    line-height: 1.25 !important;
+  }
+
+  body.light-mode .edu-footer a,
+  body.light-mode .edu-footer-btn,
+  body.light-mode .standalone-page-footer a {
+    min-height: 36px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 4px 6px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  .kicker-pulse,
+  .ai-pulse-ring,
+  .btn-start-simulator,
+  .pillar-card,
+  .edu-catalog-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ==========================================================================
+   11. OPTICAL FIBRE NUMERICAL APERTURE (NA) UPGRADE STYLES
+   ========================================================================== */
+body.light-mode #exp-optical-section .of-playback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-top: 10px;
+  background: #F7F5FF;
+  border: 1px solid #E4DEF6;
+  border-radius: 12px;
+}
+
+body.light-mode #exp-optical-section .of-playback-btns,
+body.light-mode #exp-optical-section .of-playback-meta,
+body.light-mode #exp-optical-section .of-wl-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+body.light-mode #exp-optical-section .of-play-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #DFD5FA;
+  background: #FFFFFF;
+  color: #242033;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body.light-mode #exp-optical-section .of-play-btn:hover,
+body.light-mode #exp-optical-section .of-play-btn.active {
+  background: #EDE7FF;
+  border-color: #8B70D6;
+  color: #5E43AA;
+}
+
+body.light-mode #exp-optical-section .of-play-btn.is-primary {
+  background: #8B70D6;
+  border-color: #8B70D6;
+  color: #FFFFFF;
+}
+
+body.light-mode #exp-optical-section .of-play-btn.is-danger {
+  color: #B91C1C;
+  border-color: #FECACA;
+}
+
+body.light-mode #exp-optical-section .of-play-status-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+body.light-mode #exp-optical-section .of-play-status-pill.is-running {
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #A7F3D0;
+}
+
+body.light-mode #exp-optical-section .of-play-status-pill.is-paused {
+  background: #F3F4F6;
+  color: #4E4960;
+  border: 1px solid #D1D5DB;
+}
+
+body.light-mode #exp-optical-section .of-play-status-pill.is-error {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+body.light-mode #exp-optical-section .of-physics-status-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+body.light-mode #exp-optical-section .of-status-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #F7F5FF;
+  border: 1px solid #E4DEF6;
+  font-size: 0.82rem;
+}
+
+body.light-mode #exp-optical-section .of-status-chip.is-ok {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #065F46;
+}
+
+body.light-mode #exp-optical-section .of-status-chip.is-bad {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+
+body.light-mode #exp-optical-section .of-param-group {
+  padding: 10px 12px !important;
+  margin-bottom: 8px !important;
+}
+
+body.light-mode #exp-optical-section .of-num-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+body.light-mode #exp-optical-section .of-num-input {
+  width: 78px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid #D7C9FA;
+  background: #FFFFFF;
+  color: #242033;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+body.light-mode #exp-optical-section .of-unit-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #5E43AA;
+}
+
+body.light-mode #exp-optical-section .of-medium-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+body.light-mode #exp-optical-section .of-medium-btn {
+  flex: 1 1 82px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #E2DCF5;
+  background: #FFFFFF;
+  color: #242033;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body.light-mode #exp-optical-section .of-medium-btn.active,
+body.light-mode #exp-optical-section .of-medium-btn:hover {
+  background: #EDE7FF;
+  border-color: #8B70D6;
+  color: #5E43AA;
+}
+
+body.light-mode #exp-optical-section .of-validation-banner {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+body.light-mode #exp-optical-section .of-validation-banner.is-error {
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  color: #991B1B;
+}
+
+body.light-mode #exp-optical-section .of-validation-banner.is-warning {
+  background: #FFFBEB;
+  border: 1px solid #FCD34D;
+  color: #92400E;
+}
+
+body.light-mode #exp-optical-section .of-screen-compact {
+  margin-top: 8px;
+  margin-bottom: 10px;
+}
+
+body.light-mode #exp-optical-section .of-results-grid-5 {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+body.light-mode #exp-optical-section .of-secondary-metrics-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+body.light-mode #exp-optical-section .of-sec-pill {
+  flex: 1 1 135px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E8E3F8;
+  font-size: 0.8rem;
+  color: #4E4960;
+}
+
+body.light-mode #exp-optical-section .of-sec-pill strong {
+  color: #242033;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+body.light-mode #exp-optical-section .of-manual-accordion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+body.light-mode #exp-optical-section .of-manual-block {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #F7F5FF;
+  border: 1px solid #E4DEF6;
+  color: #3D3852;
+  font-size: 0.87rem;
+  line-height: 1.55;
+}
+
+body.light-mode #exp-optical-section .of-manual-block h4 {
+  margin: 0 0 8px;
+  color: #242033;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+body.light-mode #exp-optical-section .of-manual-block ul,
+body.light-mode #exp-optical-section .of-manual-block ol {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+body.light-mode #exp-optical-section .of-calc-pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  border: 1px solid #DFD5FA;
+  color: #242033;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 1120px) {
+  body.light-mode #exp-optical-section .of-results-grid-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  body.light-mode #exp-optical-section .of-physics-status-strip,
+  body.light-mode #exp-optical-section .of-manual-accordion-grid,
+  body.light-mode #exp-optical-section .of-results-grid-5 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+
+

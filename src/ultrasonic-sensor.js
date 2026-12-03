@@ -330,6 +330,14 @@ export function createUltrasonicSensorExperiment(callbacks = {}) {
     updateCalibrationHud();
     checkChallenges();
 
+    onExperimentRecorded?.("ultrasonic-sensor", {
+      experimentName: "Ultrasonic Distance Sensor (UDM)",
+      completed: true,
+      trial: state.observations.length,
+      refDistCm: currentRef,
+      measDistCm: meas
+    });
+
     showToast?.(`Logged Target d = ${currentRef.toFixed(1)} cm (t = ${tof.toFixed(1)} µs)`);
   }
 
@@ -488,6 +496,7 @@ export function createUltrasonicSensorExperiment(callbacks = {}) {
     a.download = `Ultrasonic_Sensor_Calibration_${state.temperatureC}C.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
     showToast?.("Exported ultrasonic calibration dataset to CSV.");
   }
 

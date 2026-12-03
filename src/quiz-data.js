@@ -10786,6 +10786,28 @@ export function generateRandom10QuestionQuiz(expId = "projectile") {
   };
 }
 
+// Exact 10-question quiz XP reward schedule
+export const QUIZ_XP_REWARD_TABLE = Object.freeze({
+  0: 0,
+  1: 0,
+  2: 0,
+  3: 10,
+  4: 15,
+  5: 20,
+  6: 25,
+  7: 30,
+  8: 35,
+  9: 40,
+  10: 50
+});
+
+export function calculateQuizXpReward(score, total = 10) {
+  const safeTotal = Math.max(1, Math.floor(Number(total) || 10));
+  const clamped = Math.max(0, Math.min(safeTotal, Math.floor(Number(score) || 0)));
+  const scaledOutOf10 = safeTotal === 10 ? clamped : Math.round((clamped / safeTotal) * 10);
+  return QUIZ_XP_REWARD_TABLE[Math.max(0, Math.min(10, scaledOutOf10))] ?? 0;
+}
+
 // Backward-compatible default export
 export const QUIZ_DATA = {
   experiment: "2D Projectile Kinematics & Lab Mastery",

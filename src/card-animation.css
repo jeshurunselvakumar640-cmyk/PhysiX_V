@@ -1,5 +1,5 @@
-/* ==========================================================================
-   PhysiX — Cinematic Sideways Experiment Card Entrance System
+﻿/* ==========================================================================
+   PhysiX â€” Cinematic Sideways Experiment Card Entrance System
    Inspired by ProjectCard: Alternating horizontal slide, blur-to-clear,
    subtle vertical drift, and independent lift & scale interactions.
    ========================================================================== */
@@ -103,7 +103,7 @@
 }
 
 /* ==========================================================================
-   EXPLORE LABS HUB MODAL — RESTORE AUTHENTIC LAYOUT & POSITIONING
+   EXPLORE LABS HUB MODAL â€” RESTORE AUTHENTIC LAYOUT & POSITIONING
    Protects the modal cards from horizontal entrance transforms and displacement.
    ========================================================================== */
 #explorer-modal .labs-grid {
@@ -199,7 +199,7 @@
 #explorer-modal .labs-grid .lab-card .card-desc {
   font-size: 13px !important;
   line-height: 1.5 !important;
-  color: #94a3b8 !important;
+  color: #0f172a !important;
   display: -webkit-box !important;
   -webkit-line-clamp: 3 !important;
   -webkit-box-orient: vertical !important;
@@ -287,7 +287,7 @@
 .lab-card .card-desc {
   font-size: 0.88rem !important;
   line-height: 1.55 !important;
-  color: #94a3b8 !important;
+  color: #0f172a !important;
   margin-bottom: 16px !important;
   display: -webkit-box !important;
   -webkit-line-clamp: 3 !important;
@@ -331,7 +331,7 @@ body.light-mode .exp-page-grid .lab-card.card-in-view:hover {
 
 [data-theme="light"] .lab-card .card-desc,
 body.light-mode .lab-card .card-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 /* Responsive Grid Breakpoints */
@@ -371,3 +371,4 @@ body.light-mode .lab-card .card-desc {
     transform: none !important;
   }
 }
+

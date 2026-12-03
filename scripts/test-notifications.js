@@ -267,4 +267,24 @@ describe("Streak Reminder Push Notification System (Unit Tests & Behavioral Vali
       assert.match(fbContent, /\bgetDoc\b/);
     });
   });
+
+  describe("Registration Safety & Diagnostics", () => {
+    test("getVapidKey normalizes string trimming and handles outer quotes safely", async () => {
+      const { getVapidKey } = await import("../src/notifications.js");
+      const key = getVapidKey();
+      assert.ok(!key.startsWith('"'));
+      assert.ok(!key.endsWith('"'));
+      assert.ok(!key.startsWith("'"));
+      assert.ok(!key.endsWith("'"));
+      assert.equal(key, key.trim());
+    });
+
+    test("enableStreakReminders returns structured diagnostic error for unsupported environments", async () => {
+      const { enableStreakReminders } = await import("../src/notifications.js");
+      const res = await enableStreakReminders();
+      assert.equal(res.success, false);
+      assert.ok(["unsupported", "unauthenticated", "offline"].includes(res.reason));
+      assert.equal(typeof res.error, "string");
+    });
+  });
 });

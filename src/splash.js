@@ -11,6 +11,7 @@
 export function initSplashScreen(onComplete) {
   const splashEl = document.getElementById("physix-splash");
   if (!splashEl) {
+    document.body.classList.add("physix-loaded");
     if (typeof onComplete === "function") onComplete();
     return;
   }

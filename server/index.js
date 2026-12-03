@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import path from "path";
@@ -10,6 +11,8 @@ import kinematicsRouter from "./routes/kinematics.js";
 import badgesRouter from "./routes/badges.js";
 import aiRouter from "./routes/ai.js";
 import cronRouter from "./routes/cron.js";
+import leaderboardRouter from "./routes/leaderboard.js";
+import dailyLeaderboardRouter from "./routes/dailyLeaderboard.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,6 +52,8 @@ app.use("/api/kinematics", kinematicsRouter);
 app.use("/api/badges", badgesRouter);
 app.use("/api/ai", aiRouter);
 app.use("/api/cron", cronRouter);
+app.use("/api/leaderboard", leaderboardRouter);
+app.use("/api/daily-leaderboard", dailyLeaderboardRouter);
 
 // Serve frontend static build files if dist exists (production mode)
 const distPath = path.join(__dirname, "..", "dist");

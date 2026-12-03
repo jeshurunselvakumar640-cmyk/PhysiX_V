@@ -1482,6 +1482,16 @@ export function createPofAttenuationExperiment(callbacks = {}) {
       awardChallenge("pof-chal-multi");
     }
 
+    if (typeof onExperimentRecorded === "function") {
+      onExperimentRecorded("pof-attenuation", {
+        experimentName: "Plastic Optical Fiber Attenuation",
+        completed: true,
+        trial: sNo,
+        fiberLengthM: state.fiberLengthM,
+        alphaDbPerKm: obs.alpha
+      });
+    }
+
     renderObservationTable();
     renderTelemetryGraph();
   }

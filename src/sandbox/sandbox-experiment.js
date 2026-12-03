@@ -8,7 +8,8 @@ import { PhysicsWorld, PhysicsObject } from "./physics-engine.js";
 import { SandboxGraphs } from "./sandbox-graphs.js";
 
 export function createPhysicsSandboxExperiment(callbacks = {}) {
-  const { showToast, onXpAwarded, unlockBadge, isUserAuthenticated, openLoginModal, onChallengeCompleted } = callbacks;
+  const { showToast, onXpAwarded, unlockBadge, isUserAuthenticated, openLoginModal, onChallengeCompleted, onExperimentRecorded } = callbacks;
+  let hasRecordedRun = false;
 
   // Sandbox State
   const state = {
@@ -61,6 +62,26 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
   let canvas = null;
   let ctx = null;
   let graphsCanvas = null;
+
+  // RoundRect Polyfill for cross-browser compatibility
+  function roundRectPolyfill(ctx, x, y, width, height, radius) {
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(x, y, width, height, radius);
+      return;
+    }
+    const r = Array.isArray(radius) ? radius : [radius, radius, radius, radius];
+    ctx.beginPath();
+    ctx.moveTo(x + r[0], y);
+    ctx.lineTo(x + width - r[1], y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r[1]);
+    ctx.lineTo(x + width, y + height - r[2]);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r[2], y + height);
+    ctx.lineTo(x + r[3], y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r[3]);
+    ctx.lineTo(x, y + r[0]);
+    ctx.quadraticCurveTo(x, y, x + r[0], y);
+    ctx.closePath();
+  }
 
   /**
    * Tactile Audio Feedback Synthesizer for Realistic Hardware Console
@@ -390,6 +411,13 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       if (runIcon) runIcon.innerHTML = `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
       lastTimestamp = performance.now();
       startLoop();
+      if (!hasRecordedRun) {
+        hasRecordedRun = true;
+        onExperimentRecorded?.("sandbox", {
+          experimentName: "Physics Sandbox",
+          completed: true
+        });
+      }
       if (showToast) showToast("Simulation Running ▶");
     } else {
       btnRunPause?.classList.remove("btn-active-run");
@@ -1035,66 +1063,54 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
 
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
 
-    // 1. Canvas Background with Atmospheric Vignette
-    const bgGrad = ctx.createRadialGradient(w / 2, h * 0.4, 40, w / 2, h * 0.5, w * 0.7);
+    // ========================================
+    // 1. SIMPLE BACKGROUND
+    // ========================================
+    
+    // Simple gradient background
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
     if (isLight) {
-      bgGrad.addColorStop(0, "#ffffff");
-      bgGrad.addColorStop(0.55, "#f0f9ff");
-      bgGrad.addColorStop(1, "#e0f2fe");
+      bgGrad.addColorStop(0, "#f0f4f8");
+      bgGrad.addColorStop(1, "#e2e8f0");
     } else {
-      bgGrad.addColorStop(0, "#08122c");
-      bgGrad.addColorStop(0.55, "#040816");
-      bgGrad.addColorStop(1, "#020309");
+      bgGrad.addColorStop(0, "#0f172a");
+      bgGrad.addColorStop(1, "#1e293b");
     }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Coordinate Grid & Measurement Markings (1m and 5m lines)
-    ctx.strokeStyle = isLight ? "rgba(14, 165, 233, 0.16)" : "rgba(56, 189, 248, 0.08)";
+    // Subtle grid pattern
+    ctx.strokeStyle = isLight ? "rgba(100, 116, 139, 0.08)" : "rgba(100, 116, 139, 0.12)";
     ctx.lineWidth = 1;
-    ctx.setLineDash([2, 4]);
-
-    for (let m = 1; m < state.worldWidthMeters; m++) {
-      const { cx } = worldToCanvas(m, 0);
+    for (let x = 40; x < w; x += 60) {
       ctx.beginPath();
-      ctx.moveTo(cx, 0);
-      ctx.lineTo(cx, h);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 40; y < h; y += 60) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
       ctx.stroke();
     }
 
-    for (let m = 1; m < state.worldHeightMeters; m++) {
-      const { cy } = worldToCanvas(0, m);
-      ctx.beginPath();
-      ctx.moveTo(0, cy);
-      ctx.lineTo(w, cy);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-
-    // Major 5m Axis Markers
-    ctx.fillStyle = isLight ? "rgba(2, 132, 199, 0.75)" : "rgba(125, 211, 252, 0.4)";
-    ctx.font = "10px 'JetBrains Mono', monospace";
-    ctx.textAlign = "left";
-    for (let m = 0; m <= state.worldWidthMeters; m += 2) {
-      const { cx, cy } = worldToCanvas(m, 0.15);
-      ctx.fillText(`${m}m`, cx + 3, cy - 2);
-    }
-    for (let m = 2; m <= state.worldHeightMeters; m += 2) {
-      const { cx, cy } = worldToCanvas(0.15, m);
-      ctx.fillText(`${m}m`, cx + 3, cy - 3);
-    }
-
-    // 3. Render Objects
+    // ========================================
+    // 2. RENDER OBJECTS (Realistic Physics Bodies)
+    // ========================================
     for (let i = 0; i < world.objects.length; i++) {
       const obj = world.objects[i];
       renderObject(obj);
     }
 
-    // 4. Render Active Simulation Banner Overlays
+    // ========================================
+    // 3. Render Active Simulation Banner Overlays
+    // ========================================
     renderCanvasHUD(w, h);
   }
 
   function renderObject(obj) {
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
     const { cx, cy } = worldToCanvas(obj.x, obj.y);
     const isSelected = (obj.id === state.selectedObjectId);
 
@@ -1103,40 +1119,102 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     if (obj.type === "ball") {
       const rPx = obj.radius * state.scale;
 
-      // Drop Shadow
-      ctx.shadowColor = obj.color;
-      ctx.shadowBlur = isSelected ? 22 : 10;
+      // Drop Shadow on table
+      ctx.shadowColor = "rgba(0,0,0,0.4)";
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
 
-      // Ball Radial 3D Sphere Gradient
+      // Ball Radial 3D Sphere Gradient - realistic material
       const sphereGrad = ctx.createRadialGradient(
-        cx - rPx * 0.35, cy - rPx * 0.35, rPx * 0.1,
+        cx - rPx * 0.3, cy - rPx * 0.3, rPx * 0.1,
         cx, cy, rPx
       );
-      sphereGrad.addColorStop(0, "#ffffff");
-      sphereGrad.addColorStop(0.3, obj.color);
-      sphereGrad.addColorStop(1, "#030712");
+      
+      // Determine material color based on object color
+      if (obj.color === "#00f0ff" || obj.color.includes("00f0ff")) {
+        // Glass/marble ball
+        sphereGrad.addColorStop(0, "#ffffff");
+        sphereGrad.addColorStop(0.2, "#80f5ff");
+        sphereGrad.addColorStop(0.5, "#00d0e8");
+        sphereGrad.addColorStop(0.8, "#0090a8");
+        sphereGrad.addColorStop(1, "#005068");
+      } else if (obj.color === "#ffaa00" || obj.color.includes("ffaa00")) {
+        // Amber/gold ball
+        sphereGrad.addColorStop(0, "#fff3b0");
+        sphereGrad.addColorStop(0.2, "#ffdd60");
+        sphereGrad.addColorStop(0.5, "#ffaa00");
+        sphereGrad.addColorStop(0.8, "#cc7700");
+        sphereGrad.addColorStop(1, "#884400");
+      } else if (obj.color === "#a855f7" || obj.color.includes("a855f7")) {
+        // Amethyst ball
+        sphereGrad.addColorStop(0, "#f0e0ff");
+        sphereGrad.addColorStop(0.2, "#d8b4ff");
+        sphereGrad.addColorStop(0.5, "#a855f7");
+        sphereGrad.addColorStop(0.8, "#7828c0");
+        sphereGrad.addColorStop(1, "#4a1078");
+      } else if (obj.color === "#10e7a8" || obj.color.includes("10e7a8")) {
+        // Emerald ball
+        sphereGrad.addColorStop(0, "#e0fff8");
+        sphereGrad.addColorStop(0.2, "#80fff0");
+        sphereGrad.addColorStop(0.5, "#10e7a8");
+        sphereGrad.addColorStop(0.8, "#08a878");
+        sphereGrad.addColorStop(1, "#046848");
+      } else if (obj.color === "#f43f5e" || obj.color.includes("f43f5e")) {
+        // Ruby ball
+        sphereGrad.addColorStop(0, "#ffe0e5");
+        sphereGrad.addColorStop(0.2, "#ff8090");
+        sphereGrad.addColorStop(0.5, "#f43f5e");
+        sphereGrad.addColorStop(0.8, "#b82038");
+        sphereGrad.addColorStop(1, "#781020");
+      } else {
+        // Default cyan
+        sphereGrad.addColorStop(0, "#ffffff");
+        sphereGrad.addColorStop(0.2, "#80f5ff");
+        sphereGrad.addColorStop(0.5, "#00d0e8");
+        sphereGrad.addColorStop(0.8, "#0090a8");
+        sphereGrad.addColorStop(1, "#005068");
+      }
 
       ctx.fillStyle = sphereGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
       ctx.fill();
 
+      // Specular highlight
+      const highlightGrad = ctx.createRadialGradient(
+        cx - rPx * 0.4, cy - rPx * 0.4, 2,
+        cx - rPx * 0.35, cy - rPx * 0.35, rPx * 0.4
+      );
+      highlightGrad.addColorStop(0, "rgba(255,255,255,0.9)");
+      highlightGrad.addColorStop(0.5, "rgba(255,255,255,0.3)");
+      highlightGrad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = highlightGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      ctx.fill();
+
       // Border Rim
-      ctx.strokeStyle = isSelected ? "#ffffff" : obj.color;
-      ctx.lineWidth = isSelected ? 2.5 : 1.5;
-      ctx.stroke();
+      ctx.strokeStyle = isSelected ? "#ffffff" : (isLight ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.2)");
+      ctx.lineWidth = isSelected ? 3 : 1.5;
       ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      ctx.stroke();
 
       // Selection Halo Brackets
       if (isSelected) {
-        drawSelectionReticle(cx, cy, rPx + 7, rPx + 7);
+        drawSelectionReticle(cx, cy, rPx + 8, rPx + 8);
       }
 
       // Mass label
       ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "rgba(0,0,0,0.8)";
+      ctx.lineWidth = 3;
       ctx.font = "bold 11px 'Space Grotesk', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      ctx.strokeText(`${obj.mass.toFixed(1)}kg`, cx, cy);
       ctx.fillText(`${obj.mass.toFixed(1)}kg`, cx, cy);
 
     } else if (obj.type === "box") {
@@ -1145,27 +1223,82 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       const xLeft = cx - wPx / 2;
       const yTop = cy - hPx / 2;
 
-      ctx.shadowColor = obj.color;
-      ctx.shadowBlur = isSelected ? 20 : 8;
+      // Drop Shadow on table
+      ctx.shadowColor = "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 6;
 
-      // Box Linear Metal Gradient
+      // Wooden crate texture
       const boxGrad = ctx.createLinearGradient(xLeft, yTop, xLeft + wPx, yTop + hPx);
-      boxGrad.addColorStop(0, obj.color);
-      boxGrad.addColorStop(0.5, "rgba(20, 28, 50, 0.95)");
-      boxGrad.addColorStop(1, "#050914");
+      if (obj.color === "#00f0ff" || obj.color.includes("00f0ff")) {
+        boxGrad.addColorStop(0, "#2a6b7a");
+        boxGrad.addColorStop(0.5, "#1a4a58");
+        boxGrad.addColorStop(1, "#0d2d35");
+      } else if (obj.color === "#ffaa00" || obj.color.includes("ffaa00")) {
+        boxGrad.addColorStop(0, "#8b6b1a");
+        boxGrad.addColorStop(0.5, "#6b5010");
+        boxGrad.addColorStop(1, "#4a3508");
+      } else if (obj.color === "#a855f7" || obj.color.includes("a855f7")) {
+        boxGrad.addColorStop(0, "#5a2a8a");
+        boxGrad.addColorStop(0.5, "#401a60");
+        boxGrad.addColorStop(1, "#280d3d");
+      } else if (obj.color === "#10e7a8" || obj.color.includes("10e7a8")) {
+        boxGrad.addColorStop(0, "#0a7a5a");
+        boxGrad.addColorStop(0.5, "#06583e");
+        boxGrad.addColorStop(1, "#033020");
+      } else if (obj.color === "#f43f5e" || obj.color.includes("f43f5e")) {
+        boxGrad.addColorStop(0, "#8a1f30");
+        boxGrad.addColorStop(0.5, "#601522");
+        boxGrad.addColorStop(1, "#3d0d15");
+      } else {
+        boxGrad.addColorStop(0, "#2a6b7a");
+        boxGrad.addColorStop(0.5, "#1a4a58");
+        boxGrad.addColorStop(1, "#0d2d35");
+      }
 
       ctx.fillStyle = boxGrad;
       ctx.beginPath();
-      ctx.roundRect(xLeft, yTop, wPx, hPx, 8);
+      const cornerRadius = 6;
+      ctx.roundRect(xLeft, yTop, wPx, hPx, cornerRadius);
       ctx.fill();
 
-      ctx.strokeStyle = isSelected ? "#ffffff" : obj.color;
-      ctx.lineWidth = isSelected ? 2.5 : 1.5;
-      ctx.stroke();
+      // Wood grain lines
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const gy = yTop + (hPx / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(xLeft + 4, gy);
+        ctx.lineTo(xLeft + wPx - 4, gy);
+        ctx.stroke();
+      }
+
+      // Metal corner brackets
+      ctx.fillStyle = "#374151";
+      const bracketSize = 8;
+      // Top-left
+      ctx.fillRect(xLeft - 1, yTop - 1, bracketSize, 3);
+      ctx.fillRect(xLeft - 1, yTop - 1, 3, bracketSize);
+      // Top-right
+      ctx.fillRect(xLeft + wPx - bracketSize + 1, yTop - 1, bracketSize, 3);
+      ctx.fillRect(xLeft + wPx - 3, yTop - 1, 3, bracketSize);
+      // Bottom-left
+      ctx.fillRect(xLeft - 1, yTop + hPx - 2, bracketSize, 3);
+      ctx.fillRect(xLeft - 1, yTop + hPx - bracketSize, 3, bracketSize);
+      // Bottom-right
+      ctx.fillRect(xLeft + wPx - bracketSize + 1, yTop + hPx - 2, bracketSize, 3);
+      ctx.fillRect(xLeft + wPx - 3, yTop + hPx - bracketSize, 3, bracketSize);
+
+      ctx.strokeStyle = isSelected ? "#ffffff" : (isLight ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.15)");
+      ctx.lineWidth = isSelected ? 3 : 1.5;
       ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.beginPath();
+      ctx.roundRect(xLeft, yTop, wPx, hPx, cornerRadius);
+      ctx.stroke();
 
       // Center crosshair
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(cx - 8, cy); ctx.lineTo(cx + 8, cy);
@@ -1174,14 +1307,17 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
 
       // Selection Halo
       if (isSelected) {
-        drawSelectionReticle(cx, cy, wPx / 2 + 7, hPx / 2 + 7);
+        drawSelectionReticle(cx, cy, wPx / 2 + 8, hPx / 2 + 8);
       }
 
       // Mass Label
       ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "rgba(0,0,0,0.8)";
+      ctx.lineWidth = 3;
       ctx.font = "bold 11px 'Space Grotesk', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      ctx.strokeText(`${obj.mass.toFixed(1)}kg`, cx, cy);
       ctx.fillText(`${obj.mass.toFixed(1)}kg`, cx, cy);
 
     } else if (obj.type === "platform") {
@@ -1190,36 +1326,62 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       const xLeft = cx - wPx / 2;
       const yTop = cy - hPx / 2;
 
-      // Static Platform Steel Body
-      const platGrad = ctx.createLinearGradient(xLeft, yTop, xLeft, yTop + hPx);
-      platGrad.addColorStop(0, "#475569");
-      platGrad.addColorStop(0.3, "#1e293b");
-      platGrad.addColorStop(1, "#0f172a");
+      // Wooden Table Surface
+      const woodGrad = ctx.createLinearGradient(xLeft, yTop, xLeft, yTop + hPx);
+      if (isLight) {
+        woodGrad.addColorStop(0, "#a0855a");
+        woodGrad.addColorStop(0.2, "#8b7355");
+        woodGrad.addColorStop(0.5, "#6d5a3f");
+        woodGrad.addColorStop(0.8, "#5a4830");
+        woodGrad.addColorStop(1, "#4a3c26");
+      } else {
+        woodGrad.addColorStop(0, "#5a4830");
+        woodGrad.addColorStop(0.2, "#4a3c26");
+        woodGrad.addColorStop(0.5, "#3d301e");
+        woodGrad.addColorStop(0.8, "#2e2417");
+        woodGrad.addColorStop(1, "#1f180f");
+      }
 
-      ctx.fillStyle = platGrad;
+      ctx.fillStyle = woodGrad;
       ctx.beginPath();
-      ctx.roundRect(xLeft, yTop, wPx, hPx, 6);
+      roundRectPolyfill(ctx, xLeft, yTop, wPx, hPx, 4);
       ctx.fill();
 
-      // Anchor Diagonal Hatching Pattern
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.2)";
-      ctx.lineWidth = 1.5;
-      for (let x = xLeft; x < xLeft + wPx; x += 16) {
+      // Wood grain texture
+      ctx.strokeStyle = isLight ? "rgba(139, 115, 85, 0.3)" : "rgba(139, 115, 85, 0.4)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < Math.max(1, Math.floor(hPx / 15)); i++) {
+        const y = yTop + i * 15 + (Math.sin(i * 0.8) * 3);
         ctx.beginPath();
-        ctx.moveTo(x, yTop + hPx);
-        ctx.lineTo(Math.min(xLeft + wPx, x + 12), yTop);
+        ctx.moveTo(xLeft, y);
+        for (let x = xLeft; x < xLeft + wPx; x += 20) {
+          ctx.lineTo(x, y + Math.sin(x * 0.015 + i) * 2);
+        }
+        ctx.lineTo(xLeft + wPx, y);
         ctx.stroke();
       }
 
-      ctx.strokeStyle = isSelected ? "#00f0ff" : "rgba(100, 116, 139, 0.8)";
-      ctx.lineWidth = isSelected ? 2 : 1;
+      // Table edge highlight
+      ctx.strokeStyle = isLight ? "rgba(180, 155, 120, 0.6)" : "rgba(180, 155, 120, 0.4)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xLeft, yTop);
+      ctx.lineTo(xLeft + wPx, yTop);
       ctx.stroke();
 
-      // Static Anchor Tag
-      ctx.fillStyle = "rgba(148, 163, 184, 0.7)";
+      ctx.strokeStyle = isSelected ? "#00f0ff" : (isLight ? "rgba(100, 116, 139, 0.5)" : "rgba(148, 163, 184, 0.4)");
+      ctx.lineWidth = isSelected ? 2 : 1;
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.beginPath();
+      roundRectPolyfill(ctx, xLeft, yTop, wPx, hPx, 4);
+      ctx.stroke();
+
+      // Static Table Tag
+      ctx.fillStyle = isLight ? "rgba(74, 60, 38, 0.8)" : "rgba(180, 155, 120, 0.6)";
       ctx.font = "9px 'JetBrains Mono', monospace";
       ctx.textAlign = "center";
-      ctx.fillText("ANCHOR [STATIC]", cx, cy + 3);
+      ctx.fillText("TABLE [STATIC]", cx, cy + 3);
 
       if (isSelected) {
         drawSelectionReticle(cx, cy, wPx / 2 + 6, hPx / 2 + 6);
@@ -1229,9 +1391,9 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     // 5. Draw Velocity Vector (Cyan Arrow)
     if (!obj.isStatic && (Math.abs(obj.vx) > 0.05 || Math.abs(obj.vy) > 0.05)) {
       const speed = obj.getSpeed();
-      const scaleV = Math.min(60, speed * 8); // Scale vector length for visibility
+      const scaleV = Math.min(60, speed * 8);
       const vEndX = cx + (obj.vx / speed) * scaleV;
-      const vEndY = cy - (obj.vy / speed) * scaleV; // Note Y-flip
+      const vEndY = cy - (obj.vy / speed) * scaleV;
 
       drawArrow(cx, cy, vEndX, vEndY, "#00f0ff", 2, `${speed.toFixed(1)} m/s`);
     }

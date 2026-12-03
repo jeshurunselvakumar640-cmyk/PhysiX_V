@@ -394,8 +394,9 @@ export function createRtdSensorExperiment(callbacks = {}) {
             timestamp: new Date().toISOString()
         };
         state.observations.push(observation);
-        onXpAwarded?.(20, `${sensor.name} reading recorded`);
         onExperimentRecorded?.("rtd-sensor", {
+            experimentName: "Resistance Temperature Detector (RTD)",
+            completed: true,
             trial: state.observations.length,
             sensor: sensor.name,
             temperatureC: observation.temperatureC,
@@ -428,6 +429,9 @@ export function createRtdSensorExperiment(callbacks = {}) {
         document.body.appendChild(link);
         link.click();
         link.remove();
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("physix:csv-exported"));
+        }
     }
 
     function exportPdf() {

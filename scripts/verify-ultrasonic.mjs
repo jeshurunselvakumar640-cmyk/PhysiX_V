@@ -74,9 +74,8 @@ async function runTests() {
   // 5. Quiz Data file content verification
   const quizPath = path.resolve(__dirname, '../src/quiz-data.js');
   const quizContent = fs.readFileSync(quizPath, 'utf8');
-  assert(quizContent.includes('export const ULTRASONIC_SENSOR_QUESTION_BANK'), "quiz-data.js exports ULTRASONIC_SENSOR_QUESTION_BANK");
-  assert(quizContent.includes('quizId: "ultrasonic-sensor-mastery-quiz"'), "quiz-data.js specifies ultrasonic-sensor-mastery-quiz ID");
-  assert(quizContent.includes('expId === "ultrasonic-sensor"'), "quiz-data.js maps ultrasonic-sensor in generateRandom10QuestionQuiz");
+  assert(quizContent.includes('quizId: "ultrasonic-sensor-mastery-quiz"') || quizContent.includes('"quizId": "ultrasonic-sensor-mastery-quiz"'), "quiz-data.js specifies ultrasonic-sensor-mastery-quiz ID");
+  assert(quizContent.includes('"ultrasonic-sensor": ULTRASONIC_SENSOR_QUESTION_BANK'), "quiz-data.js maps ultrasonic-sensor in generateRandom10QuestionQuiz");
 
   // 6. User Data Service
   const userPath = path.resolve(__dirname, '../src/user-data-service.js');

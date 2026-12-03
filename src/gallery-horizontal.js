@@ -11,6 +11,8 @@
  * - Responsive mobile & prefers-reduced-motion fallbacks
  */
 
+import { getExperimentCardVisual } from "./experiment-cards-visuals.js";
+
 export const experimentsData = [
   {
     id: "projectile",
@@ -786,76 +788,39 @@ export function renderOriginalsCards(container, data = experimentsData) {
   }
 
   container.innerHTML = data.map((item) => {
-    const hub = hubDataMap.get(item.id) || {};
-    const artSvg = ORIGINALS_EXPERIMENT_ARTWORKS[item.id] || hub.art || `
-      <svg viewBox="0 0 280 110" class="preview-svg">
-        <circle cx="140" cy="55" r="35" fill="none" stroke="${item.palette?.accent || '#38bdf8'}" stroke-width="2" />
-        <circle cx="140" cy="55" r="4" fill="${item.palette?.accent || '#38bdf8'}" />
-      </svg>
-    `;
-
-    const iconBadge = hub.iconBadge || `
-      <div class="card-icon-badge">
-        <svg class="badge-ring" viewBox="0 0 44 44">
-          <circle cx="22" cy="22" r="19" class="ring-bg"></circle>
-          <circle cx="22" cy="22" r="19" class="ring-fill" style="stroke: ${item.palette?.accent || '#c084fc'};"></circle>
-        </svg>
-        <div class="badge-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-          </svg>
-        </div>
-      </div>
-    `;
-
-    const titleHtml = hub.title || `
-      <span class="title-grad">${item.title.split(' ')[0]}</span>
-      <span class="title-main">${item.title.split(' ').slice(1).join(' ')}</span>
-    `;
-
-    const descText = hub.desc || item.logline;
-
+    const visual = getExperimentCardVisual(item.id);
     return `
-      <div class="card-perspective-shell">
-        <div class="lab-card active-lab experiment-card" data-id="${item.id}" data-exp-target="${item.id}" data-name="${item.title}" data-cursor="view">
-          <div class="card-glare card-fx-glare"></div>
-
-          <div class="card-header-bar">
-            ${iconBadge}
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span class="year-tag">${item.year || "2026"}</span>
-              <button type="button" class="card-bookmark-btn" aria-label="Bookmark experiment" title="Bookmark experiment">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-                </svg>
-              </button>
+      <div class="edu-catalog-shell" data-category="${visual.filterKey}">
+        <article class="edu-catalog-card" data-id="${item.id}" data-exp-target="${item.id}" data-category="${visual.filterKey}" data-name="${visual.title}">
+          <div class="edu-exp-banner">
+            <span class="edu-exp-badge">
+              <span class="edu-exp-badge-ico" aria-hidden="true">${visual.badgeIcon}</span>
+              <span>${visual.badge}</span>
+            </span>
+            <button type="button" class="edu-card-bookmark" aria-label="Bookmark experiment" title="Bookmark experiment">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+              </svg>
+            </button>
+            <div class="edu-exp-artwork" aria-hidden="true">
+              ${visual.svg}
             </div>
           </div>
 
-          <div class="card-preview-art">
-            ${artSvg}
+          <div class="edu-exp-body">
+            <h3 class="edu-exp-card-title">${visual.title}</h3>
+            <p class="edu-exp-card-desc">${visual.shortDesc}</p>
           </div>
 
-          <div class="card-content-block">
-            <h3 class="card-title">
-              ${titleHtml}
-            </h3>
-            <p class="card-desc">${descText}</p>
-          </div>
-
-          <div class="card-action-bar">
-            <button type="button" class="lab-card-btn btn-perform" data-cursor="play" data-action="launch" data-id="${item.id}">
-              ▶ Launch Sim
+          <div class="edu-exp-card-footer edu-catalog-footer edu-dual-actions">
+            <button type="button" class="edu-btn edu-btn-outline edu-btn-pill edu-btn-card-theory" data-action="theory" data-id="${item.id}">
+              <span>Theory</span>
             </button>
-            <button type="button" class="btn-secondary btn-theory-link" data-cursor="link" data-action="theory" data-id="${item.id}">
-              Theory ↗
+            <button type="button" class="edu-btn edu-btn-primary edu-btn-pill edu-btn-card" data-action="launch" data-id="${item.id}">
+              <span>Start Simulation</span>
             </button>
           </div>
-
-          <div class="card-ambient-nebula"></div>
-          <div class="card-white-light-effect"></div>
-          <div class="card-specular-rim"></div>
-        </div>
+        </article>
       </div>
     `;
   }).join('');

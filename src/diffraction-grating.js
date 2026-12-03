@@ -1689,6 +1689,7 @@ export function createDiffractionGratingExperiment(callbacks = {}) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
 
     if (typeof showToast === "function") {
       showToast("Exported observation records to CSV successfully.");

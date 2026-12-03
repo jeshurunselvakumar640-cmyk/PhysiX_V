@@ -927,6 +927,7 @@ export function generateLabReportPdf(config = {}) {
     // Save if running in browser environment with document/window
     if (typeof window !== "undefined" && typeof document !== "undefined") {
       doc.save(filename);
+      window.dispatchEvent(new CustomEvent("physix:pdf-exported"));
     }
 
     return doc;

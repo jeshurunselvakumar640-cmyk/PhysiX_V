@@ -55,6 +55,7 @@ import {
   runTransaction
 } from "./firebase.js";
 import { normalizeToLocalDateString, getDayDifference } from "./streak.js";
+import { calculateQuizXpReward } from "./quiz-data.js";
 
 /**
  * Network status check for offline protection
@@ -611,8 +612,10 @@ export async function recordQuizAttemptInFirestore(uid, attemptData) {
     const now = new Date().toISOString();
     const score = Number(attemptData.score || 0);
     const totalQuestions = Number(attemptData.totalQuestions || 10);
-    const percentage = Number(attemptData.percentage || Math.round((score / totalQuestions) * 100));
-    const xpEarned = Number(attemptData.xpEarned || (score * 10));
+    const percentage = Number(attemptData.percentage !== undefined ? attemptData.percentage : Math.round((score / totalQuestions) * 100));
+    const xpEarned = attemptData.xpEarned !== undefined
+      ? Math.max(0, Number(attemptData.xpEarned) || 0)
+      : calculateQuizXpReward(score, totalQuestions);
 
     const attemptDoc = {
       quizId: attemptData.quizId || "kinematics-mastery-quiz",

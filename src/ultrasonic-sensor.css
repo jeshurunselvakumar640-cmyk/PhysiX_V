@@ -1,8 +1,8 @@
-/* ==========================================================================
-   PhysiX • Ultrasonic Sensor (UDM) Virtual Physics Laboratory Stylesheet
+﻿/* ==========================================================================
+   PhysiX â€¢ Ultrasonic Sensor (UDM) Virtual Physics Laboratory Stylesheet
    Undergraduate Acoustic Time-of-Flight, Wave Propagation & Distance Calibration
    Dual-Trace CRT Oscilloscope, Temperature Modeling & Linear Fit Analysis
-   Dark Mode & Light Mode Compatible • Fully Audited Responsive Design
+   Dark Mode & Light Mode Compatible â€¢ Fully Audited Responsive Design
    ========================================================================== */
 
 #exp-ultrasonic-sensor-section {
@@ -51,7 +51,7 @@
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(6, 182, 212, 0.25);
-  color: #cbd5e1;
+  color: #334155;
   font-size: 12.5px;
   font-weight: 600;
   font-family: 'Space Grotesk', sans-serif;
@@ -141,7 +141,7 @@
 
 #exp-ultrasonic-sensor-section .workstation-subtitle {
   font-size: 13px;
-  color: #94a3b8;
+  color: #0f172a;
   margin: 0;
   font-family: 'Space Grotesk', sans-serif;
 }
@@ -164,7 +164,7 @@
   font-weight: 600;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(6, 182, 212, 0.3);
-  color: #cbd5e1;
+  color: #334155;
   cursor: pointer;
   transition: all 0.2s ease;
   font-family: 'Space Grotesk', sans-serif;
@@ -327,7 +327,7 @@
   font-size: 11px;
   font-weight: 700;
   font-family: 'JetBrains Mono', monospace;
-  color: #cbd5e1;
+  color: #334155;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -393,7 +393,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 #exp-ultrasonic-sensor-section .udm-t-val {
@@ -439,7 +439,7 @@
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
-  color: #94a3b8;
+  color: #0f172a;
   font-family: 'Space Grotesk', sans-serif;
   padding: 4px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
@@ -454,7 +454,7 @@
 
 #exp-ultrasonic-sensor-section .udm-result-note {
   font-size: 11px;
-  color: #64748b;
+  color: #1e293b;
   font-style: italic;
   margin: 8px 0 12px;
   line-height: 1.4;
@@ -493,7 +493,7 @@
 
 #exp-ultrasonic-sensor-section .ch-info {
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: #334155;
   flex: 1;
   margin: 0 10px;
 }
@@ -555,7 +555,7 @@
   font-weight: 600;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #cbd5e1;
+  color: #334155;
   cursor: pointer;
   transition: all 0.2s ease;
   font-family: 'Space Grotesk', sans-serif;
@@ -581,7 +581,7 @@
 
 #exp-ultrasonic-sensor-section .udm-obs-table th {
   background: rgba(15, 23, 42, 0.85);
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -605,7 +605,7 @@
 
 #exp-ultrasonic-sensor-section .udm-empty-row td {
   text-align: center;
-  color: #64748b;
+  color: #1e293b;
   font-style: italic;
   padding: 22px;
 }
@@ -640,7 +640,7 @@
 
 #exp-ultrasonic-sensor-section .deck-hint {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: #0f172a;
   margin: 6px 0 0;
   line-height: 1.45;
 }
@@ -664,7 +664,7 @@
 #exp-ultrasonic-sensor-section .group-label-row label {
   font-size: 12.5px;
   font-weight: 600;
-  color: #cbd5e1;
+  color: #334155;
 }
 
 #exp-ultrasonic-sensor-section .val-pill {
@@ -719,7 +719,7 @@
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
+  color: #0f172a;
   cursor: pointer;
   transition: all 0.15s ease;
   font-family: 'Space Grotesk', sans-serif;
@@ -804,7 +804,7 @@
 #exp-ultrasonic-sensor-section .udm-manual-tab-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 12.5px;
   font-weight: 600;
   padding: 8px 14px;
@@ -834,7 +834,7 @@
   display: block;
   line-height: 1.65;
   font-size: 13.5px;
-  color: #cbd5e1;
+  color: #334155;
 }
 
 #exp-ultrasonic-sensor-section .udm-manual-panel.hidden {
@@ -899,7 +899,7 @@
 
 #exp-ultrasonic-sensor-section .udm-f-desc {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 #exp-ultrasonic-sensor-section .udm-viva-list {
@@ -924,7 +924,7 @@
 }
 
 #exp-ultrasonic-sensor-section .wf-viva-a {
-  color: #cbd5e1;
+  color: #334155;
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -1069,7 +1069,7 @@
   padding: 2px 8px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.06);
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 #exp-ultrasonic-sensor-section .udm-challenge-item.completed .challenge-status-tag {
@@ -1081,7 +1081,7 @@
 #exp-ultrasonic-sensor-section .udm-challenge-item p {
   margin: 0;
   font-size: 12px;
-  color: #94a3b8;
+  color: #0f172a;
   line-height: 1.45;
 }
 
@@ -1136,7 +1136,7 @@
   box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.85), inset 0 -1px 2px rgba(255, 255, 255, 0.06), 0 1px 1px rgba(255, 255, 255, 0.05) !important;
   border: 1px solid #25354d !important;
   border-radius: 8px !important;
-  color: #94a3b8 !important;
+  color: #0f172a !important;
   font-family: 'JetBrains Mono', 'Orbitron', monospace !important;
   font-weight: 700 !important;
   cursor: pointer !important;
@@ -1223,7 +1223,7 @@
 }
 
 #exp-ultrasonic-sensor-section .udm-t-label {
-  color: #64748b !important;
+  color: #1e293b !important;
   font-family: 'Outfit', 'Space Grotesk', sans-serif !important;
   font-size: 10.5px !important;
   font-weight: 800 !important;
@@ -1338,7 +1338,7 @@ body.light-mode #exp-ultrasonic-sensor-section .deck-hint,
 [data-theme="light"] #exp-ultrasonic-sensor-section .deck-hint,
 body.light-mode #exp-ultrasonic-sensor-section .udm-result-note,
 [data-theme="light"] #exp-ultrasonic-sensor-section .udm-result-note {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #exp-ultrasonic-sensor-section .udm-canvas-box,
@@ -1377,7 +1377,7 @@ body.light-mode #exp-ultrasonic-sensor-section .pill-btn,
 [data-theme="light"] #exp-ultrasonic-sensor-section .pill-btn {
   background: #f1f5f9 !important;
   border-color: #cbd5e1 !important;
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode #exp-ultrasonic-sensor-section .pill-btn:hover,
@@ -1409,7 +1409,7 @@ body.light-mode #exp-ultrasonic-sensor-section .udm-telemetry-item,
 
 body.light-mode #exp-ultrasonic-sensor-section .udm-t-label,
 [data-theme="light"] #exp-ultrasonic-sensor-section .udm-t-label {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #exp-ultrasonic-sensor-section .udm-t-val,
@@ -1450,7 +1450,7 @@ body.light-mode #exp-ultrasonic-sensor-section .of-stat-item,
 
 body.light-mode #exp-ultrasonic-sensor-section .of-stat-lbl,
 [data-theme="light"] #exp-ultrasonic-sensor-section .of-stat-lbl {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #exp-ultrasonic-sensor-section .obs-table,
@@ -1489,7 +1489,7 @@ body.light-mode #exp-ultrasonic-sensor-section .challenge-title-row h4,
 
 body.light-mode #exp-ultrasonic-sensor-section .challenge-info p,
 [data-theme="light"] #exp-ultrasonic-sensor-section .challenge-info p {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #exp-ultrasonic-sensor-section .btn-obs-action,
@@ -1522,4 +1522,5 @@ body.light-mode #exp-ultrasonic-sensor-section #udm-btn-record-deck:hover,
   background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
   box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45) !important;
 }
+
 

@@ -50,9 +50,11 @@ describe("RTD Sensors Experiment Integration", () => {
     });
 
     test("contains the active RTD Sensors experiment card with target rtd-sensor", () => {
-      assert.match(htmlContent, /data-exp-target=["']rtd-sensor["']/);
-      assert.match(htmlContent, /data-name=["']RTD Sensors["']/);
-      assert.match(htmlContent, /<span[^>]*>RTD<\/span>\s*<span[^>]*>Sensors<\/span>/);
+      assert.match(htmlContent, /id=["']explorer-modal-labs-grid["']/);
+      const visualsPath = path.resolve(__dirname, "../src/experiment-cards-visuals.js");
+      const visualsContent = fs.readFileSync(visualsPath, "utf-8");
+      assert.match(visualsContent, /["']rtd-sensor["']:/);
+      assert.match(visualsContent, /title:\s*["']RTD Sensors["']/);
     });
 
     test("defines the #exp-rtd-sensor-section wrapper and canvas targets", () => {

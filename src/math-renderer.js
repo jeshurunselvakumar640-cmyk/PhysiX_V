@@ -76,7 +76,7 @@ const KATEX_OPTIONS = {
   ],
   throwOnError: false,
   errorColor: "#ef4444",
-  strict: false,
+  strict: "ignore",
   trust: true,
   ignoredTags: ["script", "noscript", "style", "textarea", "pre"]
 };
@@ -110,7 +110,7 @@ export function normalizeLatexFormula(rawStr) {
       str = str.split(entity).join(replacement + " ");
     }
   }
-  str = str.replace(/&nbsp;/g, "\\quad ")
+  str = str.replace(/&nbsp;|\u00A0/g, " ")
            .replace(/&lt;/g, "<")
            .replace(/&gt;/g, ">")
            .replace(/&amp;/g, "&");
@@ -208,7 +208,7 @@ export function renderMathInString(str) {
   let result = str.replace(/\$\$([\s\S]+?)\$\$/g, (match, expr) => {
     try {
       const norm = normalizeLatexFormula(expr);
-      return `<div class="katex-display formula-latex">${katex.renderToString(norm, { displayMode: true, throwOnError: false })}</div>`;
+      return `<div class="katex-display formula-latex">${katex.renderToString(norm, { displayMode: true, throwOnError: false, strict: "ignore" })}</div>`;
     } catch (e) {
       return match;
     }
@@ -217,7 +217,7 @@ export function renderMathInString(str) {
   result = result.replace(/\\\[([\s\S]+?)\\\]/g, (match, expr) => {
     try {
       const norm = normalizeLatexFormula(expr);
-      return `<div class="katex-display formula-latex">${katex.renderToString(norm, { displayMode: true, throwOnError: false })}</div>`;
+      return `<div class="katex-display formula-latex">${katex.renderToString(norm, { displayMode: true, throwOnError: false, strict: "ignore" })}</div>`;
     } catch (e) {
       return match;
     }
@@ -230,7 +230,7 @@ export function renderMathInString(str) {
     if (/^\d+(\.\d{1,2})?$/.test(expr.trim())) return match;
     try {
       const norm = normalizeLatexFormula(expr);
-      return katex.renderToString(norm, { displayMode: false, throwOnError: false });
+      return katex.renderToString(norm, { displayMode: false, throwOnError: false, strict: "ignore" });
     } catch (e) {
       return match;
     }
@@ -240,7 +240,7 @@ export function renderMathInString(str) {
     if (!expr.trim()) return match;
     try {
       const norm = normalizeLatexFormula(expr);
-      return katex.renderToString(norm, { displayMode: false, throwOnError: false });
+      return katex.renderToString(norm, { displayMode: false, throwOnError: false, strict: "ignore" });
     } catch (e) {
       return match;
     }
@@ -251,7 +251,7 @@ export function renderMathInString(str) {
   if (result === str && isFormulaText(str) && !str.includes("<") && !str.includes("http") && !str.includes("://")) {
     try {
       const norm = normalizeLatexFormula(str);
-      return katex.renderToString(norm, { displayMode: false, throwOnError: false });
+      return katex.renderToString(norm, { displayMode: false, throwOnError: false, strict: "ignore" });
     } catch (_) {}
   }
 
@@ -282,14 +282,14 @@ export function formatMarkdownWithMath(markdownText) {
   // Block math $$...$$ and \[...\]
   let text = markdownText.replace(/\$\$([\s\S]+?)\$\$/g, (match, expr) => {
     const norm = normalizeLatexFormula(expr);
-    const rendered = `<div class="katex-display formula-latex">${katex.renderToString(norm, { displayMode: true, throwOnError: false })}</div>`;
+    const rendered = `<div class="katex-display formula-latex">${katex.renderToString(norm, { displayMode: true, throwOnError: false, strict: "ignore" })}</div>`;
     const idx = mathPlaceholders.push(rendered) - 1;
     return `%%KATEX_MATH_PH_${idx}%%`;
   });
 
   text = text.replace(/\\\[([\s\S]+?)\\\]/g, (match, expr) => {
     const norm = normalizeLatexFormula(expr);
-    const rendered = `<div class="katex-display formula-latex">${katex.renderToString(norm, { displayMode: true, throwOnError: false })}</div>`;
+    const rendered = `<div class="katex-display formula-latex">${katex.renderToString(norm, { displayMode: true, throwOnError: false, strict: "ignore" })}</div>`;
     const idx = mathPlaceholders.push(rendered) - 1;
     return `%%KATEX_MATH_PH_${idx}%%`;
   });
@@ -299,7 +299,7 @@ export function formatMarkdownWithMath(markdownText) {
     if (!expr.trim()) return match;
     if (/^\d+(\.\d{1,2})?$/.test(expr.trim())) return match;
     const norm = normalizeLatexFormula(expr);
-    const rendered = katex.renderToString(norm, { displayMode: false, throwOnError: false });
+    const rendered = katex.renderToString(norm, { displayMode: false, throwOnError: false, strict: "ignore" });
     const idx = mathPlaceholders.push(rendered) - 1;
     return `%%KATEX_MATH_PH_${idx}%%`;
   });
@@ -307,7 +307,7 @@ export function formatMarkdownWithMath(markdownText) {
   text = text.replace(/\\\(([\s\S]+?)\\\)/g, (match, expr) => {
     if (!expr.trim()) return match;
     const norm = normalizeLatexFormula(expr);
-    const rendered = katex.renderToString(norm, { displayMode: false, throwOnError: false });
+    const rendered = katex.renderToString(norm, { displayMode: false, throwOnError: false, strict: "ignore" });
     const idx = mathPlaceholders.push(rendered) - 1;
     return `%%KATEX_MATH_PH_${idx}%%`;
   });
@@ -461,7 +461,8 @@ export function renderMathInDOM(root = document.body) {
         const renderedHtml = katex.renderToString(norm, {
           displayMode: isBlock || norm.includes("\\frac"),
           throwOnError: false,
-          errorColor: "#ef4444"
+          errorColor: "#ef4444",
+          strict: "ignore"
         });
         el.innerHTML = renderedHtml;
         el.setAttribute("data-math-rendered", "true");
@@ -483,7 +484,8 @@ export function renderMathInDOM(root = document.body) {
           codeEl.innerHTML = katex.renderToString(norm, {
             displayMode: norm.includes("\\frac") || codeEl.closest(".formula-item") !== null,
             throwOnError: false,
-            errorColor: "#ef4444"
+            errorColor: "#ef4444",
+            strict: "ignore"
           });
           codeEl.setAttribute("data-math-rendered", "true");
           codeEl.classList.add("katex-rendered-code");

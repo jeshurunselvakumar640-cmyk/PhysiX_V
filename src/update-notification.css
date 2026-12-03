@@ -1,5 +1,5 @@
-/* ==========================================================================
-   PhysiX • New Deployment & Version Update Notification Modal
+﻿/* ==========================================================================
+   PhysiX â€¢ New Deployment & Version Update Notification Modal
    Inspired by Chordician's PWA & Web deployment update experience.
    100% Zero Emojis compliant.
    ========================================================================== */
@@ -105,7 +105,7 @@
 }
 
 .physix-update-message {
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 14px;
   line-height: 1.6;
   margin: 0 0 24px 0;
@@ -134,7 +134,7 @@
 .physix-update-btn-later {
   background: transparent;
   border: 1px solid rgba(148, 163, 184, 0.25);
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 .physix-update-btn-later:hover {
@@ -171,13 +171,13 @@ body.light-mode .physix-update-title,
 
 body.light-mode .physix-update-message,
 [data-theme="light"] .physix-update-message {
-  color: #475569;
+  color: #0f172a;
 }
 
 body.light-mode .physix-update-btn-later,
 [data-theme="light"] .physix-update-btn-later {
   border-color: #cbd5e1;
-  color: #64748b;
+  color: #1e293b;
 }
 
 body.light-mode .physix-update-btn-later:hover,
@@ -185,3 +185,4 @@ body.light-mode .physix-update-btn-later:hover,
   background: #f1f5f9;
   color: #0f172a;
 }
+

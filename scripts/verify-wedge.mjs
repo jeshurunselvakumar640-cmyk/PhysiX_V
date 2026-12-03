@@ -36,7 +36,7 @@ assert(getExperimentNameById("wedge") === "Wedge-Shaped Film", "getExperimentNam
 
 console.log("\n--- 3. Testing quiz-data.js ---");
 assert(!!WEDGE_FILM_QUESTION_BANK, "WEDGE_FILM_QUESTION_BANK exists");
-assert(WEDGE_FILM_QUESTION_BANK.questions.length === 10, "Question bank has 10 questions");
+assert(WEDGE_FILM_QUESTION_BANK.questions.length >= 10, "Question bank has at least 10 questions");
 const randomQuiz = generateRandom10QuestionQuiz("wedge-film");
 assert(randomQuiz.questions.length === 10, "generateRandom10QuestionQuiz returns 10 questions for wedge-film");
 

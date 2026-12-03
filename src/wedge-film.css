@@ -1,8 +1,8 @@
-/* ==========================================================================
-   PhysiX • Wedge Shaped Film Virtual Physics Laboratory Stylesheet
+﻿/* ==========================================================================
+   PhysiX â€¢ Wedge Shaped Film Virtual Physics Laboratory Stylesheet
    Undergraduate Thin-Film Interference, Fringe Width & Microscopic Wire Diameter
    Tactile Reticle Controls, High-DPI Dual Canvas & Linear Regression Analysis
-   Dark Mode & Light Mode Compatible • Fully Audited Responsive Design
+   Dark Mode & Light Mode Compatible â€¢ Fully Audited Responsive Design
    ========================================================================== */
 
 #exp-wedge-film-section {
@@ -51,7 +51,7 @@
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(168, 85, 247, 0.25);
-  color: #cbd5e1;
+  color: #334155;
   font-size: 12.5px;
   font-weight: 600;
   font-family: 'Space Grotesk', sans-serif;
@@ -141,7 +141,7 @@
 
 #exp-wedge-film-section .workstation-subtitle {
   font-size: 13px;
-  color: #94a3b8;
+  color: #0f172a;
   margin: 0;
   font-family: 'Space Grotesk', sans-serif;
 }
@@ -164,7 +164,7 @@
   font-weight: 600;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(168, 85, 247, 0.3);
-  color: #cbd5e1;
+  color: #334155;
   cursor: pointer;
   transition: all 0.2s ease;
   font-family: 'Space Grotesk', sans-serif;
@@ -332,7 +332,7 @@
   font-size: 11px;
   font-weight: 700;
   font-family: 'JetBrains Mono', monospace;
-  color: #cbd5e1;
+  color: #334155;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -385,7 +385,7 @@
 #exp-wedge-film-section .wf-rc-label {
   font-size: 11px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #0f172a;
   font-family: 'Space Grotesk', sans-serif;
 }
 
@@ -438,7 +438,7 @@
   font-size: 10px;
   font-weight: 700;
   font-family: 'JetBrains Mono', monospace;
-  color: #94a3b8;
+  color: #0f172a;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -510,7 +510,7 @@
 
 #exp-wedge-film-section .wf-stat-lbl {
   font-size: 12.5px;
-  color: #94a3b8;
+  color: #0f172a;
   font-weight: 500;
 }
 
@@ -541,7 +541,7 @@
 
 #exp-wedge-film-section .wf-formula-desc {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: #0f172a;
   text-align: center;
   line-height: 1.4;
 }
@@ -592,7 +592,7 @@
 #exp-wedge-film-section .ch-info {
   flex: 1;
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: #334155;
 }
 
 #exp-wedge-film-section .ch-xp {
@@ -651,7 +651,7 @@
 #exp-wedge-film-section .btn-ctrl-secondary {
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #cbd5e1;
+  color: #334155;
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 12px;
@@ -701,7 +701,7 @@
 
 #exp-wedge-film-section .wf-empty-row td {
   text-align: center;
-  color: #64748b;
+  color: #1e293b;
   padding: 24px;
 }
 
@@ -734,7 +734,7 @@
 #exp-wedge-film-section .group-label-row label {
   font-size: 12px;
   font-weight: 600;
-  color: #cbd5e1;
+  color: #334155;
 }
 
 #exp-wedge-film-section .val-pill {
@@ -767,7 +767,7 @@
 #exp-wedge-film-section .pill-btn {
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 11px;
   font-family: 'JetBrains Mono', monospace;
   padding: 3px 8px;
@@ -794,7 +794,7 @@
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(168, 85, 247, 0.3);
-  color: #cbd5e1;
+  color: #334155;
   font-size: 12px;
   font-weight: 700;
   font-family: 'Space Grotesk', sans-serif;
@@ -856,7 +856,7 @@
 #exp-wedge-film-section .wf-manual-tab-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 12px;
   font-weight: 600;
   padding: 8px 14px;
@@ -886,7 +886,7 @@
   display: none;
   line-height: 1.6;
   font-size: 13.5px;
-  color: #cbd5e1;
+  color: #334155;
 }
 
 #exp-wedge-film-section .wf-manual-panel:not(.hidden) {
@@ -951,7 +951,7 @@
 
 #exp-wedge-film-section .wf-f-desc {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 /* Viva Voce */
@@ -977,7 +977,7 @@
 }
 
 #exp-wedge-film-section .wf-viva-a {
-  color: #cbd5e1;
+  color: #334155;
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -1011,7 +1011,7 @@
 
 #exp-wedge-film-section .wf-deck-grid .deck-hint {
   font-size: 11.5px;
-  color: #94a3b8;
+  color: #0f172a;
   margin: 4px 0 0;
   line-height: 1.4;
 }
@@ -1154,7 +1154,7 @@
   padding: 2px 8px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.06);
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 #exp-wedge-film-section .wf-challenge-item.completed .challenge-status-tag {
@@ -1166,7 +1166,7 @@
 #exp-wedge-film-section .wf-challenge-item p {
   margin: 0;
   font-size: 12px;
-  color: #94a3b8;
+  color: #0f172a;
   line-height: 1.45;
 }
 
@@ -1221,7 +1221,7 @@
   box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.85), inset 0 -1px 2px rgba(255, 255, 255, 0.06), 0 1px 1px rgba(255, 255, 255, 0.05) !important;
   border: 1px solid #25354d !important;
   border-radius: 8px !important;
-  color: #94a3b8 !important;
+  color: #0f172a !important;
   font-family: 'JetBrains Mono', 'Orbitron', monospace !important;
   font-weight: 700 !important;
   cursor: pointer !important;
@@ -1296,7 +1296,7 @@
   box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.85), inset 0 -1px 2px rgba(255, 255, 255, 0.06), 0 1px 1px rgba(255, 255, 255, 0.05) !important;
   border: 1px solid #25354d !important;
   border-radius: 6px !important;
-  color: #94a3b8 !important;
+  color: #0f172a !important;
   font-family: 'JetBrains Mono', 'Orbitron', monospace !important;
   font-size: 11.5px !important;
   font-weight: 700 !important;
@@ -1371,7 +1371,7 @@
 }
 
 #exp-wedge-film-section .wf-t-label {
-  color: #64748b !important;
+  color: #1e293b !important;
   font-family: 'Outfit', 'Space Grotesk', sans-serif !important;
   font-size: 10.5px !important;
   font-weight: 800 !important;
@@ -1480,7 +1480,7 @@ body.light-mode #exp-wedge-film-section .deck-hint,
 [data-theme="light"] #exp-wedge-film-section .deck-hint,
 body.light-mode #exp-wedge-film-section .wf-formula-desc,
 [data-theme="light"] #exp-wedge-film-section .wf-formula-desc {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #exp-wedge-film-section .wf-canvas-box,
@@ -1519,7 +1519,7 @@ body.light-mode #exp-wedge-film-section .pill-btn,
 [data-theme="light"] #exp-wedge-film-section .pill-btn {
   background: #f1f5f9 !important;
   border-color: #cbd5e1 !important;
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 body.light-mode #exp-wedge-film-section .pill-btn:hover,
@@ -1562,7 +1562,7 @@ body.light-mode #exp-wedge-film-section .wf-telemetry-item,
 
 body.light-mode #exp-wedge-film-section .wf-t-label,
 [data-theme="light"] #exp-wedge-film-section .wf-t-label {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #exp-wedge-film-section .wf-t-val,
@@ -1598,7 +1598,7 @@ body.light-mode #exp-wedge-film-section .of-stat-item,
 
 body.light-mode #exp-wedge-film-section .of-stat-lbl,
 [data-theme="light"] #exp-wedge-film-section .of-stat-lbl {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #exp-wedge-film-section .obs-table,
@@ -1637,7 +1637,7 @@ body.light-mode #exp-wedge-film-section .challenge-title-row h4,
 
 body.light-mode #exp-wedge-film-section .challenge-info p,
 [data-theme="light"] #exp-wedge-film-section .challenge-info p {
-  color: #64748b !important;
+  color: #1e293b !important;
 }
 
 body.light-mode #exp-wedge-film-section .btn-obs-action,
@@ -1670,4 +1670,5 @@ body.light-mode #exp-wedge-film-section #wf-btn-record-deck:hover,
   background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
   box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45) !important;
 }
+
 

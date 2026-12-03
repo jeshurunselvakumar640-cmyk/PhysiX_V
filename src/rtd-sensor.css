@@ -1,6 +1,6 @@
-/* ==========================================================================
-   PhysiX — RTD Sensors Simulation Styles (EXP 13)
-   Resistance Temperature Detector (Pt100 / Pt1000) & Callendar–Van Dusen
+﻿/* ==========================================================================
+   PhysiX â€” RTD Sensors Simulation Styles (EXP 13)
+   Resistance Temperature Detector (Pt100 / Pt1000) & Callendarâ€“Van Dusen
    ========================================================================== */
 
 #exp-rtd-sensor-section {
@@ -132,7 +132,7 @@
 .rtd-kpi span,
 .rtd-meter-grid span {
     display: block;
-    color: #94a3b8;
+    color: #0f172a;
     font: 0.68rem "JetBrains Mono", monospace;
     text-transform: uppercase;
 }
@@ -278,7 +278,7 @@
 }
 
 .rtd-empty {
-    color: #94a3b8;
+    color: #0f172a;
     font-size: 0.85rem;
 }
 
@@ -344,7 +344,7 @@ body.light-mode #exp-rtd-sensor-section .rtd-panel-heading h2,
 
 body.light-mode #exp-rtd-sensor-section .rtd-lab-header p,
 [data-theme="light"] #exp-rtd-sensor-section .rtd-lab-header p {
-    color: #475569;
+    color: #0f172a;
 }
 
 body.light-mode #exp-rtd-sensor-section .rtd-panel,
@@ -408,7 +408,7 @@ body.light-mode #exp-rtd-sensor-section .rtd-mission strong,
 
 body.light-mode #exp-rtd-sensor-section .rtd-mission p,
 [data-theme="light"] #exp-rtd-sensor-section .rtd-mission p {
-    color: #475569;
+    color: #0f172a;
 }
 
 body.light-mode #exp-rtd-sensor-section .rtd-mission.completed,
@@ -480,3 +480,4 @@ body.light-mode #exp-rtd-sensor-section .rtd-table tr:hover td,
         flex: 1 1 42%;
     }
 }
+

@@ -1,5 +1,5 @@
-/* ==========================================================================
-   PhysiX — Cinematic Pinned Horizontal-Scrolling Experiment Gallery
+﻿/* ==========================================================================
+   PhysiX â€” Cinematic Pinned Horizontal-Scrolling Experiment Gallery
    Originals Architecture & UX Engine Reference Implementation
    - Pinned vertical-to-horizontal scrolling with spring physics & sticky 100vh
    - Interactive 3D card tilt & pointer-following dynamic glare (fx.tsx)
@@ -301,7 +301,7 @@ body.on-standalone-page,
    INDIVIDUAL VIBRANT CARD BACKGROUND COLOURS PER EXPERIMENT
    ========================================================================== */
 
-/* 1. Projectile Motion — Cosmic Royal Violet (Matches Reference Image) */
+/* 1. Projectile Motion â€” Cosmic Royal Violet (Matches Reference Image) */
 #exp-page-labs-grid .lab-card[data-id="projectile"],
 #exp-page-labs-grid .lab-card[data-exp-target="projectile"],
 .lab-card[data-id="projectile"],
@@ -337,7 +337,7 @@ body.on-standalone-page,
   stroke: #c084fc !important;
 }
 
-/* 2. Optical Fibre NA — Electric Cyan / Deep Oceanic Glow */
+/* 2. Optical Fibre NA â€” Electric Cyan / Deep Oceanic Glow */
 #exp-page-labs-grid .lab-card[data-id="optical"],
 #exp-page-labs-grid .lab-card[data-exp-target="optical"],
 .lab-card[data-id="optical"],
@@ -375,7 +375,7 @@ body.on-standalone-page,
   stroke: #38bdf8 !important;
 }
 
-/* 3. Colour Sensor — Neon Fuchsia / Magenta */
+/* 3. Colour Sensor â€” Neon Fuchsia / Magenta */
 #exp-page-labs-grid .lab-card[data-id="colour-sensor"],
 #exp-page-labs-grid .lab-card[data-exp-target="colour-sensor"],
 .lab-card[data-id="colour-sensor"],
@@ -411,7 +411,7 @@ body.on-standalone-page,
   stroke: #e879f9 !important;
 }
 
-/* 4. Newton's Rings — Oceanic Mint / Deep Aqua Teal */
+/* 4. Newton's Rings â€” Oceanic Mint / Deep Aqua Teal */
 #exp-page-labs-grid .lab-card[data-id="newtons-rings"],
 #exp-page-labs-grid .lab-card[data-exp-target="newtons-rings"],
 .lab-card[data-id="newtons-rings"],
@@ -447,7 +447,7 @@ body.on-standalone-page,
   stroke: #2dd4bf !important;
 }
 
-/* 5. Wedge-Shaped Film — Emerald Jade / Radiant Spring */
+/* 5. Wedge-Shaped Film â€” Emerald Jade / Radiant Spring */
 #exp-page-labs-grid .lab-card[data-id="wedge-film"],
 #exp-page-labs-grid .lab-card[data-exp-target="wedge-film"],
 .lab-card[data-id="wedge-film"],
@@ -483,7 +483,7 @@ body.on-standalone-page,
   stroke: #4ade80 !important;
 }
 
-/* 6. Hall Effect — Imperial Indigo / Royal Iris */
+/* 6. Hall Effect â€” Imperial Indigo / Royal Iris */
 #exp-page-labs-grid .lab-card[data-id="hall-effect"],
 #exp-page-labs-grid .lab-card[data-exp-target="hall-effect"],
 .lab-card[data-id="hall-effect"],
@@ -519,7 +519,7 @@ body.on-standalone-page,
   stroke: #818cf8 !important;
 }
 
-/* 7. Diffraction Grating — Rose Crimson / Vivid Coral */
+/* 7. Diffraction Grating â€” Rose Crimson / Vivid Coral */
 #exp-page-labs-grid .lab-card[data-id="diffraction-grating"],
 #exp-page-labs-grid .lab-card[data-exp-target="diffraction-grating"],
 #exp-page-labs-grid .lab-card[data-exp-target="diffraction"],
@@ -557,7 +557,7 @@ body.on-standalone-page,
   stroke: #fb7185 !important;
 }
 
-/* 8. Physics Sandbox — Radiant Amber / Warm Topaz */
+/* 8. Physics Sandbox â€” Radiant Amber / Warm Topaz */
 #exp-page-labs-grid .lab-card[data-id="sandbox"],
 #exp-page-labs-grid .lab-card[data-exp-target="sandbox"],
 .lab-card[data-id="sandbox"],
@@ -593,7 +593,7 @@ body.on-standalone-page,
   stroke: #fbbf24 !important;
 }
 
-/* 9. Planck's Constant — Electric Sky Blue / Azure Glow */
+/* 9. Planck's Constant â€” Electric Sky Blue / Azure Glow */
 #exp-page-labs-grid .lab-card[data-id="planck"],
 #exp-page-labs-grid .lab-card[data-exp-target="planck"],
 #exp-page-labs-grid .lab-card[data-exp-target="photoelectric"],
@@ -631,7 +631,7 @@ body.on-standalone-page,
   stroke: #38bdf8 !important;
 }
 
-/* 10. POF Attenuation — Electric Orchid / Amethyst */
+/* 10. POF Attenuation â€” Electric Orchid / Amethyst */
 #exp-page-labs-grid .lab-card[data-id="pof-attenuation"],
 #exp-page-labs-grid .lab-card[data-exp-target="pof-attenuation"],
 #exp-page-labs-grid .lab-card[data-exp-target="optical-attenuation"],
@@ -669,7 +669,7 @@ body.on-standalone-page,
   stroke: #d8b4fe !important;
 }
 
-/* 11. Diode Characteristics — Flame Orange / Sunset Tangerine */
+/* 11. Diode Characteristics â€” Flame Orange / Sunset Tangerine */
 #exp-page-labs-grid .lab-card[data-id="diode"],
 #exp-page-labs-grid .lab-card[data-exp-target="diode"],
 .lab-card[data-id="diode"],
@@ -707,7 +707,7 @@ body.on-standalone-page,
   stroke: #fb923c !important;
 }
 
-/* 12. Laser Divergence — Radiant Ruby / Scarlet Flame */
+/* 12. Laser Divergence â€” Radiant Ruby / Scarlet Flame */
 #exp-page-labs-grid .lab-card[data-id="laser-divergence"],
 #exp-page-labs-grid .lab-card[data-exp-target="laser-divergence"],
 .lab-card[data-id="laser-divergence"],
@@ -743,7 +743,7 @@ body.on-standalone-page,
   stroke: #f87171 !important;
 }
 
-/* 13. Ultrasonic Sensor — Cyber Turquoise / Neon Cyan */
+/* 13. Ultrasonic Sensor â€” Cyber Turquoise / Neon Cyan */
 #exp-page-labs-grid .lab-card[data-id="ultrasonic-sensor"],
 #exp-page-labs-grid .lab-card[data-exp-target="ultrasonic-sensor"],
 #exp-page-labs-grid .lab-card[data-exp-target="ultrasonic"],
@@ -781,7 +781,7 @@ body.on-standalone-page,
   stroke: #22d3ee !important;
 }
 
-/* 14. RTD Temperature Sensors — Coral Pink / Carmine Flame */
+/* 14. RTD Temperature Sensors â€” Coral Pink / Carmine Flame */
 #exp-page-labs-grid .lab-card[data-id="rtd-sensor"],
 #exp-page-labs-grid .lab-card[data-exp-target="rtd-sensor"],
 #exp-page-labs-grid .lab-card[data-exp-target="rtd"],
@@ -917,7 +917,7 @@ body.on-standalone-page,
   pointer-events: none !important;
 }
 
-/* 3. Visual Preview Art — Positioned in the upper background behind the title */
+/* 3. Visual Preview Art â€” Positioned in the upper background behind the title */
 .card-art-wrap,
 .card-preview-art,
 #exp-page-labs-grid .card-preview-art,
@@ -1070,7 +1070,7 @@ body.on-standalone-page,
   text-transform: uppercase !important;
 }
 
-/* "add description accordingly" — Shifted higher up with 2 crisp lines */
+/* "add description accordingly" â€” Shifted higher up with 2 crisp lines */
 .exp-gallery-cards-track .lab-card .card-desc,
 .experiment-card .description,
 .card-logline {
@@ -1095,7 +1095,7 @@ body.on-standalone-page,
   display: none !important;
 }
 
-/* 6. Action Buttons Bar — Aligned horizontally on one row (flex-wrap: nowrap) */
+/* 6. Action Buttons Bar â€” Aligned horizontally on one row (flex-wrap: nowrap) */
 .card-action-bar,
 .card-button-row,
 .experiment-card .card-action-bar,
@@ -1120,7 +1120,7 @@ body.on-standalone-page,
 }
 
 /* "launch sim button is too big theory button is not visible fix it" */
-/* Launch Sim Button (Primary Solid Bone / Ink text) — Compact, perfectly sized */
+/* Launch Sim Button (Primary Solid Bone / Ink text) â€” Compact, perfectly sized */
 .btn-primary,
 .exp-gallery-cards-track .lab-card .lab-card-btn.btn-perform,
 #exp-page-labs-grid .lab-card-btn.btn-perform,
@@ -1161,7 +1161,7 @@ body.on-standalone-page,
   box-shadow: 0 5px 16px rgba(255, 255, 255, 0.22) !important;
 }
 
-/* Theory Button (Secondary Dark Glass / White Border) — Clearly visible beside Launch Sim */
+/* Theory Button (Secondary Dark Glass / White Border) â€” Clearly visible beside Launch Sim */
 .btn-secondary,
 .btn-theory-link,
 #exp-page-labs-grid .btn-theory-link,
@@ -1225,7 +1225,7 @@ body.on-standalone-page,
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  color: #94a3b8 !important;
+  color: #0f172a !important;
   cursor: pointer !important;
   transition: transform 0.2s ease, color 0.2s ease, border-color 0.2s ease !important;
   flex-shrink: 0 !important;
@@ -1549,7 +1549,7 @@ body.light-mode .intro-title {
 [data-theme="light"] .intro-desc,
 body.light-mode .exp-gallery-intro-panel .exp-intro-desc,
 body.light-mode .intro-desc {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 [data-theme="light"] .exp-gallery-cards-track .lab-card,
@@ -1580,7 +1580,7 @@ body.light-mode .card-title {
 [data-theme="light"] .card-logline,
 body.light-mode .exp-gallery-cards-track .lab-card .card-desc,
 body.light-mode .card-logline {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 [data-theme="light"] .exp-gallery-cards-track .lab-card .card-preview-art,
@@ -1646,7 +1646,7 @@ body.light-mode .modal-title {
 
 [data-theme="light"] .modal-logline,
 body.light-mode .modal-logline {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 [data-theme="light"] .metric-val,
@@ -1661,7 +1661,7 @@ body.light-mode .modal-section-title {
 
 [data-theme="light"] .modal-features-list,
 body.light-mode .modal-features-list {
-  color: #475569 !important;
+  color: #0f172a !important;
 }
 
 /* Tablet & Mobile Touch Adaptation */
@@ -1760,3 +1760,4 @@ html:has(#physix-experiments-page:not(.hidden)) {
 #physix-experiments-page .standalone-page-footer {
   display: none !important;
 }
+

@@ -15,10 +15,12 @@
 
 import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { getAuth } from "firebase-admin/auth";
 import { getMessaging } from "firebase-admin/messaging";
 
 let adminApp = null;
 let firestoreDb = null;
+let authService = null;
 let messagingService = null;
 let mockOverrides = null;
 
@@ -35,8 +37,14 @@ export function setMockFirebaseAdmin(mocks) {
 export function _resetAdminStateForTesting() {
   adminApp = null;
   firestoreDb = null;
+  authService = null;
   messagingService = null;
   mockOverrides = null;
+}
+
+function hasPemPrivateKeyShape(rawKey) {
+  const formatted = formatPrivateKey(rawKey);
+  return formatted.includes("-----BEGIN") && formatted.includes("PRIVATE KEY-----");
 }
 
 /**
@@ -48,7 +56,7 @@ export function isFirebaseAdminConfigured() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
     try {
       const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
-      return Boolean(parsed.project_id && parsed.client_email && parsed.private_key);
+      return Boolean(parsed.project_id && parsed.client_email && hasPemPrivateKeyShape(parsed.private_key));
     } catch (_) {
       return false;
     }
@@ -58,7 +66,7 @@ export function isFirebaseAdminConfigured() {
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
-  return Boolean(projectId && clientEmail && privateKey);
+  return Boolean(projectId && clientEmail && hasPemPrivateKeyShape(privateKey));
 }
 
 /**
@@ -162,9 +170,22 @@ export function getAdminMessaging() {
   return messagingService;
 }
 
+/**
+ * Obtain Firebase Auth instance for server-side ID token verification.
+ */
+export function getAdminAuth() {
+  if (mockOverrides?.auth) return mockOverrides.auth;
+  if (authService) return authService;
+
+  const app = getAdminApp();
+  authService = getAuth(app);
+  return authService;
+}
+
 export default {
   getAdminApp,
   getAdminFirestore,
+  getAdminAuth,
   getAdminMessaging,
   isFirebaseAdminConfigured,
   formatPrivateKey,

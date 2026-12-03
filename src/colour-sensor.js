@@ -9,6 +9,7 @@
 
 import { api } from "./api.js";
 import { generateLabReportPdf } from "./pdf-export.js";
+import { awardOneTimeXp } from "./main.js";
 
 // Preloaded TCS3200 colour sensor chip module image for Experiment 3
 let tcs3200ChipImage = null;
@@ -1611,6 +1612,7 @@ export function createColourSensorExperiment(callbacks = {}) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
 
     if (showToast) showToast("Exported observation data to CSV.");
   }

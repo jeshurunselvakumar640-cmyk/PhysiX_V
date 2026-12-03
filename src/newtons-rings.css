@@ -1,5 +1,5 @@
-/**
- * PhysiX • Experiment 8: Determination of Wavelength of Light & Lens Curvature via Newton's Rings
+﻿/**
+ * PhysiX â€¢ Experiment 8: Determination of Wavelength of Light & Lens Curvature via Newton's Rings
  * Ultra-high-fidelity optical interference simulator stylesheet.
  * 100% Zero Emojis compliant.
  */
@@ -44,7 +44,7 @@
 }
 
 .nr-lab-header p {
-  color: #94a3b8;
+  color: #0f172a;
   font-size: 0.9rem;
   max-width: 780px;
   margin: 0;
@@ -165,7 +165,7 @@
 
 .nr-hud-stat span {
   font-size: 0.7rem;
-  color: #64748b;
+  color: #1e293b;
   text-transform: uppercase;
 }
 
@@ -199,7 +199,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 0.82rem;
-  color: #cbd5e1;
+  color: #334155;
 }
 
 .nr-stepper-slider-wrap label strong {
@@ -275,13 +275,13 @@
 .nr-field-group label {
   font-size: 0.8rem;
   font-weight: 500;
-  color: #cbd5e1;
+  color: #334155;
   display: flex;
   justify-content: space-between;
 }
 
 .nr-field-group label small {
-  color: #94a3b8;
+  color: #0f172a;
   font-family: "JetBrains Mono", monospace;
 }
 
@@ -378,7 +378,7 @@
 .nr-kpi-card span {
   font-size: 0.72rem;
   font-family: "JetBrains Mono", monospace;
-  color: #64748b;
+  color: #1e293b;
   text-transform: uppercase;
 }
 
@@ -390,7 +390,7 @@
 
 .nr-kpi-card small {
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: #0f172a;
 }
 
 /* Dual Column Analysis & Missions Grid */
@@ -458,7 +458,7 @@
 
 .nr-mission-body p {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #0f172a;
   margin: 0;
 }
 
@@ -494,7 +494,7 @@
 .nr-table th {
   background: rgba(30, 41, 59, 0.8);
   padding: 0.65rem 0.85rem;
-  color: #94a3b8;
+  color: #0f172a;
   font-weight: 600;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   white-space: nowrap;
@@ -502,7 +502,7 @@
 
 .nr-table td {
   padding: 0.55rem 0.85rem;
-  color: #cbd5e1;
+  color: #334155;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
   white-space: nowrap;
 }
@@ -540,7 +540,7 @@
 .nr-btn-secondary {
   background: rgba(30, 41, 59, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  color: #334155;
   font-weight: 600;
   font-family: "JetBrains Mono", monospace;
   font-size: 0.82rem;
@@ -610,7 +610,7 @@
 .nr-empty-state {
   text-align: center;
   padding: 2.5rem 1rem;
-  color: #64748b;
+  color: #1e293b;
   font-size: 0.85rem;
 }
 
@@ -634,7 +634,7 @@ body.light-mode #exp-newtons-rings-section .nr-lab-header h1,
 
 body.light-mode #exp-newtons-rings-section .nr-lab-header p,
 [data-theme="light"] #exp-newtons-rings-section .nr-lab-header p {
-  color: #475569;
+  color: #0f172a;
 }
 
 body.light-mode #exp-newtons-rings-section .nr-panel,
@@ -657,7 +657,7 @@ body.light-mode #exp-newtons-rings-section .nr-micrometer-hud,
 
 body.light-mode #exp-newtons-rings-section .nr-hud-stat span,
 [data-theme="light"] #exp-newtons-rings-section .nr-hud-stat span {
-  color: #64748b;
+  color: #1e293b;
 }
 
 body.light-mode #exp-newtons-rings-section .nr-hud-stat strong,
@@ -742,7 +742,7 @@ body.light-mode #exp-newtons-rings-section .nr-kpi-card,
 
 body.light-mode #exp-newtons-rings-section .nr-kpi-card span,
 [data-theme="light"] #exp-newtons-rings-section .nr-kpi-card span {
-  color: #64748b;
+  color: #1e293b;
 }
 
 body.light-mode #exp-newtons-rings-section .nr-kpi-card strong,
@@ -752,7 +752,7 @@ body.light-mode #exp-newtons-rings-section .nr-kpi-card strong,
 
 body.light-mode #exp-newtons-rings-section .nr-kpi-card small,
 [data-theme="light"] #exp-newtons-rings-section .nr-kpi-card small {
-  color: #64748b;
+  color: #1e293b;
 }
 
 body.light-mode #exp-newtons-rings-section .nr-mission-item,
@@ -768,7 +768,7 @@ body.light-mode #exp-newtons-rings-section .nr-mission-body strong,
 
 body.light-mode #exp-newtons-rings-section .nr-mission-body p,
 [data-theme="light"] #exp-newtons-rings-section .nr-mission-body p {
-  color: #475569;
+  color: #0f172a;
 }
 
 body.light-mode #exp-newtons-rings-section .nr-table-wrap,
@@ -780,7 +780,7 @@ body.light-mode #exp-newtons-rings-section .nr-table-wrap,
 body.light-mode #exp-newtons-rings-section .nr-table th,
 [data-theme="light"] #exp-newtons-rings-section .nr-table th {
   background: #f1f5f9;
-  color: #475569;
+  color: #0f172a;
   border-bottom-color: rgba(0, 0, 0, 0.1);
 }
 
@@ -820,3 +820,4 @@ body.light-mode #exp-newtons-rings-section #nr-btn-record:hover,
   background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45);
 }
+

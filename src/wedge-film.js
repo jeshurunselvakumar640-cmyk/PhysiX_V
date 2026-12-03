@@ -601,6 +601,7 @@ export function createWedgeFilmExperiment(callbacks = {}) {
     a.download = `Wedge_Shaped_Film_Readings_${state.wavelengthNm}nm.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
     showToast?.("Exported observation logbook to CSV.");
   }
 

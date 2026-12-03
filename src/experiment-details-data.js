@@ -278,32 +278,29 @@ accentColor: "#00f0ff",
         description: "Understand the optical principle that enables light propagation through an optical fiber."
       }
     ],
-    aim: `<p class="manual-aim-text">To determine the Numerical Aperture (NA) and maximum Acceptance Angle (θ<sub>a</sub>) of a step-index multimode optical fibre cable by measuring the divergence diameter of the output laser beam spot at varying distances on a calibrated optical bench.</p>`,
+    aim: `<p class="manual-aim-text">To investigate the Numerical Aperture (NA), Acceptance Angle (θ<sub>a</sub>), Acceptance Cone Angle (2θ<sub>a</sub>), Critical Angle (θ<sub>c</sub>), Total Internal Reflection (TIR), and screen beam divergence diameter (D) of a step-index optical fibre as functions of core refractive index (n₁), cladding index (n₂), external medium index (n₀), incident angle (θᵢ), and screen distance (L).</p>`,
     theory: `
       <div class="theory-block">
-        <h3>1. Waveguide Architecture & Total Internal Reflection (TIR)</h3>
-        <p>An optical fibre is a cylindrical dielectric waveguide consisting of an inner <strong>core</strong> with refractive index n₁ surrounded by an outer <strong>cladding</strong> with refractive index n₂, such that n₁ &gt; n₂. Optical transmission through the fibre is governed by the phenomenon of <strong>Total Internal Reflection (TIR)</strong> occurring at the core-cladding boundary.</p>
-        <p>When light enters the core from the external medium (air, n₀ ≈ 1.0), it refracts at the entrance facet and strikes the core-cladding interface at an angle φ. If φ equals or exceeds the critical angle φ<sub>c</sub> given by:</p>
-        <div class="math-callout">\\sin(\\phi_c) = \\frac{n_2}{n_1}</div>
-        <p>the ray undergoes repeated total internal reflections, remaining trapped inside the core and propagating down the length of the cable.</p>
+        <h3>1. Waveguide Structure &amp; Why Core Index Must Exceed Cladding Index (n₁ &gt; n₂)</h3>
+        <p>A step-index optical fibre consists of a cylindrical inner dielectric <strong>core</strong> of refractive index n₁ surrounded by an outer <strong>cladding</strong> of lower refractive index n₂ (strictly <strong>n₁ &gt; n₂</strong>). Light guidance relies on <strong>Total Internal Reflection (TIR)</strong>, which can occur only when light travels inside an optically denser medium (core) toward a rarer medium (cladding) at an incidence angle φ (measured from the core–cladding boundary normal) greater than or equal to the <strong>critical angle</strong> θ<sub>c</sub>:</p>
+        <div class="math-callout">\\theta_c = \\sin^{-1}\\!\\left(\\frac{n_2}{n_1}\\right)</div>
+        <p>If n₁ ≤ n₂, no critical angle exists and light leaks into the cladding rather than being guided along the fibre.</p>
       </div>
 
       <div class="theory-block">
-        <h3>2. Acceptance Angle & Numerical Aperture Derivation</h3>
-        <p>Applying Snell's Law at the input air-core interface for a ray entering at the maximum acceptance angle θ<sub>a</sub>:</p>
-        <div class="math-callout">n_0 \\sin(\\theta_a) = n_1 \\sin(r) = n_1 \\sin(90^\\circ - \\phi_c) = n_1 \\cos(\\phi_c) = n_1 \\sqrt{1 - \\sin^2\\phi_c}</div>
-        <p>Substituting $\\sin(\\phi_c) = \\frac{n_2}{n_1}$:</p>
-        <div class="math-callout formula-highlight">n_0 \\sin(\\theta_a) = n_1 \\sqrt{1 - \\frac{n_2^2}{n_1^2}} = \\sqrt{n_1^2 - n_2^2}</div>
-        <p>For an external medium of air (n₀ = 1.0), the light-gathering capacity of the fibre is defined as the <strong>Numerical Aperture (NA)</strong>:</p>
-        <div class="math-callout formula-highlight">NA = \\sin(\\theta_a) = \\sqrt{n_1^2 - n_2^2}</div>
+        <h3>2. Numerical Aperture (NA), Acceptance Angle &amp; External Medium Effect</h3>
+        <p>The <strong>Numerical Aperture</strong> quantifies the fibre's intrinsic light-gathering power and is fixed solely by the core and cladding refractive indices:</p>
+        <div class="math-callout formula-highlight">NA = \\sqrt{n_1^2 - n_2^2}</div>
+        <p>Applying Snell's Law at the entrance face from an external medium of refractive index n₀ ($n_0\\sin\\theta_a = n_1\\sin(90^\\circ - \\theta_c) = \\sqrt{n_1^2 - n_2^2}$), the maximum <strong>Acceptance Angle</strong> (half-angle) and <strong>Acceptance Cone Angle</strong> are:</p>
+        <div class="math-callout formula-highlight">\\theta_a = \\sin^{-1}\\!\\left(\\frac{NA}{n_0}\\right), \\qquad \\text{Cone Angle} = 2\\theta_a</div>
+        <p>Notice that increasing external index n₀ (e.g., from Air n₀ = 1.00 to Water n₀ = 1.33) reduces the ratio NA/n₀ and therefore <strong>decreases the acceptance angle θ<sub>a</sub></strong>, even though the fibre's Numerical Aperture (NA) remains completely unchanged.</p>
       </div>
 
       <div class="theory-block">
-        <h3>3. Spot Divergence Measurement Principle</h3>
-        <p>Because the optical path is reversible, light emerging from the fiber output tip diverges into a solid cone whose semi-angle is equal to the acceptance angle θ<sub>a</sub>. When projected onto a perpendicular target screen at distance L, the spot diameter W relates trigonometrically to L and θ<sub>a</sub>:</p>
-        <div class="math-callout">\\tan(\\theta_a) = \\frac{W}{2L}</div>
-        <p>Expressing $\\sin(\\theta_a)$ in terms of $\\tan(\\theta_a)$:</p>
-        <div class="math-callout formula-highlight">NA = \\sin(\\theta_a) = \\frac{W}{\\sqrt{4L^2 + W^2}}</div>
+        <h3>3. Snell Emergence &amp; Linear Output Spot Expansion</h3>
+        <p>For an accepted meridional ray entering at θᵢ (so $n_0\\sin\\theta_i = n_1\\sin\\theta_{\\text{core}}$ and $\\phi = 90^\\circ - \\theta_{\\text{core}} \\ge \\theta_c$), the ray emerges into the external medium n₀ at angle θ<sub>out</sub> satisfying:</p>
+        <div class="math-callout">n_1\\sin(\\theta_{\\text{core}}) = n_0\\sin(\\theta_{\\text{out}})</div>
+        <p>On a screen placed perpendicular to the axis at propagation distance L, the diverging rays form a spot of radius $r = L\\tan(\\theta_{\\text{out}})$ and diameter $D = 2r$. Thus doubling L doubles spot diameter D without altering NA, θ<sub>a</sub>, or θ<sub>c</sub>.</p>
       </div>
     `,
     howToPerform: `
@@ -311,94 +308,78 @@ accentColor: "#00f0ff",
         <div class="step-card">
           <div class="step-badge">1</div>
           <div class="step-info">
-            <h4>Start the Optical Bench Laboratory</h4>
-            <p>Click <strong>Start Simulator</strong> to load the high-precision virtual optical bench, optical fiber trainer kit, and measurement jig.</p>
+            <h4>Launch the Optical Fibre NA Lab</h4>
+            <p>Click <strong>Start Simulator</strong> to open the interactive waveguide propagation bench, parameter controls, live dashboard, and observation logbook.</p>
           </div>
         </div>
         <div class="step-card">
           <div class="step-badge">2</div>
           <div class="step-info">
-            <h4>Power On the Laser Diode Source</h4>
-            <p>Turn on the <strong>DC Laboratory Power Switch</strong>, then activate the <strong>650nm Red Laser Diode</strong>. Verify that the transmitter LED indicator turns red.</p>
+            <h4>Configure Core (n₁), Cladding (n₂) &amp; External (n₀) Indices</h4>
+            <p>Vary n₁ (1.40–1.60), n₂ (1.30–1.59, with n₁ &gt; n₂), and n₀ (1.00–1.50). Observe how NA and θ<sub>c</sub> depend on (n₁, n₂) while θ<sub>a</sub> changes with n₀.</p>
           </div>
         </div>
         <div class="step-card">
           <div class="step-badge">3</div>
           <div class="step-info">
-            <h4>Inspect Fiber Patchcord Connections</h4>
-            <p>Confirm the fiber cable SMA connector is plugged into the transmitter output port and the receiving tip is mounted securely in the micrometer translation jig.</p>
+            <h4>Sweep Incident Angle (θᵢ) Across the Acceptance Cone</h4>
+            <p>Vary θᵢ from 0° to 90°. Inside θ<sub>a</sub>, the ray undergoes Total Internal Reflection inside the core; beyond θ<sub>a</sub>, TIR fails and the ray refracts out into the cladding.</p>
           </div>
         </div>
         <div class="step-card">
           <div class="step-badge">4</div>
           <div class="step-info">
-            <h4>Adjust Screen Distance (L)</h4>
-            <p>Use the <strong>Lead-Screw Translation Slider</strong> to adjust the distance between the fiber tip and the concentric circle target screen from 5.0 mm to 35.0 mm.</p>
-          </div>
-        </div>
-        <div class="step-card">
-          <div class="step-badge">5</div>
-          <div class="step-info">
-            <h4>Match Concentric Target Circles</h4>
-            <p>Observe the projected red laser spot diameter on the target screen. Select concentric ring buttons (Ring 1 = 10 mm to Ring 6 = 35 mm) to match the expanding beam perimeter.</p>
-          </div>
-        </div>
-        <div class="step-card">
-          <div class="step-badge">6</div>
-          <div class="step-info">
-            <h4>Record Observations & Compute NA</h4>
-            <p>When the spot aligns with the target ring, observe the "PERFECT RING MATCH" readout and click <strong>Record Observation</strong> to record the reading in the telemetry data table.</p>
+            <h4>Vary Screen Distance (L) &amp; Record Trials</h4>
+            <p>Slide L from 5 cm to 100 cm to confirm spot diameter D scales linearly with distance while NA, θ<sub>a</sub>, and θ<sub>c</sub> stay invariant. Click <strong>Add Observation</strong> to log each trial.</p>
           </div>
         </div>
       </div>
     `,
     procedure: `
       <ol class="manual-ordered-list">
-        <li><strong>Apparatus Assembly:</strong> Mount the optical fibre cable on the optical bench. Connect one end to the 650 nm semiconductor laser output and fix the receiving end into the calibrated measurement jig facing the concentric target screen.</li>
-        <li><strong>Bench Alignment:</strong> Ensure the axis of the optical fibre output is strictly normal to the plane of the white target screen.</li>
-        <li><strong>Initial Positioning:</strong> Set the distance between the fibre tip and target screen to L = 10.0 mm using the precision lead-screw micrometer scale.</li>
-        <li><strong>Spot Diameter Measurement:</strong> Turn on the laser source. Measure the diameter W of the red circular illumination spot where intensity drops to the concentric reference boundary.</li>
-        <li><strong>Stepwise Distance Increments:</strong> Increase distance L in steps of 5.0 mm (L = 15.0, 20.0, 25.0, 30.0 mm). For each distance, measure the corresponding spot diameter W.</li>
-        <li><strong>Computation:</strong> For each measurement pair (L, W), calculate the Numerical Aperture using $NA = \\frac{W}{\\sqrt{4L^2 + W^2}}$ and the acceptance angle using $\\theta_a = \\arcsin(NA)$.</li>
-        <li><strong>Graphical Method:</strong> Plot a graph of Spot Diameter (W) on the y-axis against Distance (L) on the x-axis. Find the linear slope $m = \\frac{\\Delta W}{\\Delta L}$, and compute $NA = \\frac{m}{\\sqrt{4 + m^2}}$.</li>
+        <li><strong>Standard Calibration:</strong> Set n₁ = 1.50, n₂ = 1.45, n₀ = 1.00, θᵢ = 15°, and L = 20 cm. Verify NA = 0.3841, θ<sub>a</sub> = 22.59°, 2θ<sub>a</sub> = 45.17°, and θ<sub>c</sub> = 75.16°.</li>
+        <li><strong>Index Difference Study:</strong> Compare low-delta fibre (n₁ = 1.48, n₂ = 1.46) vs high-delta fibre (n₁ = 1.52, n₂ = 1.42) and observe the widening acceptance cone.</li>
+        <li><strong>External Medium Comparison:</strong> Switch n₀ from 1.00 (Air) to 1.33 (Water) while keeping n₁ = 1.50, n₂ = 1.45; confirm NA stays 0.3841 while θ<sub>a</sub> drops to 16.79°.</li>
+        <li><strong>TIR Rejection Verification:</strong> Increase θᵢ past θ<sub>a</sub> (e.g., θᵢ = 30° when θ<sub>a</sub> = 22.59°) and observe wall incidence φ dropping below θ<sub>c</sub>, leaking light into the cladding.</li>
+        <li><strong>Distance Divergence Check:</strong> Double screen distance L from 20 cm to 40 cm; record both trials and confirm output spot diameter D doubles while NA remains constant.</li>
       </ol>
     `,
     formulas: `
       <div class="formula-card-grid">
         <div class="manual-formula-card">
           <div class="f-header">
-            <span class="f-title">Experimental NA Formula</span>
+            <span class="f-title">Numerical Aperture</span>
             <span class="f-unit">Dimensionless</span>
           </div>
-          <div class="f-eq">NA = \\frac{W}{\\sqrt{4L^2 + W^2}}</div>
-          <p class="f-desc">Where W is the light spot diameter (mm) and L is the distance from the fibre tip to the target screen (mm).</p>
+          <div class="f-eq">NA = \\sqrt{n_1^2 - n_2^2}</div>
+          <p class="f-desc">Intrinsic light-gathering metric determined strictly by core index n₁ and cladding index n₂.</p>
         </div>
 
         <div class="manual-formula-card">
           <div class="f-header">
-            <span class="f-title">Acceptance Angle (θ<sub>a</sub>)</span>
+            <span class="f-title">Acceptance Angle &amp; Cone</span>
             <span class="f-unit">Degrees [°]</span>
           </div>
-          <div class="f-eq">\\theta_a = \\arcsin(NA) = \\arctan\\left(\\frac{W}{2L}\\right)</div>
-          <p class="f-desc">The half-angle of the cone within which light rays are accepted and guided through total internal reflection.</p>
+          <div class="f-eq">\\theta_a = \\sin^{-1}\\!\\left(\\frac{NA}{n_0}\\right), \\quad \\text{Cone} = 2\\theta_a</div>
+          <p class="f-desc">Maximum half-angle and full entrance cone angle in external medium n₀ (valid when NA/n₀ ≤ 1).</p>
         </div>
 
         <div class="manual-formula-card">
           <div class="f-header">
-            <span class="f-title">Theoretical Refractive NA</span>
-            <span class="f-unit">Dimensionless</span>
+            <span class="f-title">Critical Angle</span>
+            <span class="f-unit">Degrees [°]</span>
           </div>
-          <div class="f-eq">NA = \\sqrt{n_1^2 - n_2^2} = n_1 \\sqrt{2\\Delta}</div>
-          <p class="f-desc">Where n₁ is core index, n₂ is cladding index, and $\\Delta = \\frac{n_1 - n_2}{n_1}$ is the fractional index difference.</p>
+          <div class="f-eq">\\theta_c = \\sin^{-1}\\!\\left(\\frac{n_2}{n_1}\\right)</div>
+          <p class="f-desc">Minimum core–cladding wall incidence angle from the normal required for Total Internal Reflection.</p>
         </div>
 
         <div class="manual-formula-card">
           <div class="f-header">
-            <span class="f-title">Solid Acceptance Angle (Ω)</span>
-            <span class="f-unit">Steradians [sr]</span>
+            <span class="f-title">Output Divergence Spot</span>
+            <span class="f-unit">cm</span>
           </div>
-          <div class="f-eq">\\Omega = \\pi \\sin^2(\\theta_a) = \\pi (NA)^2</div>
-          <p class="f-desc">Quantifies the total solid angle of the light-gathering acceptance cone in three-dimensional space.</p>
+          <div class="f-eq">n_1\\sin\\theta_{\\text{core}} = n_0\\sin\\theta_{\\text{out}}, \\quad D = 2L\\tan(\\theta_{\\text{out}})</div>
+          <p class="f-desc">Emerging Snell angle θ<sub>out</sub> and linear output spot diameter D on a screen at distance L.</p>
         </div>
       </div>
     `,
@@ -408,59 +389,71 @@ accentColor: "#00f0ff",
           <thead>
             <tr>
               <th>Trial</th>
-              <th>Distance L (mm)</th>
-              <th>Target Ring</th>
-              <th>Spot Diameter W (mm)</th>
-              <th>Calculated NA</th>
-              <th>Acceptance Angle θ<sub>a</sub></th>
-              <th>Fidelity Match</th>
+              <th>Core n₁</th>
+              <th>Cladding n₂</th>
+              <th>External n₀</th>
+              <th>NA</th>
+              <th>Acceptance θ<sub>a</sub></th>
+              <th>Critical θ<sub>c</sub></th>
+              <th>Screen L (cm)</th>
+              <th>Spot D (θᵢ=15°)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>1</td>
-              <td>10.5 mm</td>
-              <td>Ring 1</td>
-              <td>10.0 mm</td>
-              <td>0.430</td>
-              <td>25.5°</td>
-              <td>Concentric spot alignment</td>
+              <td>1.50</td>
+              <td>1.45</td>
+              <td>1.00</td>
+              <td>0.3841</td>
+              <td>22.59°</td>
+              <td>75.16°</td>
+              <td>20.0</td>
+              <td>10.72 cm</td>
             </tr>
             <tr>
               <td>2</td>
-              <td>15.2 mm</td>
-              <td>Ring 2</td>
-              <td>15.0 mm</td>
-              <td>0.443</td>
-              <td>26.3°</td>
-              <td>Spot perimeter matches ring 2</td>
+              <td>1.48</td>
+              <td>1.46</td>
+              <td>1.00</td>
+              <td>0.2425</td>
+              <td>14.04°</td>
+              <td>80.57°</td>
+              <td>20.0</td>
+              <td>10.72 cm</td>
             </tr>
             <tr>
               <td>3</td>
-              <td>20.4 mm</td>
-              <td>Ring 3</td>
-              <td>20.0 mm</td>
-              <td>0.440</td>
-              <td>26.1°</td>
-              <td>Linear divergence verification</td>
+              <td>1.52</td>
+              <td>1.42</td>
+              <td>1.00</td>
+              <td>0.5422</td>
+              <td>32.83°</td>
+              <td>69.10°</td>
+              <td>20.0</td>
+              <td>10.72 cm</td>
             </tr>
             <tr>
               <td>4</td>
-              <td>25.1 mm</td>
-              <td>Ring 4</td>
-              <td>25.0 mm</td>
-              <td>0.446</td>
-              <td>26.5°</td>
-              <td>Consistent numerical aperture</td>
+              <td>1.50</td>
+              <td>1.45</td>
+              <td>1.33</td>
+              <td>0.3841</td>
+              <td>16.79°</td>
+              <td>75.16°</td>
+              <td>20.0</td>
+              <td>10.72 cm</td>
             </tr>
             <tr>
               <td>5</td>
-              <td>30.0 mm</td>
-              <td>Ring 5</td>
-              <td>30.0 mm</td>
-              <td>0.447</td>
-              <td>26.6°</td>
-              <td>Near-field divergence equilibrium</td>
+              <td>1.50</td>
+              <td>1.45</td>
+              <td>1.00</td>
+              <td>0.3841</td>
+              <td>22.59°</td>
+              <td>75.16°</td>
+              <td>40.0</td>
+              <td>21.44 cm</td>
             </tr>
           </tbody>
         </table>
@@ -468,18 +461,19 @@ accentColor: "#00f0ff",
       <div class="obs-notes">
         <h4>Key Experimental Takeaways:</h4>
         <ul class="manual-list">
-          <li><strong>Linear Spot Expansion:</strong> As screen distance L increases, the spot diameter W increases proportionally with constant cone slope W / (2L) = tan(θ<sub>a</sub>).</li>
-          <li><strong>Invariant Numerical Aperture:</strong> The calculated value of NA remains invariant across distance changes, demonstrating that Numerical Aperture is an intrinsic physical constant of the optical waveguide.</li>
+          <li><strong>NA Independence:</strong> Changing n₀ or L leaves NA = √(n₁² − n₂²) invariant.</li>
+          <li><strong>External Index Scaling:</strong> Increasing n₀ from 1.00 to 1.33 narrows θ<sub>a</sub> from 22.59° to 16.79°.</li>
+          <li><strong>Linear Divergence:</strong> Doubling screen distance L (20 cm → 40 cm) doubles spot diameter D.</li>
         </ul>
       </div>
     `,
     result: `
       <div class="result-box">
-        <h4>Experimental Conclusions:</h4>
+        <h4>Result &amp; Conclusion:</h4>
         <ol class="manual-ordered-list">
-          <li>The Numerical Aperture (NA) of the multimode step-index optical fibre was experimentally determined to be NA = 0.44 ± 0.02.</li>
-          <li>The maximum Acceptance Angle of the fibre was determined to be θ<sub>a</sub> = 26.2° ± 0.5°.</li>
-          <li>The linear relationship between screen distance and beam spot diameter confirms the conical divergence model of light propagation emerging from dielectric optical fibres.</li>
+          <li>For a standard step-index glass fibre (n₁ = 1.50, n₂ = 1.45, n₀ = 1.00), NA = 0.3841, Acceptance Angle θ<sub>a</sub> = 22.59°, Cone Angle 2θ<sub>a</sub> = 45.17°, and Critical Angle θ<sub>c</sub> = 75.16°.</li>
+          <li>Guided light propagation occurs solely when n₁ &gt; n₂ and incident rays enter within the acceptance cone so core wall incidence satisfies φ ≥ θ<sub>c</sub>.</li>
+          <li>Emerging spot diameter increases linearly with propagation distance L in accordance with $D = 2L\\tan(\\theta_{\\text{out}})$.</li>
         </ol>
       </div>
     `
@@ -771,14 +765,14 @@ accentColor: "#00f0ff",
       <div class="theory-block">
         <h3>1. Newton's Laws & Rigid-Body Dynamics</h3>
         <p>In computational physics, a rigid body is an idealized solid object in which deformation is neglected. Motion is governed by Newton's Second Law for translational and rotational dynamics:</p>
-        <div class="math-callout">F = dp/dt = m · a, &nbsp; τ = I · α</div>
+        <div class="math-callout">F = dp/dt = m · a, \quad \tau = I · \alpha</div>
         <p>where F is the resultant external force, m is inertial mass, a is linear acceleration, τ is torque, I is mass moment of inertia, and α is angular acceleration.</p>
       </div>
 
       <div class="theory-block">
         <h3>2. Conservation of Linear Momentum</h3>
         <p>For a closed system of interacting rigid bodies subject to zero net external horizontal force, total linear momentum is strictly conserved across all collision regimes:</p>
-        <div class="math-callout formula-highlight">∑ p<sub>before</sub> = ∑ p<sub>after</sub> &nbsp;⟹&nbsp; m₁ · u₁ + m₂ · u₂ = m₁ · v₁ + m₂ · v₂</div>
+        <div class="math-callout formula-highlight">\sum p_{\text{before}} = \sum p_{\text{after}} \implies m_1 · u_1 + m_2 · u_2 = m_1 · v_1 + m_2 · v_2</div>
       </div>
 
       <div class="theory-block">

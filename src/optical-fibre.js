@@ -1,57 +1,80 @@
 /**
- * PhysiX • Experiment 2: Determination of Numerical Aperture of an Optical Fibre
- * Ultra-high clarity, gamified, interactive virtual laboratory.
- * Retina-sharp canvas rendering, customizable laser wavelength (nanometers),
- * interactive in-simulator physical switches, cable couplers, and jig clamp.
- * 100% Zero Emojis compliant.
+ * PhysiX • Experiment 2: Optical Fibre Numerical Aperture (NA) Laboratory
+ * Scientifically accurate step-index dielectric waveguide simulator with
+ * interactive refractive indices (n1, n2, n0), incident angle (θi),
+ * screen distance (L), TIR ray propagation, acceptance cone visualization,
+ * live results dashboard, observation table, challenges & exports.
  */
 
 import { api } from "./api.js";
 import { generateLabReportPdf } from "./pdf-export.js";
+import { OPTICAL_BOUNDS, calculateOpticalFibrePhysics } from "./optical-fibre-physics.js";
 
 export function createOpticalFibreExperiment(callbacks = {}) {
-  const { onXpAwarded, onExperimentRecorded, showToast, getActiveUserId, loadUserProfile, getStoredUserProfile, unlockBadge, isUserAuthenticated, openLoginModal, onChallengeCompleted } = callbacks;
+  const {
+    onXpAwarded,
+    onExperimentRecorded,
+    showToast,
+    getActiveUserId,
+    getStoredUserProfile,
+    unlockBadge,
+    isUserAuthenticated,
+    openLoginModal,
+    onChallengeCompleted
+  } = callbacks;
 
-  // Scientific Model State
+  // Scientific Model State (initialized to valid Standard Step-Index Glass Fibre defaults)
   const state = {
-    // Apparatus Setup & Interactive Hardware State
-    powerSupplyOn: false,
-    lightSourceActive: false,
-    fibreInputConnected: false,
-    fibreOutputMounted: false,
+    // Apparatus Setup & Interactive Hardware State (active by default for immediate exploration)
+    powerSupplyOn: true,
+    lightSourceActive: true,
+    fibreInputConnected: true,
+    fibreOutputMounted: true,
     screenAligned: true,
 
-    // Optical & Laser Parameters
-    wavelengthNm: 650, // Default 650nm (Red Diode), customizable 400 - 950nm
-    distanceL: 1.5, // cm (0.5 to 5.0 cm)
-    laserPowerMw: 5.0, // mW
-    coreIndex: 1.48,
-    claddingIndex: 1.41,
-    trueNA: 0.4498, // sqrt(1.48^2 - 1.41^2)
+    // Optical & Laser Parameters (Phase 2)
+    wavelengthNm: 650,
+    laserPowerMw: 5.0,
+    coreIndex: OPTICAL_BOUNDS.coreIndex.default,         // n1 = 1.50
+    claddingIndex: OPTICAL_BOUNDS.claddingIndex.default, // n2 = 1.45
+    externalIndex: OPTICAL_BOUNDS.externalIndex.default, // n0 = 1.00
+    incidentAngleDeg: OPTICAL_BOUNDS.incidentAngleDeg.default, // theta_i = 15 deg
+    distanceL: OPTICAL_BOUNDS.distanceL.default,         // L = 20 cm
 
-    // Current Measured Values
+    // Computed Waveguide Physics Result
+    physics: null,
+    trueNA: 0.38405728739,
+
+    // Compatibility fields used by shared PhysiX HUD / Vectra AI Copilot / Challenges
     currentSpotDiameter: 0,
     currentCalculatedNA: 0,
     currentAcceptanceAngleDeg: 0,
 
-    // Matching status
+    // Matching status against Concentric Target Screen rings
     matchedRing: null,
     isPerfectMatch: false,
     isNearMatch: false,
 
-    // Observations
+    // Playback Animation State
+    simRunning: true,
+    animProgress: 1.0, // 0..1 when replaying ray entrance -> propagation -> exit
+    animPhase: 0,
+    lastFrameTime: 0,
+    benchRafId: null,
+
+    // Recorded Observations
     observations: [],
 
-    // Mystery Fibre Mode (Challenge 3)
+    // Mystery Fibre Mode compatibility
     isMysteryMode: false,
     mysteryFibreId: "alpha",
     mysteryFibres: {
-      alpha: { name: "Specimen Alpha (Silica Step-Index)", trueNA: 0.22, core: 1.46, clad: 1.443 },
-      beta: { name: "Specimen Beta (Multimode POF)", trueNA: 0.45, core: 1.48, clad: 1.41 },
-      gamma: { name: "Specimen Gamma (High-Delta Doped Glass)", trueNA: 0.56, core: 1.55, clad: 1.445 }
+      alpha: { name: "Specimen Alpha (Silica Step-Index)", trueNA: 0.2425, core: 1.48, clad: 1.46 },
+      beta: { name: "Specimen Beta (Standard Borosilicate)", trueNA: 0.3841, core: 1.50, clad: 1.45 },
+      gamma: { name: "Specimen Gamma (High-Delta Fibre)", trueNA: 0.5422, core: 1.52, clad: 1.42 }
     },
 
-    // Challenge States
+    // Trainer Kit Compatibility Sub-State
     trainer: {
       voltage: 5.0,
       voltageIndex: 1,
@@ -75,39 +98,26 @@ export function createOpticalFibreExperiment(callbacks = {}) {
       wlPresets: [650, 532, 450, 850, 1310, 1550]
     },
 
+    // Mastery Challenges (preserving exact challenge IDs & badge IDs)
     challenges: {
-      spotMatch: { completed: false, xp: 100, targetDiameter: 2.0 },
-      rapidCalib: { completed: false, xp: 125, currentStep: 0, targetSteps: [1.5, 2.5, 3.5], timerSeconds: 40, timerInterval: null, isRunning: false },
+      spotMatch: { completed: false, xp: 100, targetDiameter: 10.0 },
+      rapidCalib: { completed: false, xp: 125, currentStep: 0, targetSteps: [10.0, 20.0, 30.0], timerSeconds: 40, timerInterval: null, isRunning: false },
       multiSweep: { completed: false, xp: 150, zones: { zone1: false, zone2: false, zone3: false } }
     }
   };
 
-  // Canvas context & dimensions
   let benchCanvas = null;
   let benchCtx = null;
   let screenCanvas = null;
   let screenCtx = null;
-  let scopeCanvas = null;
-  let scopeCtx = null;
-  let spectralCanvas = null;
-  let spectralCtx = null;
-  let scopeAnimId = null;
 
   const BENCH_LOGICAL_W = 800;
   const BENCH_LOGICAL_H = 380;
   const SCREEN_LOGICAL_W = 380;
-  const SCREEN_LOGICAL_H = 300;
+  const SCREEN_LOGICAL_H = 240;
 
-  // Clickable interactive bounding boxes on the bench canvas (in logical coordinates)
-  const clickRegions = {
-    powerSwitch: { x: 36, y: 212, w: 40, h: 40 },
-    laserSwitch: { x: 88, y: 212, w: 40, h: 40 },
-    cableCoupler: { x: 168, y: 212, w: 38, h: 40 },
-    jigClamp: { x: 230, y: 165, w: 40, h: 75 }
-  };
-
-  // Concentric ring diameters in cm
-  const CONCENTRIC_RINGS = [1.0, 1.5, 2.0, 2.5, 3.0, 3.5];
+  // Calibrated Concentric Target Rings (cm) scaled cleanly for L = 5..100 cm
+  const CONCENTRIC_RINGS = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0];
 
   function isSetupComplete() {
     return (
@@ -120,123 +130,116 @@ export function createOpticalFibreExperiment(callbacks = {}) {
   }
 
   function getEffectiveNA() {
-    if (state.isMysteryMode && state.mysteryFibres[state.mysteryFibreId]) {
-      return state.mysteryFibres[state.mysteryFibreId].trueNA;
+    if (state.physics && state.physics.valid && state.physics.na !== null) {
+      return state.physics.na;
     }
     return state.trueNA;
   }
 
-  // Wavelength spectral color mapping for sharp, accurate laser beam visualization
   function getWavelengthPalette(wl) {
     if (wl < 490) {
       return {
         primaryHex: "#3b82f6",
-        beamStart: "rgba(59, 130, 246, 0.95)",
-        beamMid: "rgba(96, 165, 250, 0.5)",
-        beamEnd: "rgba(37, 99, 235, 0.25)",
+        beamStart: "rgba(59, 130, 246, 0.72)",
+        beamMid: "rgba(96, 165, 250, 0.38)",
+        beamEnd: "rgba(37, 99, 235, 0.14)",
         spotCore: "#ffffff",
-        spotMid: "rgba(96, 165, 250, 0.9)",
-        spotOuter: "rgba(59, 130, 246, 0.4)",
+        spotMid: "rgba(96, 165, 250, 0.85)",
+        spotOuter: "rgba(59, 130, 246, 0.35)",
         spotFalloff: "rgba(37, 99, 235, 0.0)",
-        spotBorder: "rgba(147, 197, 253, 0.95)",
-        ledHex: "#38bdf8",
-        label: "Blue (450nm)"
-      };
-    } else if (wl < 570) {
-      return {
-        primaryHex: "#10b981",
-        beamStart: "rgba(52, 211, 153, 0.95)",
-        beamMid: "rgba(16, 185, 129, 0.55)",
-        beamEnd: "rgba(5, 150, 105, 0.25)",
-        spotCore: "#f0fdf4",
-        spotMid: "rgba(52, 211, 153, 0.95)",
-        spotOuter: "rgba(16, 185, 129, 0.45)",
-        spotFalloff: "rgba(5, 150, 105, 0.0)",
-        spotBorder: "rgba(167, 243, 208, 0.95)",
-        ledHex: "#34d399",
-        label: "Green (532nm)"
-      };
-    } else if (wl < 700) {
-      return {
-        primaryHex: "#ef4444",
-        beamStart: "rgba(248, 113, 113, 0.95)",
-        beamMid: "rgba(239, 68, 68, 0.55)",
-        beamEnd: "rgba(220, 38, 38, 0.25)",
-        spotCore: "#fef2f2",
-        spotMid: "rgba(248, 113, 113, 0.95)",
-        spotOuter: "rgba(239, 68, 68, 0.45)",
-        spotFalloff: "rgba(220, 38, 38, 0.0)",
-        spotBorder: "rgba(254, 202, 202, 0.95)",
-        ledHex: "#f87171",
-        label: "Red (650nm)"
-      };
-    } else {
-      return {
-        primaryHex: "#a855f7",
-        beamStart: "rgba(192, 132, 252, 0.95)",
-        beamMid: "rgba(168, 85, 247, 0.5)",
-        beamEnd: "rgba(147, 51, 234, 0.25)",
-        spotCore: "#faf5ff",
-        spotMid: "rgba(192, 132, 252, 0.9)",
-        spotOuter: "rgba(168, 85, 247, 0.4)",
-        spotFalloff: "rgba(147, 51, 234, 0.0)",
-        spotBorder: "rgba(233, 213, 255, 0.95)",
-        ledHex: "#c084fc",
-        label: "Near-IR (850nm)"
+        spotBorder: "#1d4ed8",
+        ledHex: "#3b82f6"
       };
     }
+    if (wl < 580) {
+      return {
+        primaryHex: "#10b981",
+        beamStart: "rgba(16, 185, 129, 0.72)",
+        beamMid: "rgba(52, 211, 153, 0.38)",
+        beamEnd: "rgba(5, 150, 105, 0.14)",
+        spotCore: "#ffffff",
+        spotMid: "rgba(52, 211, 153, 0.85)",
+        spotOuter: "rgba(16, 185, 129, 0.35)",
+        spotFalloff: "rgba(5, 150, 105, 0.0)",
+        spotBorder: "#047857",
+        ledHex: "#10b981"
+      };
+    }
+    return {
+      primaryHex: "#ef4444",
+      beamStart: "rgba(239, 68, 68, 0.72)",
+      beamMid: "rgba(248, 113, 113, 0.38)",
+      beamEnd: "rgba(220, 38, 38, 0.14)",
+      spotCore: "#ffffff",
+      spotMid: "rgba(248, 113, 113, 0.85)",
+      spotOuter: "rgba(239, 68, 68, 0.35)",
+      spotFalloff: "rgba(185, 28, 28, 0.0)",
+      spotBorder: "#dc2626",
+      ledHex: "#ef4444"
+    };
   }
 
   function updateOpticalCalculations() {
-    const na = getEffectiveNA();
-    // Acceptance Angle: theta_a = arcsin(NA)
-    const thetaRad = Math.asin(Math.min(0.999, na));
-    state.currentAcceptanceAngleDeg = (thetaRad * 180) / Math.PI;
+    const phys = calculateOpticalFibrePhysics({
+      coreIndex: state.coreIndex,
+      claddingIndex: state.claddingIndex,
+      externalIndex: state.externalIndex,
+      incidentAngleDeg: state.incidentAngleDeg,
+      distanceL: state.distanceL
+    });
+    state.physics = phys;
 
-    if (!isSetupComplete()) {
-      state.currentSpotDiameter = 0;
+    if (!phys.valid) {
       state.currentCalculatedNA = 0;
+      state.currentAcceptanceAngleDeg = 0;
+      state.currentSpotDiameter = 0;
       state.matchedRing = null;
       state.isPerfectMatch = false;
       state.isNearMatch = false;
       return;
     }
 
-    // Spot Radius = L * tan(theta_a)
-    // Spot Diameter W = 2 * L * tan(theta_a)
-    const spotRadiusCm = state.distanceL * Math.tan(thetaRad);
-    state.currentSpotDiameter = spotRadiusCm * 2;
+    state.trueNA = phys.na;
+    state.currentCalculatedNA = phys.na;
+    state.currentAcceptanceAngleDeg = phys.acceptanceAngleValid && phys.acceptanceAngleDeg !== null
+      ? phys.acceptanceAngleDeg
+      : 0;
 
-    // Numerical Aperture formula: NA = W / sqrt(4*L^2 + W^2)
-    const W = state.currentSpotDiameter;
-    const L = state.distanceL;
-    state.currentCalculatedNA = W / Math.sqrt(4 * L * L + W * W);
+    if (!isSetupComplete()) {
+      state.currentSpotDiameter = 0;
+      state.matchedRing = null;
+      state.isPerfectMatch = false;
+      state.isNearMatch = false;
+      return;
+    }
 
-    // Check match against concentric circles
+    state.currentSpotDiameter = phys.spotDiameterCm ?? 0;
+
+    // Match active emerging beam spot diameter against target rings (within 0.6 cm exact / 1.8 cm near)
     state.matchedRing = null;
     state.isPerfectMatch = false;
     state.isNearMatch = false;
-
-    for (const ring of CONCENTRIC_RINGS) {
-      const diff = Math.abs(state.currentSpotDiameter - ring);
-      if (diff <= 0.04) {
-        state.matchedRing = ring;
-        state.isPerfectMatch = true;
-        break;
-      } else if (diff <= 0.14) {
-        state.matchedRing = ring;
-        state.isNearMatch = true;
-        break;
+    if (phys.accepted && state.currentSpotDiameter > 0) {
+      for (const ring of CONCENTRIC_RINGS) {
+        const diff = Math.abs(state.currentSpotDiameter - ring);
+        if (diff <= 0.6) {
+          state.matchedRing = ring;
+          state.isPerfectMatch = true;
+          break;
+        } else if (diff <= 1.8) {
+          state.matchedRing = ring;
+          state.isNearMatch = true;
+          break;
+        }
       }
     }
 
-    // Evaluate live challenges
     checkSpotMatchChallenge();
     checkRapidCalibrationChallenge();
   }
 
   // ==========================================
-  // HIGH-DPI RETINA CANVAS RENDERING
+  // HIGH-DPI CANVAS RENDERING (WAVEGUIDE + TIR + ACCEPTANCE CONE + OUTPUT)
   // ==========================================
   function prepareCanvasDpi(canvas, ctx, logicalW, logicalH) {
     const dpr = window.devicePixelRatio || 1;
@@ -255,880 +258,625 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     prepareCanvasDpi(benchCanvas, benchCtx, BENCH_LOGICAL_W, BENCH_LOGICAL_H);
 
     const ctx = benchCtx;
-    const width = BENCH_LOGICAL_W;
-    const height = BENCH_LOGICAL_H;
+    const W = BENCH_LOGICAL_W;
+    const H = BENCH_LOGICAL_H;
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const phys = state.physics || calculateOpticalFibrePhysics(state);
     const palette = getWavelengthPalette(state.wavelengthNm);
 
-    const isLight = document.documentElement.getAttribute("data-theme") === "light";
-    ctx.clearRect(0, 0, width, height);
+    ctx.clearRect(0, 0, W, H);
 
-    // 1. Simulator Laboratory Background (Light mode sky-blue / Dark mode navy)
-    ctx.fillStyle = isLight ? "#f0f9ff" : "#0a0f1d";
-    ctx.fillRect(0, 0, width, height);
+    // 1. Clean Laboratory Background & Grid
+    ctx.fillStyle = isLight ? "#FAF8FF" : "#0b1120";
+    ctx.fillRect(0, 0, W, H);
 
-    // Fine 0.5px background grid
-    ctx.strokeStyle = isLight ? "rgba(186, 230, 253, 0.75)" : "rgba(30, 41, 59, 0.45)";
+    ctx.strokeStyle = isLight ? "rgba(139, 112, 214, 0.11)" : "rgba(148, 163, 184, 0.12)";
     ctx.lineWidth = 1;
-    for (let x = 0; x < width; x += 25) {
+    for (let x = 0; x < W; x += 25) {
       ctx.beginPath();
       ctx.moveTo(x + 0.5, 0);
-      ctx.lineTo(x + 0.5, height);
+      ctx.lineTo(x + 0.5, H);
       ctx.stroke();
     }
-    for (let y = 0; y < height; y += 25) {
+    for (let y = 0; y < H; y += 25) {
       ctx.beginPath();
       ctx.moveTo(0, y + 0.5);
-      ctx.lineTo(width, y + 0.5);
+      ctx.lineTo(W, y + 0.5);
       ctx.stroke();
     }
 
-    // 2. Silver-Toned Dual-Rail Optical Bench with 7 Sliding Carriers
-    const railY = height - 55;
-    const railStartX = 20;
-    const railEndX = width - 20;
-    const railH = 22;
+    // Core geometry coordinates
+    const axisY = 172;
+    const fibreStartX = 228;
+    const fibreEndX = 482;
+    const coreHalfH = 26;
+    const cladHalfH = 60;
+    const railY = 330;
+    const railStartX = fibreEndX;
+    const railEndX = 768;
 
-    // Dual parallel steel rails (silver-toned)
-    const railGrad = ctx.createLinearGradient(0, railY, 0, railY + railH);
-    railGrad.addColorStop(0, "#d1d5db");
-    railGrad.addColorStop(0.3, "#9ca3af");
-    railGrad.addColorStop(0.7, "#6b7280");
-    railGrad.addColorStop(1, "#374151");
+    // Subtle external-medium tint on input and output zones
+    const extAlpha = Math.min(0.18, Math.max(0.03, (state.externalIndex - 1.0) * 0.34));
+    ctx.fillStyle = isLight
+      ? `rgba(14, 165, 233, ${extAlpha})`
+      : `rgba(56, 189, 248, ${extAlpha * 0.9})`;
+    ctx.fillRect(14, 24, fibreStartX - 14, railY - 40);
+    ctx.fillRect(fibreEndX, 24, W - fibreEndX - 14, railY - 40);
 
-    // Upper rail
-    ctx.fillStyle = railGrad;
-    ctx.fillRect(railStartX, railY, railEndX - railStartX, 7);
-    ctx.strokeStyle = "#1f2937";
-    ctx.lineWidth = 0.8;
-    ctx.strokeRect(railStartX, railY, railEndX - railStartX, 7);
-
-    // Lower rail
-    ctx.fillStyle = railGrad;
-    ctx.fillRect(railStartX, railY + 15, railEndX - railStartX, 7);
-    ctx.strokeRect(railStartX, railY + 15, railEndX - railStartX, 7);
-
-    // Dark grey cast-iron arched bracket on far-left
-    ctx.fillStyle = "#374151";
-    ctx.beginPath();
-    ctx.moveTo(railStartX - 4, railY + 22);
-    ctx.lineTo(railStartX - 4, railY + 38);
-    ctx.quadraticCurveTo(railStartX + 6, railY + 48, railStartX + 16, railY + 38);
-    ctx.lineTo(railStartX + 16, railY + 22);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#1f2937";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Vernier millimeter scale between rails
-    ctx.fillStyle = "#1f2937";
-    ctx.fillRect(railStartX, railY + 8, railEndX - railStartX, 7);
-
-    const scaleZeroX = 230;
-    const maxCm = 6.0;
-    const pxPerCm = (width - scaleZeroX - 80) / maxCm;
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    for (let cm = 0; cm <= 6.0; cm += 0.1) {
-      const sx = scaleZeroX + cm * pxPerCm;
-      const isWhole = Math.abs(cm - Math.round(cm)) < 0.01;
-      const isHalf = Math.abs(cm % 0.5) < 0.01;
-
+    // Region headers / Medium badges
+    const drawBadge = (x, y, text, bg, border, fg) => {
+      ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+      const tw = ctx.measureText(text).width;
+      const bw = tw + 14;
+      ctx.fillStyle = bg;
       ctx.beginPath();
-      if (isWhole) {
-        ctx.strokeStyle = "#1f2937";
-        ctx.lineWidth = 1.5;
-        ctx.moveTo(sx, railY + 8);
-        ctx.lineTo(sx, railY + 4);
-        ctx.stroke();
-        ctx.fillStyle = "#374151";
-        ctx.font = "bold 8px 'JetBrains Mono', monospace";
-        ctx.fillText(`${Math.round(cm)}cm`, sx, railY + 30);
-      } else if (isHalf) {
-        ctx.strokeStyle = "#4b5563";
-        ctx.lineWidth = 1;
-        ctx.moveTo(sx, railY + 8);
-        ctx.lineTo(sx, railY + 5);
-        ctx.stroke();
-      } else {
-        ctx.strokeStyle = "rgba(75, 85, 99, 0.5)";
-        ctx.lineWidth = 0.6;
-        ctx.moveTo(sx, railY + 8);
-        ctx.lineTo(sx, railY + 6);
-        ctx.stroke();
-      }
-    }
-
-    // 3. REALISTIC PHOTOREALISTIC OPTICAL TRAINER KIT CONSOLE MODULE (Left side)
-    const kitX = 24;
-    const kitY = railY - 185;
-    const kitW = 166;
-    const kitH = 185;
-    const btnY = kitY + 122; // Horizontal centerline for buttons and optical port (y = 247)
-    const tipY = btnY;       // Exact matching centerline for the jig clamp (y = 247)
-
-    ctx.save();
-
-    // Console Chassis Drop Shadow on Bench & Rail
-    ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-
-    // Dark Anodized Brushed Metal Console Body
-    const kitGrad = ctx.createLinearGradient(kitX, kitY, kitX, kitY + kitH);
-    kitGrad.addColorStop(0, "#2a313d");
-    kitGrad.addColorStop(0.25, "#1c222c");
-    kitGrad.addColorStop(0.65, "#141820");
-    kitGrad.addColorStop(1, "#0d1016");
-
-    ctx.fillStyle = kitGrad;
-    ctx.beginPath();
-    ctx.roundRect(kitX, kitY, kitW, kitH, 10);
-    ctx.fill();
-
-    // Outer Chamfered Bezel Rim
-    ctx.shadowColor = "transparent";
-    ctx.strokeStyle = state.powerSupplyOn ? "#475569" : "#334155";
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // Subtle brushed metal horizontal micro-sheen
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.025)";
-    ctx.lineWidth = 1;
-    for (let ly = kitY + 4; ly < kitY + kitH - 4; ly += 3) {
-      ctx.beginPath();
-      ctx.moveTo(kitX + 6, ly);
-      ctx.lineTo(kitX + kitW - 6, ly);
+      ctx.roundRect(x, y, bw, 20, 6);
+      ctx.fill();
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1;
       ctx.stroke();
-    }
-
-    // 4 Precision Countersunk Hex Socket Cap Screws in Corners
-    const boltOffsets = [
-      { bx: kitX + 9, by: kitY + 9 },
-      { bx: kitX + kitW - 9, by: kitY + 9 },
-      { bx: kitX + 9, by: kitY + kitH - 9 },
-      { bx: kitX + kitW - 9, by: kitY + kitH - 9 }
-    ];
-
-    boltOffsets.forEach(({ bx, by }) => {
-      // Metallic outer washer ring
-      const boltGrad = ctx.createRadialGradient(bx - 1, by - 1, 1, bx, by, 5);
-      boltGrad.addColorStop(0, "#cbd5e1");
-      boltGrad.addColorStop(0.5, "#64748b");
-      boltGrad.addColorStop(1, "#1e293b");
-      ctx.fillStyle = boltGrad;
-      ctx.beginPath();
-      ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Recessed dark hex socket hole
-      ctx.fillStyle = "#090d16";
-      ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const ang = (i * Math.PI) / 3;
-        const hx = bx + 2.2 * Math.cos(ang);
-        const hy = by + 2.2 * Math.sin(ang);
-        if (i === 0) ctx.moveTo(hx, hy);
-        else ctx.lineTo(hx, hy);
-      }
-      ctx.closePath();
-      ctx.fill();
-    });
-
-    // Silkscreen Console Title
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "bold 10px 'Outfit', 'Space Grotesk', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("OPTICAL TRAINER KIT", kitX + kitW / 2, kitY + 18);
-
-    // Metallic dividing hairline
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(kitX + 16, kitY + 23);
-    ctx.lineTo(kitX + kitW - 16, kitY + 23);
-    ctx.stroke();
-
-    // High-Tech Digital Parameter Display Box (OLED Screen)
-    const oledX = kitX + 14;
-    const oledY = kitY + 28;
-    const oledW = kitW - 28;
-    const oledH = 34;
-
-    ctx.fillStyle = isLight ? "#ffffff" : "#05080f";
-    ctx.fillRect(oledX, oledY, oledW, oledH);
-    ctx.strokeStyle = state.powerSupplyOn ? (isLight ? "#0284c7" : "rgba(56, 189, 248, 0.5)") : "#1e293b";
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(oledX, oledY, oledW, oledH);
-
-    // Anti-reflective glare gradient on OLED glass
-    const glareGrad = ctx.createLinearGradient(oledX, oledY, oledX, oledY + oledH * 0.5);
-    glareGrad.addColorStop(0, "rgba(255, 255, 255, 0.07)");
-    glareGrad.addColorStop(1, "transparent");
-    ctx.fillStyle = glareGrad;
-    ctx.fillRect(oledX, oledY, oledW, oledH * 0.5);
-
-    if (state.powerSupplyOn) {
-      ctx.fillStyle = isLight ? "#0284c7" : palette.ledHex;
-      ctx.font = "bold 9.5px 'JetBrains Mono', monospace";
+      ctx.fillStyle = fg;
       ctx.textAlign = "left";
-      ctx.fillText(`λ: ${state.wavelengthNm} nm`, oledX + 6, oledY + 14);
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, x + 7, y + 10);
+      ctx.textBaseline = "alphabetic";
+    };
 
-      ctx.fillStyle = state.lightSourceActive ? (isLight ? "#059669" : "#4ade80") : "#94a3b8";
-      ctx.font = "8.5px 'JetBrains Mono', monospace";
-      ctx.fillText(`LASER: ${state.lightSourceActive ? "5.0mW ON" : "STANDBY"}`, oledX + 6, oledY + 27);
+    const extLabel =
+      Math.abs(state.externalIndex - 1.0) < 0.005 ? "Air" :
+      Math.abs(state.externalIndex - 1.33) < 0.02 ? "Water" : "Medium";
+
+    drawBadge(
+      20, 14,
+      `External ${extLabel}: n₀ = ${state.externalIndex.toFixed(2)}`,
+      isLight ? "#FFFFFF" : "#111827",
+      isLight ? "#DFD5FA" : "#334155",
+      isLight ? "#4C3494" : "#bae6fd"
+    );
+
+    // 2. Optical Fibre Cutaway: Cladding (n2) & Core (n1)
+    // Outer protective jacket rim
+    ctx.fillStyle = isLight ? "#EDE7FF" : "#1e1b4b";
+    ctx.fillRect(fibreStartX, axisY - cladHalfH - 5, fibreEndX - fibreStartX, (cladHalfH + 5) * 2);
+
+    // Upper & Lower Cladding Layers (n2)
+    const cladGrad = ctx.createLinearGradient(0, axisY - cladHalfH, 0, axisY + cladHalfH);
+    if (isLight) {
+      cladGrad.addColorStop(0, "#D8DDF0");
+      cladGrad.addColorStop(0.5, "#C7CFE8");
+      cladGrad.addColorStop(1, "#D8DDF0");
     } else {
-      ctx.fillStyle = "#334155";
-      ctx.font = "bold 9px 'JetBrains Mono', monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("SYSTEM OFF", oledX + oledW / 2, oledY + 21);
+      cladGrad.addColorStop(0, "#1e293b");
+      cladGrad.addColorStop(0.5, "#334155");
+      cladGrad.addColorStop(1, "#1e293b");
     }
+    ctx.fillStyle = cladGrad;
+    ctx.fillRect(fibreStartX, axisY - cladHalfH, fibreEndX - fibreStartX, cladHalfH * 2);
 
-    // --- SECTION 1: POWER SECTION ---
-    const pwrCenterX = 56;
-    const pwrCenterY = btnY;
-    const pwrR = 16;
-
-    // Label: POWER SECTION
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "bold 7px 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("POWER", pwrCenterX, kitY + 74);
-    ctx.fillText("SECTION", pwrCenterX, kitY + 82);
-
-    // Power Indicator LED
-    const pwrLedY = kitY + 93;
-    // Chrome socket
-    ctx.fillStyle = "#1e293b";
-    ctx.beginPath();
-    ctx.arc(pwrCenterX, pwrLedY, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    if (state.powerSupplyOn) {
-      // Radiant Green Glow Aura
-      const pwrGlow = ctx.createRadialGradient(pwrCenterX, pwrLedY, 0, pwrCenterX, pwrLedY, 12);
-      pwrGlow.addColorStop(0, "rgba(34, 197, 94, 0.7)");
-      pwrGlow.addColorStop(0.5, "rgba(34, 197, 94, 0.25)");
-      pwrGlow.addColorStop(1, "transparent");
-      ctx.fillStyle = pwrGlow;
-      ctx.beginPath();
-      ctx.arc(pwrCenterX, pwrLedY, 12, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Green LED Dome
-      const ledGrad = ctx.createRadialGradient(pwrCenterX - 1, pwrLedY - 1, 0.5, pwrCenterX, pwrLedY, 3.5);
-      ledGrad.addColorStop(0, "#bbf7d0");
-      ledGrad.addColorStop(0.5, "#22c55e");
-      ledGrad.addColorStop(1, "#15803d");
-      ctx.fillStyle = ledGrad;
+    // Inner Fibre Core Channel (n1)
+    const coreGrad = ctx.createLinearGradient(0, axisY - coreHalfH, 0, axisY + coreHalfH);
+    if (!phys.valid) {
+      coreGrad.addColorStop(0, isLight ? "#FEE2E2" : "#450a0a");
+      coreGrad.addColorStop(1, isLight ? "#FECACA" : "#7f1d1d");
+    } else if (isLight) {
+      coreGrad.addColorStop(0, "#FFFFFF");
+      coreGrad.addColorStop(0.5, "#F5F3FF");
+      coreGrad.addColorStop(1, "#FFFFFF");
     } else {
-      ctx.fillStyle = "#064e3b";
+      coreGrad.addColorStop(0, "#0f172a");
+      coreGrad.addColorStop(0.5, "#172554");
+      coreGrad.addColorStop(1, "#0f172a");
     }
-    ctx.beginPath();
-    ctx.arc(pwrCenterX, pwrLedY, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = coreGrad;
+    ctx.fillRect(fibreStartX, axisY - coreHalfH, fibreEndX - fibreStartX, coreHalfH * 2);
 
-    // Power Button (Machined Outer Bezel + Deep Recessed Concave Dish)
-    // Outer Bezel Ring
-    const pwrBezelGrad = ctx.createLinearGradient(pwrCenterX - pwrR, pwrCenterY - pwrR, pwrCenterX + pwrR, pwrCenterY + pwrR);
-    pwrBezelGrad.addColorStop(0, "#94a3b8");
-    pwrBezelGrad.addColorStop(0.4, "#475569");
-    pwrBezelGrad.addColorStop(0.8, "#1e293b");
-    pwrBezelGrad.addColorStop(1, "#64748b");
-    ctx.fillStyle = pwrBezelGrad;
-    ctx.beginPath();
-    ctx.arc(pwrCenterX, pwrCenterY, pwrR + 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Recessed Concave Dish
-    const pwrDishGrad = ctx.createRadialGradient(pwrCenterX, pwrCenterY, 2, pwrCenterX, pwrCenterY, pwrR);
-    pwrDishGrad.addColorStop(0, "#0c1017");
-    pwrDishGrad.addColorStop(0.65, "#151b24");
-    pwrDishGrad.addColorStop(1, "#252e3e");
-    ctx.fillStyle = pwrDishGrad;
-    ctx.beginPath();
-    ctx.arc(pwrCenterX, pwrCenterY, pwrR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = state.powerSupplyOn ? "rgba(34, 197, 94, 0.8)" : "rgba(255, 255, 255, 0.15)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Power Glyph `⏻`
-    ctx.save();
-    ctx.strokeStyle = state.powerSupplyOn ? "#22c55e" : "#64748b";
+    // Core-Cladding Boundary Lines
+    ctx.strokeStyle = !phys.valid ? "#dc2626" : (isLight ? "#5E43AA" : "#38bdf8");
     ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    if (state.powerSupplyOn) {
-      ctx.shadowColor = "#22c55e";
-      ctx.shadowBlur = 8;
-    }
     ctx.beginPath();
-    ctx.arc(pwrCenterX, pwrCenterY + 1, 7, -Math.PI * 0.72, Math.PI * 0.72, false);
+    ctx.moveTo(fibreStartX, axisY - coreHalfH);
+    ctx.lineTo(fibreEndX, axisY - coreHalfH);
+    ctx.moveTo(fibreStartX, axisY + coreHalfH);
+    ctx.lineTo(fibreEndX, axisY + coreHalfH);
     ctx.stroke();
+
+    // Outer Cladding Boundary + Cleaved End Facets
+    ctx.strokeStyle = isLight ? "#777386" : "#64748b";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(fibreStartX, axisY - cladHalfH, fibreEndX - fibreStartX, cladHalfH * 2);
+
+    // Core & Cladding Labels
+    ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = isLight ? "#242033" : "#e2e8f0";
+    ctx.fillText(`Cladding (n₂ = ${state.claddingIndex.toFixed(2)})`, (fibreStartX + fibreEndX) / 2, axisY - cladHalfH + 16);
+    ctx.fillStyle = isLight ? "#4C3494" : "#93c5fd";
+    ctx.fillText(`Core (n₁ = ${state.coreIndex.toFixed(2)})`, (fibreStartX + fibreEndX) / 2, axisY + coreHalfH + 20);
+
+    // 3. Central Optical Axis (extending from left laser zone through screen)
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = isLight ? "rgba(78, 73, 96, 0.45)" : "rgba(148, 163, 184, 0.4)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(pwrCenterX, pwrCenterY - 7);
-    ctx.lineTo(pwrCenterX, pwrCenterY);
+    ctx.moveTo(26, axisY);
+    ctx.lineTo(railEndX, axisY);
     ctx.stroke();
     ctx.restore();
 
-    // Label below: POWER
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "bold 8px 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("POWER", pwrCenterX, kitY + 149);
+    ctx.font = "600 9.5px 'Inter', sans-serif";
+    ctx.fillStyle = isLight ? "#4E4960" : "#94a3b8";
+    ctx.textAlign = "left";
+    ctx.fillText("Optical Axis", 26, axisY - 6);
 
-    // --- SECTION 2: LASER CONTROLS ---
-    const lsrCenterX = 108;
-    const lsrCenterY = btnY;
-    const lsrR = 16;
+    // 4. Acceptance Cone Visualization at Fibre Entrance (x = fibreStartX)
+    const coneLen = 172;
+    if (phys.valid && phys.acceptanceAngleValid && phys.acceptanceAngleDeg !== null) {
+      const alphaRad = (phys.acceptanceAngleDeg * Math.PI) / 180;
+      const dxC = Math.cos(alphaRad) * coneLen;
+      const dyC = Math.sin(alphaRad) * coneLen;
 
-    // Label: LASER CONTROLS
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "bold 7px 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("LASER", lsrCenterX, kitY + 74);
-    ctx.fillText("CONTROLS", lsrCenterX, kitY + 82);
-
-    // Laser Indicator LED
-    const lsrLedY = kitY + 93;
-    ctx.fillStyle = "#1e293b";
-    ctx.beginPath();
-    ctx.arc(lsrCenterX, lsrLedY, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    if (state.lightSourceActive) {
-      // Radiant Red Glow Aura
-      const lsrGlow = ctx.createRadialGradient(lsrCenterX, lsrLedY, 0, lsrCenterX, lsrLedY, 12);
-      lsrGlow.addColorStop(0, "rgba(239, 68, 68, 0.8)");
-      lsrGlow.addColorStop(0.5, "rgba(239, 68, 68, 0.3)");
-      lsrGlow.addColorStop(1, "transparent");
-      ctx.fillStyle = lsrGlow;
-      ctx.beginPath();
-      ctx.arc(lsrCenterX, lsrLedY, 12, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Red LED Dome
-      const ledGrad2 = ctx.createRadialGradient(lsrCenterX - 1, lsrLedY - 1, 0.5, lsrCenterX, lsrLedY, 3.5);
-      ledGrad2.addColorStop(0, "#fecaca");
-      ledGrad2.addColorStop(0.5, "#ef4444");
-      ledGrad2.addColorStop(1, "#991b1b");
-      ctx.fillStyle = ledGrad2;
-    } else {
-      ctx.fillStyle = "#450a0a";
-    }
-    ctx.beginPath();
-    ctx.arc(lsrCenterX, lsrLedY, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Laser Hazard Triangle Glyph
-    const triY = kitY + 101;
-    ctx.strokeStyle = state.lightSourceActive ? "#f59e0b" : "#64748b";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(lsrCenterX, triY);
-    ctx.lineTo(lsrCenterX - 5, triY + 8);
-    ctx.lineTo(lsrCenterX + 5, triY + 8);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.fillStyle = state.lightSourceActive ? "#fbbf24" : "#475569";
-    ctx.beginPath();
-    ctx.arc(lsrCenterX, triY + 6.2, 0.8, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Laser Concave Button
-    // Outer Bezel Ring
-    const lsrBezelGrad = ctx.createLinearGradient(lsrCenterX - lsrR, lsrCenterY - lsrR, lsrCenterX + lsrR, lsrCenterY + lsrR);
-    lsrBezelGrad.addColorStop(0, "#94a3b8");
-    lsrBezelGrad.addColorStop(0.4, "#475569");
-    lsrBezelGrad.addColorStop(0.8, "#1e293b");
-    lsrBezelGrad.addColorStop(1, "#64748b");
-    ctx.fillStyle = lsrBezelGrad;
-    ctx.beginPath();
-    ctx.arc(lsrCenterX, lsrCenterY, lsrR + 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Concave Dish
-    if (state.lightSourceActive) {
+      // Shaded Acceptance Cone interior
       ctx.save();
-      ctx.shadowColor = "#ef4444";
-      ctx.shadowBlur = 12;
-      const lsrActiveDish = ctx.createRadialGradient(lsrCenterX, lsrCenterY, 2, lsrCenterX, lsrCenterY, lsrR);
-      lsrActiveDish.addColorStop(0, "#b91c1c");
-      lsrActiveDish.addColorStop(0.65, "#ef4444");
-      lsrActiveDish.addColorStop(1, "#7f1d1d");
-      ctx.fillStyle = lsrActiveDish;
       ctx.beginPath();
-      ctx.arc(lsrCenterX, lsrCenterY, lsrR, 0, Math.PI * 2);
+      ctx.moveTo(fibreStartX, axisY);
+      ctx.lineTo(fibreStartX - dxC, axisY - dyC);
+      ctx.lineTo(fibreStartX - dxC, axisY + dyC);
+      ctx.closePath();
+      ctx.fillStyle = isLight ? "rgba(139, 112, 214, 0.14)" : "rgba(168, 85, 247, 0.16)";
       ctx.fill();
+
+      // Upper & Lower Acceptance Cone Boundary Rays
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = isLight ? "#6E50C3" : "#c084fc";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(fibreStartX, axisY);
+      ctx.lineTo(fibreStartX - dxC, axisY - dyC);
+      ctx.moveTo(fibreStartX, axisY);
+      ctx.lineTo(fibreStartX - dxC, axisY + dyC);
+      ctx.stroke();
       ctx.restore();
-    } else {
-      const lsrDishGrad = ctx.createRadialGradient(lsrCenterX, lsrCenterY, 2, lsrCenterX, lsrCenterY, lsrR);
-      lsrDishGrad.addColorStop(0, "#0c1017");
-      lsrDishGrad.addColorStop(0.65, "#151b24");
-      lsrDishGrad.addColorStop(1, "#252e3e");
-      ctx.fillStyle = lsrDishGrad;
+
+      // Acceptance Half-Angle Arc (bottom half so it never collides with top incident ray)
+      const arcR = 54;
       ctx.beginPath();
-      ctx.arc(lsrCenterX, lsrCenterY, lsrR, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(fibreStartX, axisY, arcR, Math.PI - alphaRad, Math.PI, false);
+      ctx.strokeStyle = isLight ? "#5E43AA" : "#c084fc";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+      ctx.fillStyle = isLight ? "#5E43AA" : "#e9d5ff";
+      ctx.textAlign = "right";
+      ctx.fillText(`θₐ = ${phys.acceptanceAngleDeg.toFixed(2)}°`, fibreStartX - 60, axisY + 26);
+
+      ctx.font = "600 9.5px 'Inter', sans-serif";
+      ctx.fillStyle = isLight ? "#5E43AA" : "#c084fc";
+      ctx.textAlign = "left";
+      ctx.fillText("Acceptance Boundary", Math.max(14, fibreStartX - dxC + 6), axisY + Math.min(dyC + 14, 134));
     }
-    ctx.strokeStyle = state.lightSourceActive ? "#f87171" : "rgba(239, 68, 68, 0.4)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
 
-    // Centered LASER text
-    ctx.fillStyle = state.lightSourceActive ? "#ffffff" : "#94a3b8";
-    ctx.font = "bold 8px 'Orbitron', 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("LASER", lsrCenterX, lsrCenterY);
-    ctx.textBaseline = "alphabetic";
+    // 5. Movable Screen Carrier & Graduated cm Rail (5 to 100 cm)
+    const minL = OPTICAL_BOUNDS.distanceL.min;
+    const maxL = OPTICAL_BOUNDS.distanceL.max;
+    const L = Math.max(minL, Math.min(maxL, state.distanceL));
+    const usableRailW = railEndX - (railStartX + 18);
+    const screenX = railStartX + 18 + ((L - minL) / (maxL - minL)) * usableRailW;
 
-    // --- SECTION 3: EMITTER PORT (LASER OUT / EMITTER) ---
-    const portCenterX = kitX + kitW - 14;
-    const portCenterY = btnY;
-
-    // Label: EMITTER PORT
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "bold 6.5px 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("EMITTER", portCenterX - 2, kitY + 74);
-    ctx.fillText("PORT", portCenterX - 2, kitY + 82);
-
-    ctx.fillStyle = "#64748b";
-    ctx.font = "bold 6.5px 'JetBrains Mono', monospace";
-    ctx.fillText("LASER OUT", portCenterX - 2, kitY + 93);
-
-    // Square Flange Plate
-    const flangeW = 28;
-    const flangeH = 32;
-    const flangeX = portCenterX - flangeW / 2 - 2;
-    const flangeY = portCenterY - flangeH / 2;
-
-    const flangeGrad = ctx.createLinearGradient(flangeX, flangeY, flangeX + flangeW, flangeY + flangeH);
-    flangeGrad.addColorStop(0, "#475569");
-    flangeGrad.addColorStop(0.5, "#334155");
-    flangeGrad.addColorStop(1, "#1e293b");
-    ctx.fillStyle = flangeGrad;
-    ctx.beginPath();
-    ctx.roundRect(flangeX, flangeY, flangeW, flangeH, 3);
-    ctx.fill();
-    ctx.strokeStyle = "#64748b";
+    // Steel bench rail below right zone
+    ctx.fillStyle = isLight ? "#DFD5FA" : "#1e293b";
+    ctx.fillRect(railStartX, railY, railEndX - railStartX + 8, 8);
+    ctx.strokeStyle = isLight ? "#8B70D6" : "#475569";
     ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.strokeRect(railStartX, railY, railEndX - railStartX + 8, 8);
 
-    // 4 Corner Screws on Flange
-    [
-      { sx: flangeX + 3.5, sy: flangeY + 3.5 },
-      { sx: flangeX + flangeW - 3.5, sy: flangeY + 3.5 },
-      { sx: flangeX + 3.5, sy: flangeY + flangeH - 3.5 },
-      { sx: flangeX + flangeW - 3.5, sy: flangeY + flangeH - 3.5 }
-    ].forEach(({ sx, sy }) => {
-      ctx.fillStyle = "#94a3b8";
+    // Rail Scale Ticks (5, 20, 40, 60, 80, 100 cm)
+    [5, 20, 40, 60, 80, 100].forEach((cmMark) => {
+      const tx = railStartX + 18 + ((cmMark - minL) / (maxL - minL)) * usableRailW;
       ctx.beginPath();
-      ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.arc(sx, sy, 0.8, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(tx, railY);
+      ctx.lineTo(tx, railY + 12);
+      ctx.strokeStyle = isLight ? "#4E4960" : "#94a3b8";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.font = "600 9.5px 'JetBrains Mono', monospace";
+      ctx.fillStyle = isLight ? "#4E4960" : "#cbd5e1";
+      ctx.textAlign = "center";
+      ctx.fillText(`${cmMark}cm`, tx, railY + 24);
     });
 
-    // Circular Threaded Barrel Collar
-    const collarGrad = ctx.createLinearGradient(portCenterX - 11, portCenterY - 11, portCenterX + 11, portCenterY + 11);
-    collarGrad.addColorStop(0, "#cbd5e1");
-    collarGrad.addColorStop(0.4, "#64748b");
-    collarGrad.addColorStop(0.8, "#1e293b");
-    collarGrad.addColorStop(1, "#94a3b8");
-    ctx.fillStyle = collarGrad;
-    ctx.beginPath();
-    ctx.arc(portCenterX - 2, portCenterY, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    // Screen Carrier & Frosted Detector Screen
+    const screenH = 192;
+    const screenTop = axisY - screenH / 2;
+    ctx.fillStyle = isLight ? "#5E43AA" : "#1e3a8a";
+    ctx.fillRect(screenX - 11, railY - 12, 22, 12);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(screenX - 4, screenTop, 8, screenH);
+    ctx.strokeStyle = isLight ? "#5E43AA" : "#38bdf8";
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(screenX - 4, screenTop, 8, screenH);
 
-    // Concentric inner collar ring
-    ctx.fillStyle = "#1e293b";
-    ctx.beginPath();
-    ctx.arc(portCenterX - 2, portCenterY, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Central dark optical aperture hole
-    ctx.fillStyle = "#030712";
-    ctx.beginPath();
-    ctx.arc(portCenterX - 2, portCenterY, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Active Laser Beam Flare inside Aperture when Powered & Laser ON
-    if (state.powerSupplyOn && state.lightSourceActive) {
-      ctx.save();
-      const beamGlow = ctx.createRadialGradient(portCenterX - 2, portCenterY, 0, portCenterX - 2, portCenterY, 8);
-      beamGlow.addColorStop(0, "#ffffff");
-      beamGlow.addColorStop(0.4, palette.primaryHex);
-      beamGlow.addColorStop(1, "transparent");
-      ctx.fillStyle = beamGlow;
-      ctx.beginPath();
-      ctx.arc(portCenterX - 2, portCenterY, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Label below: EMITTER
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "bold 7px 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("EMITTER", portCenterX - 2, kitY + 149);
-
-    // Connected Strain-Relief Boot at Emitter Port
-    const bootStartX = portCenterX + 7;
-    if (state.fibreInputConnected) {
-      // Metallic FC Knurled Lock Nut
-      ctx.fillStyle = "#94a3b8";
-      ctx.fillRect(bootStartX - 2, portCenterY - 6.5, 5, 13);
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.strokeRect(bootStartX - 2, portCenterY - 6.5, 5, 13);
-
-      // Black Flexible Rubber Boot with Strain-Relief Ribs
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(bootStartX + 3, portCenterY - 4.5, 12, 9);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bootStartX + 3, portCenterY - 4.5, 12, 9);
-
-      // Rib lines
-      ctx.strokeStyle = "#475569";
-      for (let rx = bootStartX + 6; rx <= bootStartX + 12; rx += 3) {
-        ctx.beginPath();
-        ctx.moveTo(rx, portCenterY - 4);
-        ctx.lineTo(rx, portCenterY + 4);
-        ctx.stroke();
-      }
-    }
-
-    ctx.restore(); // Restore chassis save state
-
-    // --- 4. PRECISION NA MEASUREMENT JIG CLAMP (at scaleZeroX) ---
-    const jigX = scaleZeroX - 16;
-    const jigY = railY - 145;
-    const jigW = 28;
-    const jigH = 145;
-
-    // Solid Vertical Steel Riser Post Anchored on Rail Slider
-    const postGrad = ctx.createLinearGradient(jigX, jigY, jigX + jigW, jigY);
-    postGrad.addColorStop(0, "#475569");
-    postGrad.addColorStop(0.3, "#94a3b8");
-    postGrad.addColorStop(0.7, "#64748b");
-    postGrad.addColorStop(1, "#334155");
-
-    ctx.fillStyle = postGrad;
-    ctx.fillRect(jigX + 6, jigY + 25, jigW - 12, jigH - 25);
-    ctx.strokeStyle = "#1e293b";
+    // Screen Distance Dimension Line (L)
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = isLight ? "#5E43AA" : "#38bdf8";
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(jigX + 6, jigY + 25, jigW - 12, jigH - 25);
-
-    // Label: JIG CLAMP
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "bold 8px 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("JIG CLAMP", scaleZeroX - 2, tipY - 48);
-
-    // Stainless Steel Clamp Block
-    const clampBlockW = 34;
-    const clampBlockH = 22;
-    const clampBlockX = scaleZeroX - clampBlockW / 2 - 2;
-    const clampBlockY = tipY - clampBlockH / 2;
-
-    const clampGrad = ctx.createLinearGradient(clampBlockX, clampBlockY, clampBlockX + clampBlockW, clampBlockY + clampBlockH);
-    clampGrad.addColorStop(0, "#94a3b8");
-    clampGrad.addColorStop(0.3, "#cbd5e1");
-    clampGrad.addColorStop(0.7, "#64748b");
-    clampGrad.addColorStop(1, "#334155");
-    ctx.fillStyle = clampGrad;
     ctx.beginPath();
-    ctx.roundRect(clampBlockX, clampBlockY, clampBlockW, clampBlockH, 2);
-    ctx.fill();
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 1;
+    ctx.moveTo(fibreEndX, screenTop - 10);
+    ctx.lineTo(screenX, screenTop - 10);
     ctx.stroke();
+    ctx.restore();
 
-    // Horizontal Center V-Groove Channel through Clamp
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(clampBlockX, tipY - 2.5, clampBlockW, 5);
+    drawBadge(
+      Math.max(fibreEndX + 8, (fibreEndX + screenX) / 2 - 42),
+      screenTop - 32,
+      `L = ${L.toFixed(1)} cm`,
+      isLight ? "#FFFFFF" : "#0f172a",
+      isLight ? "#8B70D6" : "#38bdf8",
+      isLight ? "#5E43AA" : "#7dd3fc"
+    );
 
-    // Vertical Threaded Screw Shaft
-    const shaftW = 6;
-    const shaftH = 14;
-    const shaftX = scaleZeroX - shaftW / 2 - 2;
-    const knobY = state.fibreOutputMounted ? tipY - 32 : tipY - 40;
-    const shaftY = knobY + 12;
+    // 6. Ray Tracing & Light Propagation (Incident -> Core TIR -> Emerging Output Beam)
+    const beamActive = isSetupComplete();
+    const rayProgress = state.animProgress; // 0..1
 
-    ctx.fillStyle = "#cbd5e1";
-    ctx.fillRect(shaftX, shaftY, shaftW, clampBlockY - shaftY);
-    ctx.strokeStyle = "#64748b";
-    ctx.lineWidth = 0.8;
-    for (let ty = shaftY + 2; ty < clampBlockY; ty += 2) {
+    // Laser source pivot position at angle theta_i above horizontal optical axis
+    const thetaIRad = (state.incidentAngleDeg * Math.PI) / 180;
+    const launchDist = 158;
+    const laserX = fibreStartX - Math.cos(thetaIRad) * launchDist;
+    const laserY = axisY - Math.sin(thetaIRad) * launchDist;
+
+    // Draw Incident Angle Arc & Laser Pointer Nozzle
+    if (state.incidentAngleDeg > 0.5) {
       ctx.beginPath();
-      ctx.moveTo(shaftX, ty);
-      ctx.lineTo(shaftX + shaftW, ty + 1);
+      ctx.arc(fibreStartX, axisY, 72, Math.PI, Math.PI + thetaIRad, false);
+      ctx.strokeStyle = !phys.valid || !phys.accepted ? "#dc2626" : "#059669";
+      ctx.lineWidth = 2;
       ctx.stroke();
+
+      ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+      ctx.fillStyle = !phys.valid || !phys.accepted ? "#dc2626" : "#047857";
+      ctx.textAlign = "right";
+      ctx.fillText(`θᵢ = ${state.incidentAngleDeg.toFixed(1)}°`, fibreStartX - 78, axisY - Math.sin(thetaIRad * 0.5) * 76 - 4);
     }
 
-    // Cylindrical Knurled Stainless Steel Thumbscrew Knob
-    const knobW = 20;
-    const knobH = 14;
-    const knobX = scaleZeroX - knobW / 2 - 2;
-
-    const knobGrad = ctx.createLinearGradient(knobX, knobY, knobX + knobW, knobY);
-    knobGrad.addColorStop(0, "#94a3b8");
-    knobGrad.addColorStop(0.2, "#cbd5e1");
-    knobGrad.addColorStop(0.8, "#475569");
-    knobGrad.addColorStop(1, "#1e293b");
-
-    ctx.fillStyle = knobGrad;
+    // Laser Emitter Housing angled along theta_i
+    ctx.save();
+    ctx.translate(laserX, laserY);
+    ctx.rotate(thetaIRad);
+    ctx.fillStyle = isLight ? "#242033" : "#334155";
     ctx.beginPath();
-    ctx.roundRect(knobX, knobY, knobW, knobH, 2);
+    ctx.roundRect(-24, -8, 28, 16, 4);
     ctx.fill();
-    ctx.strokeStyle = state.fibreOutputMounted ? "#22c55e" : "#e2e8f0";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = beamActive ? palette.primaryHex : "#64748b";
+    ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.fillStyle = beamActive ? palette.primaryHex : "#475569";
+    ctx.fillRect(4, -3, 5, 6);
+    ctx.restore();
 
-    // Knurling Texture: vertical milled grip ridges
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.4)";
-    ctx.lineWidth = 1;
-    for (let kx = knobX + 2; kx < knobX + knobW - 1; kx += 2) {
-      ctx.beginPath();
-      ctx.moveTo(kx, knobY + 1);
-      ctx.lineTo(kx, knobY + knobH - 1);
-      ctx.stroke();
-    }
+    if (beamActive) {
+      const incidentColor = !phys.valid || !phys.accepted ? "#ef4444" : palette.primaryHex;
+      const seg1End = {
+        x: laserX + (fibreStartX - laserX) * Math.min(1, rayProgress / 0.25),
+        y: laserY + (axisY - laserY) * Math.min(1, rayProgress / 0.25)
+      };
 
-    // Output Collimation Ferrule at Output Tip
-    const ferruleW = 12;
-    const ferruleH = 8;
-    const ferruleX = clampBlockX + clampBlockW;
-    const ferruleY = tipY - ferruleH / 2;
-
-    ctx.fillStyle = "#cbd5e1";
-    ctx.fillRect(ferruleX, ferruleY, ferruleW, ferruleH);
-    ctx.strokeStyle = "#334155";
-    ctx.strokeRect(ferruleX, ferruleY, ferruleW, ferruleH);
-
-    // Cleaved Fiber Core Tip (Emission aperture)
-    ctx.fillStyle = "#020617";
-    ctx.fillRect(ferruleX + ferruleW - 1, tipY - 2, 2, 4);
-
-    // --- 5. HIGH-FIDELITY OPTICAL FIBRE PATCH CABLE ---
-    const cableStartPt = { x: bootStartX + 15, y: portCenterY };
-    const cableEndPt = { x: clampBlockX, y: tipY };
-
-    if (state.fibreInputConnected && state.fibreOutputMounted) {
-      // Natural physical catenary S-curve control points
-      const cp1 = { x: cableStartPt.x + 24, y: cableStartPt.y + 60 };
-      const cp2 = { x: cableEndPt.x - 24, y: cableEndPt.y + 65 };
-
-      // 1. Soft Drop Shadow cast onto the optical bench
+      // A) Incident Ray from Laser -> Fibre Entrance
       ctx.save();
+      ctx.strokeStyle = incidentColor;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.moveTo(cableStartPt.x, cableStartPt.y + 6);
-      ctx.bezierCurveTo(cp1.x, cp1.y + 12, cp2.x, cp2.y + 12, cableEndPt.x, cableEndPt.y + 6);
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
-      ctx.lineWidth = 9;
-      ctx.stroke();
-      ctx.restore();
-
-      // 2. High-Visibility Protective Polymer Buffer Jacket (Rich Orange)
-      ctx.beginPath();
-      ctx.moveTo(cableStartPt.x, cableStartPt.y);
-      ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, cableEndPt.x, cableEndPt.y);
-      ctx.strokeStyle = "#ea580c";
-      ctx.lineWidth = 6.5;
-      ctx.lineCap = "round";
+      ctx.moveTo(laserX, laserY);
+      ctx.lineTo(seg1End.x, seg1End.y);
       ctx.stroke();
 
-      // Secondary brighter amber layer
-      ctx.beginPath();
-      ctx.moveTo(cableStartPt.x, cableStartPt.y);
-      ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, cableEndPt.x, cableEndPt.y);
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 4.5;
-      ctx.stroke();
-
-      // 3. 3D Cylindrical Specular Highlight Along Upper Crest
-      ctx.beginPath();
-      ctx.moveTo(cableStartPt.x, cableStartPt.y - 1.5);
-      ctx.bezierCurveTo(cp1.x, cp1.y - 1.5, cp2.x, cp2.y - 1.5, cableEndPt.x, cableEndPt.y - 1.5);
-      ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-
-      // 4. Glowing Active Internal Optical Core Ray
-      if (state.lightSourceActive && state.powerSupplyOn) {
+      // Arrowhead along incident ray
+      if (rayProgress >= 0.15) {
+        const mx = (laserX + seg1End.x) / 2;
+        const my = (laserY + seg1End.y) / 2;
         ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(thetaIRad);
+        ctx.fillStyle = incidentColor;
         ctx.beginPath();
-        ctx.moveTo(cableStartPt.x, cableStartPt.y);
-        ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, cableEndPt.x, cableEndPt.y);
-        ctx.strokeStyle = palette.primaryHex;
-        ctx.lineWidth = 3.2;
-        ctx.shadowColor = palette.primaryHex;
-        ctx.shadowBlur = 10;
-        ctx.stroke();
-
-        // High-intensity white laser single-mode core
-        ctx.beginPath();
-        ctx.moveTo(cableStartPt.x, cableStartPt.y);
-        ctx.bezierCurveTo(cp1.x, cp1.y, cp2.x, cp2.y, cableEndPt.x, cableEndPt.y);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
+        ctx.moveTo(5, 0);
+        ctx.lineTo(-4, -4);
+        ctx.lineTo(-4, 4);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
+      ctx.restore();
 
-      // Cable Label: FIBER CABLE under the loop
-      ctx.fillStyle = "#64748b";
-      ctx.font = "bold 7px 'JetBrains Mono', monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("FIBER CABLE", (cableStartPt.x + cableEndPt.x) / 2, Math.max(cp1.y, cp2.y) + 16);
+      // B) Propagation Inside Fibre Waveguide
+      if (rayProgress > 0.25) {
+        const corePropProgress = Math.min(1, (rayProgress - 0.25) / 0.45);
 
-    } else if (state.fibreInputConnected && !state.fibreOutputMounted) {
-      // Dangles downward from port
-      ctx.beginPath();
-      ctx.moveTo(cableStartPt.x, cableStartPt.y);
-      ctx.bezierCurveTo(
-        cableStartPt.x + 25, cableStartPt.y + 40,
-        cableStartPt.x + 35, cableStartPt.y + 85,
-        cableStartPt.x + 30, cableStartPt.y + 105
-      );
-      ctx.strokeStyle = "#ea580c";
-      ctx.lineWidth = 6;
-      ctx.stroke();
+        if (!phys.valid) {
+          // n1 <= n2: Ray refracts out without guidance
+          const failAngle = Math.max(0.22, thetaIRad);
+          const escapeX = fibreStartX + 75 * corePropProgress;
+          const escapeY = axisY + Math.tan(failAngle) * (escapeX - fibreStartX);
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(fibreStartX, axisY);
+          ctx.lineTo(escapeX, escapeY);
+          ctx.stroke();
+          ctx.restore();
 
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(cableStartPt.x + 27, cableStartPt.y + 105, 7, 14);
-      ctx.strokeStyle = "#475569";
-      ctx.strokeRect(cableStartPt.x + 27, cableStartPt.y + 105, 7, 14);
+          drawBadge(
+            fibreStartX + 34, axisY - 12,
+            "Invalid Guidance: n₁ ≤ n₂ (No TIR)",
+            "#FEF2F2", "#FCA5A5", "#B91C1C"
+          );
+        } else if (phys.externalReflectionOnly) {
+          // External TIR reflection back from entry face
+          const rx = fibreStartX - 70 * Math.cos(thetaIRad) * corePropProgress;
+          const ry = axisY + 70 * Math.sin(thetaIRad) * corePropProgress;
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(fibreStartX, axisY);
+          ctx.lineTo(rx, ry);
+          ctx.stroke();
+          ctx.restore();
+        } else if (!phys.accepted) {
+          // REJECTED RAY: Refracts into core, strikes upper/lower wall < critical angle, leaks into cladding!
+          const thetaCoreRad = (phys.thetaCoreDeg * Math.PI) / 180;
+          // Use physical slope scaled nicely so steep wall strike lands clearly on first quarter of core
+          const slopeInCore = Math.max(0.32, Math.tan(thetaCoreRad) * 1.65);
+          const dxHit = coreHalfH / slopeInCore;
+          const hitX = Math.min(fibreStartX + dxHit, fibreStartX + 95);
+          const hitY = axisY + coreHalfH;
 
-    } else if (!state.fibreInputConnected && state.fibreOutputMounted) {
-      // Dangles downward from jig
-      ctx.beginPath();
-      ctx.moveTo(cableEndPt.x, cableEndPt.y);
-      ctx.bezierCurveTo(
-        cableEndPt.x - 25, cableEndPt.y + 40,
-        cableEndPt.x - 35, cableEndPt.y + 85,
-        cableEndPt.x - 30, cableEndPt.y + 105
-      );
-      ctx.strokeStyle = "#ea580c";
-      ctx.lineWidth = 6;
-      ctx.stroke();
+          // Refracted ray inside core up to boundary hit
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(fibreStartX, axisY);
+          ctx.lineTo(hitX, hitY);
+          ctx.stroke();
 
-      ctx.fillStyle = "#94a3b8";
-      ctx.fillRect(cableEndPt.x - 34, cableEndPt.y + 105, 9, 14);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.strokeRect(cableEndPt.x - 34, cableEndPt.y + 105, 9, 14);
+          // Normal dashed line at cladding breach point
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = isLight ? "#4E4960" : "#94a3b8";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(hitX, hitY - 18);
+          ctx.lineTo(hitX, hitY + 26);
+          ctx.stroke();
+          ctx.restore();
+
+          // Leaky Refracted Ray escaping through Cladding
+          const leakRad = ((90 - (phys.claddingLeakAngleDeg || 45)) * Math.PI) / 180;
+          const leakDx = 90 * corePropProgress;
+          const leakDy = Math.tan(Math.max(0.18, leakRad)) * leakDx;
+          ctx.save();
+          const leakGrad = ctx.createLinearGradient(hitX, hitY, hitX + leakDx, hitY + leakDy);
+          leakGrad.addColorStop(0, "#ef4444");
+          leakGrad.addColorStop(1, "rgba(239, 68, 68, 0.08)");
+          ctx.strokeStyle = leakGrad;
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([6, 3]);
+          ctx.beginPath();
+          ctx.moveTo(hitX, hitY);
+          ctx.lineTo(hitX + leakDx, hitY + leakDy);
+          ctx.stroke();
+          ctx.restore();
+
+          drawBadge(
+            hitX + 8, hitY + 12,
+            `TIR Failed (φ=${phys.wallIncidenceDeg.toFixed(1)}° < θc=${phys.criticalAngleDeg.toFixed(1)}°): Leaked`,
+            "#FEF2F2", "#FCA5A5", "#B91C1C"
+          );
+        } else {
+          // ACCEPTED RAY: Total Internal Reflection zig-zag propagation along Core (n1)
+          const thetaCoreRad = (phys.thetaCoreDeg * Math.PI) / 180;
+          const points = [{ x: fibreStartX, y: axisY }];
+          if (thetaCoreRad < 0.008) {
+            points.push({ x: fibreEndX, y: axisY });
+          } else {
+            // Physically proportional horizontal aspect for clear classroom waveguide bounce trace
+            const slope = Math.tan(thetaCoreRad) * 2.15;
+            let curX = fibreStartX;
+            let curY = axisY;
+            let dirY = 1; // Going downward after refraction from above-axis source
+            let bounceCount = 0;
+
+            while (curX < fibreEndX - 1 && bounceCount < 24) {
+              const targetY = dirY > 0 ? axisY + coreHalfH : axisY - coreHalfH;
+              const dyToWall = Math.abs(targetY - curY);
+              const dxNeeded = dyToWall / Math.max(0.05, slope);
+              if (curX + dxNeeded >= fibreEndX) {
+                const remDx = fibreEndX - curX;
+                curY += dirY * remDx * slope;
+                curX = fibreEndX;
+                points.push({ x: curX, y: curY });
+                break;
+              } else {
+                curX += dxNeeded;
+                curY = targetY;
+                points.push({ x: curX, y: curY });
+                dirY *= -1;
+                bounceCount++;
+              }
+            }
+          }
+
+          // Compute total polyline length and draw animated slice up to corePropProgress
+          let totalLen = 0;
+          const segLens = [];
+          for (let i = 1; i < points.length; i++) {
+            const dl = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+            segLens.push(dl);
+            totalLen += dl;
+          }
+
+          const drawLenTarget = totalLen * corePropProgress;
+          let drawn = 0;
+          ctx.save();
+          ctx.strokeStyle = palette.primaryHex;
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, points[0].y);
+          for (let i = 1; i < points.length; i++) {
+            const dl = segLens[i - 1];
+            if (drawn + dl <= drawLenTarget) {
+              ctx.lineTo(points[i].x, points[i].y);
+              drawn += dl;
+            } else {
+              const f = (drawLenTarget - drawn) / Math.max(1e-6, dl);
+              ctx.lineTo(
+                points[i - 1].x + (points[i].x - points[i - 1].x) * f,
+                points[i - 1].y + (points[i].y - points[i - 1].y) * f
+              );
+              break;
+            }
+          }
+          ctx.stroke();
+
+          // Highlight first TIR bounce point with boundary normal & critical angle note
+          if (points.length >= 3 && corePropProgress > 0.3) {
+            const bp = points[1];
+            ctx.beginPath();
+            ctx.arc(bp.x, bp.y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = "#10b981";
+            ctx.fill();
+
+            ctx.setLineDash([2.5, 2.5]);
+            ctx.strokeStyle = "#10b981";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(bp.x, bp.y - 16);
+            ctx.lineTo(bp.x, bp.y + 12);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const tirText = `TIR (φ=${phys.wallIncidenceDeg.toFixed(1)}° ≥ θc)`;
+            ctx.font = "700 9px 'JetBrains Mono', monospace";
+            const tw = ctx.measureText(tirText).width;
+            const tx = Math.max(fibreStartX + 42, Math.min(bp.x + 14, fibreEndX - tw / 2 - 8));
+            const ty = bp.y > axisY ? bp.y + 15 : bp.y - 15;
+            ctx.fillStyle = isLight ? "rgba(255,255,255,0.92)" : "rgba(15,23,42,0.9)";
+            ctx.fillRect(tx - tw / 2 - 4, ty - 7, tw + 8, 14);
+            ctx.fillStyle = isLight ? "#047857" : "#34d399";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(tirText, tx, ty);
+            ctx.textBaseline = "alphabetic";
+          }
+
+          // Animated moving photon pulses along guided core path
+          if (state.simRunning && corePropProgress >= 0.99 && totalLen > 0) {
+            const pulseCount = 4;
+            for (let p = 0; p < pulseCount; p++) {
+              const dTarget = (((state.animPhase * 0.65 + p / pulseCount) % 1) * totalLen);
+              let acc = 0;
+              for (let i = 1; i < points.length; i++) {
+                const dl = segLens[i - 1];
+                if (acc + dl >= dTarget) {
+                  const t = (dTarget - acc) / Math.max(1e-6, dl);
+                  const px = points[i - 1].x + (points[i].x - points[i - 1].x) * t;
+                  const py = points[i - 1].y + (points[i].y - points[i - 1].y) * t;
+                  ctx.beginPath();
+                  ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+                  ctx.fillStyle = "#ffffff";
+                  ctx.fill();
+                  ctx.strokeStyle = palette.primaryHex;
+                  ctx.lineWidth = 1.5;
+                  ctx.stroke();
+                  break;
+                }
+                acc += dl;
+              }
+            }
+          }
+          ctx.restore();
+
+          // C) Emerging Output Beam Expanding Toward Screen (when accepted)
+          if (rayProgress > 0.7) {
+            const exitFrac = Math.min(1, (rayProgress - 0.7) / 0.3);
+            const propDistPx = (screenX - 4 - fibreEndX) * exitFrac;
+
+            // Fixed visual radial scale: 1 cm radius = 1.45 px (caps gently at screen edge while reporting exact values)
+            const pxPerCmRadius = 1.45;
+            const fullSpotHalfPx = Math.min(screenH / 2 - 4, Math.max(3, (phys.spotRadiusCm || 0) * pxPerCmRadius));
+            const curHalfPx = fullSpotHalfPx * exitFrac;
+
+            // Subtle outer dashed max Acceptance Cone envelope (theta_a) if valid
+            if (phys.acceptanceAngleValid && phys.coneSpotRadiusCm !== null) {
+              const coneHalfPx = Math.min(screenH / 2 - 2, phys.coneSpotRadiusCm * pxPerCmRadius) * exitFrac;
+              ctx.save();
+              ctx.setLineDash([4, 4]);
+              ctx.strokeStyle = isLight ? "rgba(110, 80, 195, 0.5)" : "rgba(192, 132, 252, 0.45)";
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(fibreEndX, axisY);
+              ctx.lineTo(fibreEndX + propDistPx, axisY - coneHalfPx);
+              ctx.moveTo(fibreEndX, axisY);
+              ctx.lineTo(fibreEndX + propDistPx, axisY + coneHalfPx);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            // Active Volumetric Emerging Beam Cone
+            const beamGrad = ctx.createLinearGradient(fibreEndX, axisY, fibreEndX + propDistPx, axisY);
+            beamGrad.addColorStop(0, palette.beamStart);
+            beamGrad.addColorStop(0.5, palette.beamMid);
+            beamGrad.addColorStop(1, palette.beamEnd);
+
+            ctx.beginPath();
+            ctx.moveTo(fibreEndX, axisY - 2);
+            ctx.lineTo(fibreEndX + propDistPx, axisY - curHalfPx);
+            ctx.lineTo(fibreEndX + propDistPx, axisY + curHalfPx);
+            ctx.lineTo(fibreEndX, axisY + 2);
+            ctx.closePath();
+            ctx.fillStyle = beamGrad;
+            ctx.fill();
+
+            // Upper & lower output boundary rays
+            ctx.strokeStyle = palette.primaryHex;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(fibreEndX, axisY);
+            ctx.lineTo(fibreEndX + propDistPx, axisY - curHalfPx);
+            ctx.moveTo(fibreEndX, axisY);
+            ctx.lineTo(fibreEndX + propDistPx, axisY + curHalfPx);
+            ctx.stroke();
+
+            // Illuminated spot bar on the projection screen
+            if (exitFrac > 0.95) {
+              ctx.strokeStyle = palette.primaryHex;
+              ctx.lineWidth = 4.5;
+              ctx.beginPath();
+              ctx.moveTo(screenX - 4, axisY - fullSpotHalfPx);
+              ctx.lineTo(screenX - 4, axisY + fullSpotHalfPx);
+              ctx.stroke();
+
+              // Output Spot Diameter annotation
+              drawBadge(
+                Math.min(W - 125, screenX - 46),
+                axisY + screenH / 2 + 8,
+                `D = ${phys.spotDiameterCm.toFixed(2)} cm`,
+                isLight ? "#FFFFFF" : "#0f172a",
+                palette.primaryHex,
+                isLight ? "#242033" : "#f8fafc"
+              );
+            }
+          }
+        }
+      }
     }
-
-    // 6. Moveable Screen Carrier Slider on Rail (Dark Blue Slider)
-    const screenPosX = scaleZeroX + state.distanceL * pxPerCm;
-    const screenY = jigY - 30;
-    const screenW = 12;
-    const screenH = 175;
-
-    // Dark Blue Carrier Base Slider Block on Rail
-    ctx.fillStyle = "#1e3a8a";
-    ctx.fillRect(screenPosX - 14, railY - 18, 28, 18);
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 1.8;
-    ctx.strokeRect(screenPosX - 14, railY - 18, 28, 18);
-
-    // Vernier Precision Pointer pointing down at the scale
-    ctx.beginPath();
-    ctx.moveTo(screenPosX, railY);
-    ctx.lineTo(screenPosX - 5, railY - 10);
-    ctx.lineTo(screenPosX + 5, railY - 10);
-    ctx.closePath();
-    ctx.fillStyle = "#ef4444";
-    ctx.fill();
-
-    // Matte White Translucent Target Screen
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(screenPosX - 4, screenY, screenW, screenH);
-    ctx.strokeStyle = "#0284c7";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(screenPosX - 4, screenY, screenW, screenH);
-
-    // 7. Diverging Laser Cone Propagation (when active)
-    if (isSetupComplete()) {
-      const spotRadiusPx = (state.currentSpotDiameter / 2) * pxPerCm;
-
-      // Volumetric Laser Cone Gradient
-      const coneGrad = ctx.createLinearGradient(scaleZeroX + 14, tipY, screenPosX, tipY);
-      coneGrad.addColorStop(0, palette.beamStart);
-      coneGrad.addColorStop(0.35, palette.beamMid);
-      coneGrad.addColorStop(1, palette.beamEnd);
-
-      ctx.beginPath();
-      ctx.moveTo(scaleZeroX + 14, tipY);
-      ctx.lineTo(screenPosX - 4, tipY - spotRadiusPx);
-      ctx.lineTo(screenPosX - 4, tipY + spotRadiusPx);
-      ctx.closePath();
-      ctx.fillStyle = coneGrad;
-      ctx.fill();
-
-      // Sharp Outer Boundary Ray Lines
-      ctx.beginPath();
-      ctx.strokeStyle = palette.primaryHex;
-      ctx.lineWidth = 1.5;
-      ctx.moveTo(scaleZeroX + 14, tipY);
-      ctx.lineTo(screenPosX - 4, tipY - spotRadiusPx);
-      ctx.moveTo(scaleZeroX + 14, tipY);
-      ctx.lineTo(screenPosX - 4, tipY + spotRadiusPx);
-      ctx.stroke();
-
-      // Central Optical Core Axis Ray
-      ctx.beginPath();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.moveTo(scaleZeroX + 14, tipY);
-      ctx.lineTo(screenPosX - 4, tipY);
-      ctx.stroke();
-
-      // Screen Impact Edge Line
-      ctx.beginPath();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 4;
-      ctx.moveTo(screenPosX - 4, tipY - spotRadiusPx);
-      ctx.lineTo(screenPosX - 4, tipY + spotRadiusPx);
-      ctx.stroke();
-    }
-
-    // 8. Distance Callout Dimension Line & Badge
-    ctx.beginPath();
-    ctx.strokeStyle = isLight ? "#0284c7" : "#06b6d4";
-    ctx.setLineDash([4, 3]);
-    ctx.lineWidth = 1.2;
-    ctx.moveTo(scaleZeroX + 14, tipY - 40);
-    ctx.lineTo(screenPosX - 4, tipY - 40);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Distance Badge above screen (In-Simulator Distance Reading)
-    ctx.fillStyle = isLight ? "#ffffff" : "rgba(15, 23, 42, 0.95)";
-    ctx.fillRect(screenPosX - 36, screenY - 30, 72, 22);
-    ctx.strokeStyle = isLight ? "#0284c7" : "#06b6d4";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(screenPosX - 36, screenY - 30, 72, 22);
-
-    ctx.fillStyle = isLight ? "#0284c7" : "#38bdf8";
-    ctx.font = "bold 11px 'JetBrains Mono', monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(`L = ${state.distanceL.toFixed(2)} cm`, screenPosX, screenY - 19);
   }
 
   function renderScreenCanvas() {
@@ -1140,31 +888,34 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     const height = SCREEN_LOGICAL_H;
     const cx = width / 2;
     const cy = height / 2;
+    const phys = state.physics || calculateOpticalFibrePhysics(state);
     const palette = getWavelengthPalette(state.wavelengthNm);
-
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
-    ctx.clearRect(0, 0, width, height);
 
-    // 1. Target Screen Canvas Frame
-    ctx.fillStyle = isLight ? "#f0f9ff" : "#0a0f1d";
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = isLight ? "#FAF8FF" : "#0a0f1d";
     ctx.fillRect(0, 0, width, height);
 
-    // 2. High-Contrast Pure White Frosted Target Disc
-    const screenRadius = Math.min(width, height) * 0.44;
+    const screenRadius = Math.min(width, height) * 0.43;
     ctx.beginPath();
     ctx.arc(cx, cy, screenRadius, 0, Math.PI * 2);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.strokeStyle = isLight ? "#0284c7" : "#1e293b";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = isLight ? "#8B70D6" : "#334155";
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Scale Factor: 4.0 cm maps to screenRadius * 0.88
-    const pxPerCmOnScreen = (screenRadius * 0.88) / 2.0;
+    // Auto-scale diameter cleanly so spots from 10cm up to 90cm+ are proportionally represented
+    const activeDiam = phys.valid && phys.accepted ? (phys.spotDiameterCm || 0) : 0;
+    const scaleMaxDiamCm = activeDiam > 60 ? Math.ceil(activeDiam / 20) * 20 : 60;
+    const ringsToDraw = scaleMaxDiamCm > 60
+      ? [20, 40, 60, 80, scaleMaxDiamCm]
+      : CONCENTRIC_RINGS;
+    const pxPerCmOnScreen = (screenRadius * 0.9) / (scaleMaxDiamCm / 2);
 
-    // 3. High-Contrast Precision Crosshairs
+    // Crosshairs
     ctx.beginPath();
-    ctx.strokeStyle = isLight ? "rgba(2, 132, 199, 0.35)" : "rgba(30, 41, 59, 0.4)";
+    ctx.strokeStyle = isLight ? "rgba(139, 112, 214, 0.28)" : "rgba(30, 41, 59, 0.4)";
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.moveTo(cx - screenRadius, cy);
@@ -1174,74 +925,82 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 4. Laser-Etched Concentric Calibration Rings & Crisp Labels
-    CONCENTRIC_RINGS.forEach((diameterCm) => {
+    // Concentric Rings
+    ringsToDraw.forEach((diameterCm, idx) => {
       const radiusPx = (diameterCm / 2) * pxPerCmOnScreen;
       const isMatched = state.matchedRing === diameterCm && state.isPerfectMatch;
-      const isNear = state.matchedRing === diameterCm && state.isNearMatch;
-
       ctx.beginPath();
       ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
-
-      if (isMatched) {
-        ctx.strokeStyle = "#059669";
-        ctx.lineWidth = 3.5;
-      } else if (isNear) {
-        ctx.strokeStyle = "#d97706";
-        ctx.lineWidth = 2.5;
-      } else {
-        ctx.strokeStyle = isLight ? "rgba(2, 132, 199, 0.65)" : "rgba(30, 41, 59, 0.75)";
-        ctx.lineWidth = 1.4;
-      }
-
+      ctx.strokeStyle = isMatched ? "#059669" : (isLight ? "rgba(139, 112, 214, 0.45)" : "rgba(56, 189, 248, 0.45)");
+      ctx.lineWidth = isMatched ? 2.5 : 1.1;
       ctx.stroke();
 
-      // Numerical Diameter Label Tag on Ring
-      ctx.fillStyle = isMatched ? "#047857" : (isNear ? "#b45309" : (isLight ? "#0f172a" : "#1e293b"));
-      ctx.font = isMatched ? "bold 11px 'JetBrains Mono', monospace" : "10px 'JetBrains Mono', monospace";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(`${diameterCm.toFixed(1)} cm`, cx + radiusPx + 4, cy - 3);
+      if (idx % 2 === 1 || diameterCm === scaleMaxDiamCm) {
+        ctx.font = "600 9px 'JetBrains Mono', monospace";
+        ctx.fillStyle = isMatched ? "#047857" : "#4E4960";
+        ctx.textAlign = "left";
+        ctx.fillText(`${diameterCm}cm`, cx + radiusPx * 0.72 + 2, cy - radiusPx * 0.68);
+      }
     });
 
-    // 5. Emerging Laser Light Spot (Accurate Spectral Gradient & Sharp Edge)
-    if (isSetupComplete() && state.currentSpotDiameter > 0) {
-      const spotRadiusPx = (state.currentSpotDiameter / 2) * pxPerCmOnScreen;
-
-      // Radial Spectral Gaussian Gradient
+    // Emerging Output Spot & Max Acceptance Cone Dashed Reference
+    if (isSetupComplete() && phys.valid && phys.accepted && activeDiam > 0) {
+      const spotRadiusPx = (activeDiam / 2) * pxPerCmOnScreen;
       const spotGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, spotRadiusPx));
       spotGrad.addColorStop(0, palette.spotCore);
-      spotGrad.addColorStop(0.28, palette.spotMid);
-      spotGrad.addColorStop(0.72, palette.spotOuter);
-      spotGrad.addColorStop(0.95, palette.spotFalloff);
+      spotGrad.addColorStop(0.35, palette.spotMid);
+      spotGrad.addColorStop(0.75, palette.spotOuter);
+      spotGrad.addColorStop(1, palette.spotFalloff);
 
       ctx.beginPath();
       ctx.arc(cx, cy, spotRadiusPx, 0, Math.PI * 2);
       ctx.fillStyle = spotGrad;
       ctx.fill();
 
-      // Sharp Defined Boundary Perimeter Ring
       ctx.beginPath();
       ctx.arc(cx, cy, spotRadiusPx, 0, Math.PI * 2);
       ctx.strokeStyle = palette.spotBorder;
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Center Precision Optical Dot
-      ctx.beginPath();
-      ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.fill();
+      if (phys.acceptanceAngleValid && phys.coneSpotDiameterCm) {
+        const coneRadPx = Math.min(screenRadius, (phys.coneSpotDiameterCm / 2) * pxPerCmOnScreen);
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, coneRadPx, 0, Math.PI * 2);
+        ctx.strokeStyle = "#6E50C3";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+      }
     } else {
-      // Apparatus Offline Notice
-      ctx.fillStyle = "#64748b";
-      ctx.font = "bold 12px 'Outfit', sans-serif";
+      const cardW = 210;
+      const cardH = 44;
+      ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.96)" : "rgba(15, 23, 42, 0.94)";
+      ctx.beginPath();
+      ctx.roundRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 8);
+      ctx.fill();
+      ctx.strokeStyle = !phys.valid || (beamRejected(phys) && isSetupComplete()) ? "#fca5a5" : "#d7c9fa";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = isLight ? "#242033" : "#f8fafc";
+      ctx.font = "bold 11px 'Inter', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("APPARATUS OFFLINE", cx, cy - 8);
-      ctx.font = "11px sans-serif";
-      ctx.fillText("Turn ON Power, Laser & Cable", cx, cy + 10);
+      const msg1 = !phys.valid ? "INVALID INDICES (n₁ ≤ n₂)" : (!isSetupComplete() ? "APPARATUS STANDBY" : (!phys.accepted ? "RAY REJECTED (NO TIR)" : "AXIAL RAY (θᵢ = 0°)"));
+      const msg2 = !phys.valid ? "Set Core n₁ > Cladding n₂" : (!isSetupComplete() ? "Click ▶ Start or Auto Setup" : (!phys.accepted ? "Reduce θᵢ ≤ θₐ for output spot" : "Spot center D = 0.00 cm"));
+      ctx.fillText(msg1, cx, cy - 8);
+      ctx.fillStyle = isLight ? "#4E4960" : "#94a3b8";
+      ctx.font = "600 10px 'Inter', sans-serif";
+      ctx.fillText(msg2, cx, cy + 10);
+      ctx.textBaseline = "alphabetic";
     }
+  }
+
+  function beamRejected(phys) {
+    return phys && phys.valid && !phys.accepted;
   }
 
   function renderAll() {
@@ -1250,68 +1009,245 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     renderScreenCanvas();
     updateDomHud();
     renderChallengesDom();
+    ensureAnimationLoop();
+  }
+
+  function ensureAnimationLoop() {
+    const prefersReduced = typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const shouldAnimate = state.simRunning && isSetupComplete() && (!prefersReduced || state.animProgress < 1);
+
+    if (!shouldAnimate) {
+      if (state.benchRafId) {
+        cancelAnimationFrame(state.benchRafId);
+        state.benchRafId = null;
+      }
+      return;
+    }
+
+    if (state.benchRafId) return;
+
+    state.lastFrameTime = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrameTime) / 1000));
+      state.lastFrameTime = now;
+
+      if (state.animProgress < 1) {
+        state.animProgress = Math.min(1, state.animProgress + dt * 0.85);
+      } else {
+        state.animPhase = (state.animPhase + dt) % 10;
+      }
+
+      renderBenchCanvas();
+
+      if (state.simRunning && isSetupComplete()) {
+        state.benchRafId = requestAnimationFrame(tick);
+      } else {
+        state.benchRafId = null;
+      }
+    };
+    state.benchRafId = requestAnimationFrame(tick);
   }
 
   // ==========================================
-  // DOM TELEMETRY & HARDWARE CONTROLS UPDATE
+  // DOM SYNC: INPUTS, VALIDATION, DASHBOARD & LIVE CALCULATIONS
   // ==========================================
+  function syncInputPair(sliderId, inputId, val, decimals) {
+    const sl = document.getElementById(sliderId);
+    const ni = document.getElementById(inputId);
+    if (sl && document.activeElement !== sl) {
+      sl.value = String(val);
+    }
+    if (ni && document.activeElement !== ni) {
+      ni.value = decimals !== undefined ? val.toFixed(decimals) : String(val);
+    }
+  }
+
   function updateDomHud() {
-    const elDistance = document.getElementById("of-hud-distance");
-    const elSpot = document.getElementById("of-hud-spot");
+    const phys = state.physics || calculateOpticalFibrePhysics(state);
+
+    // Sync sliders & numeric inputs
+    syncInputPair("of-slider-n1", "of-input-n1", state.coreIndex, 2);
+    syncInputPair("of-slider-n2", "of-input-n2", state.claddingIndex, 2);
+    syncInputPair("of-slider-n0", "of-input-n0", state.externalIndex, 2);
+    syncInputPair("of-slider-theta-i", "of-input-theta-i", state.incidentAngleDeg, 1);
+    syncInputPair("of-slider-distance", "of-input-distance", state.distanceL, 1);
+
+    const elDistLbl = document.getElementById("of-distance-val");
+    if (elDistLbl) elDistLbl.textContent = `${state.distanceL.toFixed(1)} cm`;
+
+    // Sync external medium quick buttons
+    document.querySelectorAll(".of-medium-btn").forEach((b) => {
+      const v = Number(b.getAttribute("data-n0"));
+      b.classList.toggle("active", Math.abs(v - state.externalIndex) < 0.005);
+    });
+
+    // Sync distance quick buttons
+    document.querySelectorAll(".of-preset-btn").forEach((b) => {
+      const v = Number(b.getAttribute("data-dist"));
+      b.classList.toggle("active", Math.abs(v - state.distanceL) < 0.05);
+    });
+
+    // Validation banner
+    const valBanner = document.getElementById("of-validation-banner");
+    if (valBanner) {
+      const msgs = [...phys.errors, ...phys.warnings];
+      if (msgs.length > 0) {
+        valBanner.classList.remove("hidden");
+        valBanner.classList.toggle("is-error", phys.errors.length > 0);
+        valBanner.classList.toggle("is-warning", phys.errors.length === 0 && phys.warnings.length > 0);
+        valBanner.innerHTML = msgs.map((m) => `<div>${m}</div>`).join("");
+      } else {
+        valBanner.classList.add("hidden");
+        valBanner.innerHTML = "";
+      }
+    }
+
+    // Playback bar status & button states
+    const elPlayStatus = document.getElementById("of-sim-play-status");
+    const btnStart = document.getElementById("of-btn-sim-start");
+    const btnPause = document.getElementById("of-btn-sim-pause");
+    if (elPlayStatus) {
+      if (!phys.valid) {
+        elPlayStatus.textContent = "Invalid Indices";
+        elPlayStatus.className = "of-play-status-pill is-error";
+      } else if (!isSetupComplete()) {
+        elPlayStatus.textContent = "Standby";
+        elPlayStatus.className = "of-play-status-pill is-paused";
+      } else if (state.simRunning) {
+        elPlayStatus.textContent = "Beam Running";
+        elPlayStatus.className = "of-play-status-pill is-running";
+      } else {
+        elPlayStatus.textContent = "Paused";
+        elPlayStatus.className = "of-play-status-pill is-paused";
+      }
+    }
+    btnStart?.classList.toggle("active", state.simRunning && isSetupComplete());
+    btnPause?.classList.toggle("active", !state.simRunning);
+
+    // Light Acceptance & TIR status strip
+    const accEl = document.getElementById("of-status-acceptance");
+    const accValEl = document.getElementById("of-status-acceptance-val");
+    const tirEl = document.getElementById("of-status-tir");
+    const tirValEl = document.getElementById("of-status-tir-val");
+
+    if (accValEl) accValEl.textContent = phys.acceptanceStatus;
+    if (accEl) {
+      accEl.classList.toggle("is-ok", phys.valid && phys.accepted);
+      accEl.classList.toggle("is-bad", !phys.valid || !phys.accepted);
+    }
+    if (tirValEl) tirValEl.textContent = phys.tirStatus;
+    if (tirEl) {
+      tirEl.classList.toggle("is-ok", phys.valid && phys.tirOccurs);
+      tirEl.classList.toggle("is-bad", !phys.valid || !phys.tirOccurs);
+    }
+
+    // Primary 5 Measurements Dashboard
     const elNa = document.getElementById("of-hud-na");
     const elAngle = document.getElementById("of-hud-angle");
-    const elStatusBadge = document.getElementById("of-match-badge");
-    const elDistanceSlider = document.getElementById("of-slider-distance");
-    const elDistanceVal = document.getElementById("of-distance-val");
-    const elWlVal = document.getElementById("of-wavelength-val");
-    const elWlSlider = document.getElementById("of-slider-wavelength");
+    const elCone = document.getElementById("of-hud-cone");
+    const elCrit = document.getElementById("of-hud-critical");
+    const elSpot = document.getElementById("of-hud-spot");
+    const elSpotSub = document.getElementById("of-hud-spot-sub");
 
-    if (elDistance) elDistance.textContent = `${state.distanceL.toFixed(2)} cm`;
-    if (elDistanceVal) elDistanceVal.textContent = `${state.distanceL.toFixed(2)} cm`;
-    if (elWlVal) elWlVal.textContent = `${state.wavelengthNm} nm`;
-    if (elWlSlider && Number(elWlSlider.value) !== state.wavelengthNm) {
-      elWlSlider.value = state.wavelengthNm;
-    }
-
-    if (elDistanceSlider && Number(elDistanceSlider.value) !== state.distanceL) {
-      elDistanceSlider.value = state.distanceL;
-    }
-
-    if (isSetupComplete()) {
-      if (elSpot) elSpot.textContent = `${state.currentSpotDiameter.toFixed(2)} cm`;
-      if (elNa) elNa.textContent = state.currentCalculatedNA.toFixed(4);
-      if (elAngle) elAngle.textContent = `${state.currentAcceptanceAngleDeg.toFixed(1)}°`;
-
-      if (elStatusBadge) {
-        if (state.isPerfectMatch) {
-          elStatusBadge.className = "of-status-pill pill-perfect";
-          elStatusBadge.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> PERFECT MATCH (${state.matchedRing.toFixed(1)} cm)`;
-        } else if (state.isNearMatch) {
-          elStatusBadge.className = "of-status-pill pill-near";
-          elStatusBadge.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg> Almost There (${state.matchedRing.toFixed(1)} cm)`;
-        } else {
-          elStatusBadge.className = "of-status-pill pill-normal";
-          elStatusBadge.textContent = "Adjust distance L to match concentric circle";
-        }
-      }
+    if (!phys.valid) {
+      if (elNa) elNa.textContent = "Invalid";
+      if (elAngle) elAngle.textContent = "--";
+      if (elCone) elCone.textContent = "--";
+      if (elCrit) elCrit.textContent = "--";
+      if (elSpot) elSpot.textContent = "--";
+      if (elSpotSub) elSpotSub.textContent = "Requires n₁ > n₂";
     } else {
-      if (elSpot) elSpot.textContent = "0.00 cm";
-      if (elNa) elNa.textContent = "0.0000";
-      if (elAngle) elAngle.textContent = "0.0°";
-      if (elStatusBadge) {
-        elStatusBadge.className = "of-status-pill pill-warning";
-        elStatusBadge.textContent = "Apparatus Setup Incomplete";
+      if (elNa) elNa.textContent = phys.na.toFixed(4);
+      if (elAngle) {
+        elAngle.textContent = phys.acceptanceAngleValid
+          ? `${phys.acceptanceAngleDeg.toFixed(2)}°`
+          : "N/A (NA/n₀ > 1)";
+      }
+      if (elCone) {
+        elCone.textContent = phys.acceptanceAngleValid
+          ? `${phys.acceptanceConeDeg.toFixed(2)}°`
+          : "N/A";
+      }
+      if (elCrit) elCrit.textContent = `${phys.criticalAngleDeg.toFixed(2)}°`;
+      if (elSpot) {
+        if (!isSetupComplete()) elSpot.textContent = "0.00 cm";
+        else if (!phys.accepted) elSpot.textContent = "0.00 cm";
+        else elSpot.textContent = `${phys.spotDiameterCm.toFixed(2)} cm`;
+      }
+      if (elSpotSub) {
+        elSpotSub.textContent = phys.accepted
+          ? `r = ${(phys.spotRadiusCm || 0).toFixed(2)} cm at θ_out = ${(phys.outputAngleDeg || 0).toFixed(2)}°`
+          : "Ray rejected — no guided output spot";
       }
     }
 
-    // Update Hardware Switch States & LEDs in DOM
+    // Secondary diagnostic strip
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt("of-readout-n1", state.coreIndex.toFixed(3));
+    setTxt("of-readout-n2", state.claddingIndex.toFixed(3));
+    setTxt("of-readout-n0", state.externalIndex.toFixed(3));
+    setTxt("of-readout-theta-i", `${state.incidentAngleDeg.toFixed(1)}°`);
+    setTxt("of-readout-theta-core", phys.valid && phys.thetaCoreDeg !== null ? `${phys.thetaCoreDeg.toFixed(2)}°` : "--");
+    setTxt("of-readout-theta-out", phys.valid && phys.accepted && phys.outputAngleDeg !== null ? `${phys.outputAngleDeg.toFixed(2)}°` : "--");
+    setTxt("of-hud-distance", `${state.distanceL.toFixed(1)} cm`);
+    setTxt("of-readout-cone-diam", phys.valid && phys.coneSpotDiameterCm !== null ? `${phys.coneSpotDiameterCm.toFixed(2)} cm` : "N/A");
+    setTxt("of-benchmark-na", phys.valid ? phys.na.toFixed(4) : "--");
+
+    // Top right match / summary badge
+    const elStatusBadge = document.getElementById("of-match-badge");
+    if (elStatusBadge) {
+      if (!phys.valid) {
+        elStatusBadge.className = "of-status-pill pill-warning";
+        elStatusBadge.textContent = "Invalid Indices (n₁ ≤ n₂)";
+      } else if (!isSetupComplete()) {
+        elStatusBadge.className = "of-status-pill pill-warning";
+        elStatusBadge.textContent = "Trainer Standby";
+      } else if (!phys.accepted) {
+        elStatusBadge.className = "of-status-pill pill-warning";
+        elStatusBadge.textContent = "Ray Rejected (TIR Failed)";
+      } else if (state.isPerfectMatch) {
+        elStatusBadge.className = "of-status-pill pill-perfect";
+        elStatusBadge.textContent = `Spot Match (${state.matchedRing.toFixed(0)} cm Ring)`;
+      } else {
+        elStatusBadge.className = "of-status-pill pill-normal";
+        elStatusBadge.textContent = `NA = ${phys.na.toFixed(4)} • Guided`;
+      }
+    }
+
+    // Live Calculation Breakdown in Section 8
+    const elCalcPre = document.getElementById("of-live-calc-breakdown");
+    const elResSummary = document.getElementById("of-live-result-summary");
+    if (elCalcPre) {
+      if (!phys.valid) {
+        elCalcPre.textContent = `Validation Error:\n${phys.errors.join("\n")}`;
+      } else {
+        const naLine = `1. NA = sqrt(${state.coreIndex.toFixed(3)}² - ${state.claddingIndex.toFixed(3)}²) = ${phys.na.toFixed(4)}`;
+        const accLine = phys.acceptanceAngleValid
+          ? `2. Acceptance Angle θₐ = sin⁻¹(${phys.na.toFixed(4)} / ${state.externalIndex.toFixed(3)}) = ${phys.acceptanceAngleDeg.toFixed(2)}°  (Cone 2θₐ = ${phys.acceptanceConeDeg.toFixed(2)}°)`
+          : `2. Acceptance Angle: NA / n₀ = ${(phys.na / state.externalIndex).toFixed(4)} > 1 (Undefined upper arcsin cutoff)`;
+        const critLine = `3. Critical Angle θc = sin⁻¹(${state.claddingIndex.toFixed(3)} / ${state.coreIndex.toFixed(3)}) = ${phys.criticalAngleDeg.toFixed(2)}°`;
+        const tirLine = phys.thetaCoreDeg !== null
+          ? `4. Core Angle θ_core = sin⁻¹((${state.externalIndex.toFixed(2)}/${state.coreIndex.toFixed(2)})·sin ${state.incidentAngleDeg.toFixed(1)}°) = ${phys.thetaCoreDeg.toFixed(2)}°  |  Wall φ = ${phys.wallIncidenceDeg.toFixed(2)}° ${phys.tirOccurs ? "≥" : "<"} θc`
+          : `4. Entrance reflection (n₀ sin θᵢ ≥ n₁)`;
+        const spotLine = phys.accepted && phys.outputAngleDeg !== null
+          ? `5. Output Spot (L = ${state.distanceL.toFixed(1)} cm): θ_out = ${phys.outputAngleDeg.toFixed(2)}°, r = ${phys.spotRadiusCm.toFixed(2)} cm, D = ${phys.spotDiameterCm.toFixed(2)} cm`
+          : `5. Output Spot: No guided ray at screen (TIR failed). Max Cone Diameter D(θₐ) = ${phys.coneSpotDiameterCm !== null ? phys.coneSpotDiameterCm.toFixed(2) + " cm" : "N/A"}`;
+        elCalcPre.textContent = [naLine, accLine, critLine, tirLine, spotLine].join("\n");
+      }
+    }
+    if (elResSummary && phys.valid) {
+      elResSummary.textContent = phys.acceptanceAngleValid
+        ? `For n₁ = ${state.coreIndex.toFixed(2)}, n₂ = ${state.claddingIndex.toFixed(2)}, n₀ = ${state.externalIndex.toFixed(2)}: NA = ${phys.na.toFixed(4)}, θₐ = ${phys.acceptanceAngleDeg.toFixed(2)}°, 2θₐ = ${phys.acceptanceConeDeg.toFixed(2)}°, θc = ${phys.criticalAngleDeg.toFixed(2)}°, and at L = ${state.distanceL.toFixed(1)} cm with θᵢ = ${state.incidentAngleDeg.toFixed(1)}°, Output Spot Diameter D = ${phys.spotDiameterCm.toFixed(2)} cm.`
+        : `For n₁ = ${state.coreIndex.toFixed(2)}, n₂ = ${state.claddingIndex.toFixed(2)}, n₀ = ${state.externalIndex.toFixed(2)}: NA = ${phys.na.toFixed(4)}, θc = ${phys.criticalAngleDeg.toFixed(2)}° (NA/n₀ > 1).`;
+    }
+
     updateHardwareSwitchesDom();
     updateProcedureRibbonDom();
   }
 
-
   // ==========================================
-  // REALISTIC HARDWARE AUDIO FEEDBACK & TACTILE RESPONSES
+  // REALISTIC TRAINER KIT HARDWARE HOOKS
   // ==========================================
   function playClickAudio(type = "click") {
     try {
@@ -1320,439 +1256,89 @@ export function createOpticalFibreExperiment(callbacks = {}) {
       const actx = new AudioCtx();
       const osc = actx.createOscillator();
       const gain = actx.createGain();
+      osc.type = type === "warning" ? "sawtooth" : "sine";
+      osc.frequency.setValueAtTime(type === "power-on" ? 520 : type === "warning" ? 210 : 660, actx.currentTime);
+      gain.gain.setValueAtTime(0.05, actx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.06);
       osc.connect(gain);
       gain.connect(actx.destination);
-      const now = actx.currentTime;
-      if (type === "toggle" || type === "rocker") {
-        osc.frequency.setValueAtTime(360, now);
-        osc.frequency.exponentialRampToValueAtTime(90, now + 0.05);
-        gain.gain.setValueAtTime(0.15, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-        osc.start(now);
-        osc.stop(now + 0.05);
-      } else {
-        osc.frequency.setValueAtTime(750, now);
-        osc.frequency.exponentialRampToValueAtTime(220, now + 0.03);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-        osc.start(now);
-        osc.stop(now + 0.03);
+      osc.start();
+      osc.stop(actx.currentTime + 0.07);
+    } catch { }
+  }
+
+  function updateFiberCableGeometry(mode = "both") {
+    const svg = document.getElementById("of-fiber-cable-svg");
+    const chassis = document.querySelector(".kit-chassis");
+    const emitterEl = document.querySelector("#of-btn-cable-toggle .emitter-aperture") || document.getElementById("of-btn-cable-toggle");
+    const clampEl = document.querySelector("#of-btn-jig-toggle .clamp-groove") || document.getElementById("of-btn-jig-toggle");
+    const receiverEl = document.querySelector("#of-btn-sensor-toggle .receiver-aperture") || document.getElementById("of-btn-sensor-toggle");
+    if (!svg || !chassis || !emitterEl || !clampEl || !receiverEl) return;
+
+    const cRect = chassis.getBoundingClientRect();
+    if (!cRect.width || !cRect.height) return;
+    svg.setAttribute("viewBox", `0 0 ${cRect.width} ${cRect.height}`);
+
+    const centerOf = (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - cRect.left + r.width / 2, y: r.top - cRect.top + r.height / 2 };
+    };
+
+    const pEmit = centerOf(emitterEl);
+    const pClamp = centerOf(clampEl);
+    const pRecv = centerOf(receiverEl);
+
+    if (mode === "both" || mode === "seg1") {
+      const sag1Y = Math.max(pEmit.y, pClamp.y) + 46;
+      const d1 = `M ${pEmit.x.toFixed(1)} ${pEmit.y.toFixed(1)} C ${pEmit.x.toFixed(1)} ${sag1Y.toFixed(1)}, ${pClamp.x.toFixed(1)} ${sag1Y.toFixed(1)}, ${pClamp.x.toFixed(1)} ${pClamp.y.toFixed(1)}`;
+      ["of-seg1-shadow", "of-seg1-glow", "of-seg1-core"].forEach((id) => {
+        document.getElementById(id)?.setAttribute("d", d1);
+      });
+      const tip = document.getElementById("of-seg1-tip");
+      if (tip) {
+        tip.setAttribute("cx", pClamp.x.toFixed(1));
+        tip.setAttribute("cy", pClamp.y.toFixed(1));
       }
-    } catch (e) {}
-  }
-
-  // ==========================================
-  // REAL-TIME DIGITAL OSCILLOSCOPE ENGINE
-  // ==========================================
-  function renderScopeCanvas() {
-    if (!scopeCanvas) scopeCanvas = document.getElementById("of-scope-canvas");
-    if (!scopeCanvas) return;
-    if (!scopeCtx) scopeCtx = scopeCanvas.getContext("2d");
-    const ctx = scopeCtx;
-    const w = scopeCanvas.width;
-    const h = scopeCanvas.height;
-
-    // Dark CRT screen background
-    ctx.fillStyle = "#020713";
-    ctx.fillRect(0, 0, w, h);
-
-    // Reticle Grid (10x8 divisions)
-    if (state.trainer.scopeGrid) {
-      ctx.strokeStyle = "rgba(34, 197, 94, 0.16)";
-      ctx.lineWidth = 1;
-      const numX = 10;
-      const numY = 8;
-      const stepX = w / numX;
-      const stepY = h / numY;
-      for (let i = 1; i < numX; i++) {
-        ctx.beginPath();
-        ctx.moveTo(i * stepX + 0.5, 0);
-        ctx.lineTo(i * stepX + 0.5, h);
-        ctx.stroke();
+      const lbl = document.getElementById("of-cable-text-label");
+      if (lbl) {
+        lbl.style.left = `${((pEmit.x + pClamp.x) / 2).toFixed(0)}px`;
+        lbl.style.top = `${(cRect.height - 26).toFixed(0)}px`;
       }
-      for (let j = 1; j < numY; j++) {
-        ctx.beginPath();
-        ctx.moveTo(0, j * stepY + 0.5);
-        ctx.lineTo(w, j * stepY + 0.5);
-        ctx.stroke();
-      }
-      // Center crosshairs
-      ctx.strokeStyle = "rgba(34, 197, 94, 0.32)";
-      ctx.beginPath();
-      ctx.moveTo(w / 2 + 0.5, 0);
-      ctx.lineTo(w / 2 + 0.5, h);
-      ctx.moveTo(0, h / 2 + 0.5);
-      ctx.lineTo(w, h / 2 + 0.5);
-      ctx.stroke();
     }
 
-    if (!state.powerSupplyOn) {
-      // Zero voltage flatline on power off
-      ctx.strokeStyle = "rgba(100, 116, 139, 0.4)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, h / 2);
-      ctx.lineTo(w, h / 2);
-      ctx.stroke();
-
-      ctx.fillStyle = "#64748b";
-      ctx.font = "bold 9px 'JetBrains Mono', monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("STANDBY • POWER OFF", w / 2, h / 2 - 8);
-      return;
+    if (mode === "both" || mode === "seg2") {
+      const sag2Y = Math.max(pClamp.y, pRecv.y) + 42;
+      const d2 = `M ${pClamp.x.toFixed(1)} ${pClamp.y.toFixed(1)} C ${pClamp.x.toFixed(1)} ${sag2Y.toFixed(1)}, ${pRecv.x.toFixed(1)} ${sag2Y.toFixed(1)}, ${pRecv.x.toFixed(1)} ${pRecv.y.toFixed(1)}`;
+      ["of-seg2-shadow", "of-seg2-glow", "of-seg2-core"].forEach((id) => {
+        document.getElementById(id)?.setAttribute("d", d2);
+      });
     }
-
-    const midY = h / 2;
-    const ampPx = (state.trainer.amplitudeV / 5.0) * (h * 0.34);
-    const freqFactor = (state.trainer.freqKhz / 4700) * 0.045 * state.trainer.scopeTimebase;
-    const t = state.trainer.timeOffset;
-
-    function getWaveformVal(angle, form) {
-      const a = (angle % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      if (form === "square") {
-        return a < Math.PI ? 1 : -1;
-      } else if (form === "pulse") {
-        return a < (Math.PI * 0.4) ? 1 : -0.25;
-      } else if (form === "triangle") {
-        return a < Math.PI ? -1 + (2 * a) / Math.PI : 1 - (2 * (a - Math.PI)) / Math.PI;
-      }
-      return Math.sin(a);
-    }
-
-    // Channel 1: Transmitter (Neon Green #22c55e)
-    if (state.trainer.scopeCh1) {
-      ctx.beginPath();
-      ctx.strokeStyle = "#22c55e";
-      ctx.lineWidth = 1.8;
-      ctx.shadowColor = "#22c55e";
-      ctx.shadowBlur = 4;
-
-      for (let x = 0; x < w; x++) {
-        let angle = x * freqFactor * 2.6 + t;
-        let v = getWaveformVal(angle, state.trainer.waveform);
-        if (state.trainer.modulation === "am") {
-          v *= (0.7 + 0.3 * Math.sin(angle * 0.15));
-        } else if (state.trainer.modulation === "fm") {
-          angle += 0.8 * Math.sin(x * 0.03);
-          v = getWaveformVal(angle, state.trainer.waveform);
-        } else if (state.trainer.modulation === "pwm") {
-          const duty = 0.5 + 0.3 * Math.sin(angle * 0.1);
-          v = ((angle % (Math.PI * 2)) / (Math.PI * 2)) < duty ? 1 : -0.5;
-        }
-        const y = midY - v * ampPx;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-    }
-
-    // Channel 2: Receiver (Neon Cyan #06b6d4)
-    if (state.trainer.scopeCh2) {
-      ctx.beginPath();
-      ctx.strokeStyle = "#06b6d4";
-      ctx.lineWidth = 1.6;
-      ctx.shadowColor = "#06b6d4";
-      ctx.shadowBlur = 4;
-
-      const isCoupled = state.fibreInputConnected && state.lightSourceActive;
-      const phaseLag = 0.85;
-
-      for (let x = 0; x < w; x++) {
-        let y = midY;
-        if (isCoupled) {
-          let angle = x * freqFactor * 2.6 + t - phaseLag;
-          let v = getWaveformVal(angle, state.trainer.waveform);
-          if (state.trainer.modulation === "am") {
-            v *= (0.7 + 0.3 * Math.sin(angle * 0.15));
-          } else if (state.trainer.modulation === "fm") {
-            angle += 0.8 * Math.sin(x * 0.03);
-            v = getWaveformVal(angle, state.trainer.waveform);
-          } else if (state.trainer.modulation === "pwm") {
-            const duty = 0.5 + 0.3 * Math.sin(angle * 0.1);
-            v = ((angle % (Math.PI * 2)) / (Math.PI * 2)) < duty ? 1 : -0.5;
-          }
-          y = midY - v * (ampPx * 0.84); // Slight optical attenuation
-        } else {
-          // Photodetector dark thermal noise
-          y = midY + (Math.sin(x * 0.9 + t * 4) * 1.5);
-        }
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-    }
-  }
-
-  // ==========================================
-  // REAL-TIME SPECTRAL EMISSION ANALYZER
-  // ==========================================
-  function renderSpectralCanvas() {
-    if (!spectralCanvas) spectralCanvas = document.getElementById("of-spectral-canvas");
-    if (!spectralCanvas) return;
-    if (!spectralCtx) spectralCtx = spectralCanvas.getContext("2d");
-    const ctx = spectralCtx;
-    const w = spectralCanvas.width;
-    const h = spectralCanvas.height;
-
-    ctx.fillStyle = "#020617";
-    ctx.fillRect(0, 0, w, h);
-
-    if (!state.powerSupplyOn) {
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, h - 5);
-      ctx.lineTo(w, h - 5);
-      ctx.stroke();
-      return;
-    }
-
-    // Grid baseline
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.18)";
-    ctx.lineWidth = 0.8;
-    for (let x = 10; x < w; x += 15) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-
-    // Map wavelength (400-1000nm) to horizontal position
-    const minWl = 400;
-    const maxWl = 1000;
-    const centerNorm = (state.wavelengthNm - minWl) / (maxWl - minWl);
-    const peakX = Math.max(15, Math.min(w - 15, centerNorm * w));
-    const peakY = state.lightSourceActive ? 8 : h - 10;
-    const sigma = 8.5;
-
-    const grad = ctx.createLinearGradient(peakX - 25, 0, peakX + 25, 0);
-    if (state.wavelengthNm < 500) {
-      grad.addColorStop(0, "rgba(59, 130, 246, 0.08)");
-      grad.addColorStop(0.5, "rgba(56, 189, 248, 0.8)");
-      grad.addColorStop(1, "rgba(59, 130, 246, 0.08)");
-    } else if (state.wavelengthNm < 600) {
-      grad.addColorStop(0, "rgba(16, 185, 129, 0.08)");
-      grad.addColorStop(0.5, "rgba(52, 211, 153, 0.85)");
-      grad.addColorStop(1, "rgba(16, 185, 129, 0.08)");
-    } else {
-      grad.addColorStop(0, "rgba(239, 68, 68, 0.08)");
-      grad.addColorStop(0.5, "rgba(248, 113, 113, 0.85)");
-      grad.addColorStop(1, "rgba(239, 68, 68, 0.08)");
-    }
-
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    for (let x = 0; x <= w; x += 2) {
-      const dist = (x - peakX) / sigma;
-      const intensity = Math.exp(-0.5 * dist * dist);
-      const y = h - (h - peakY) * intensity;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(w, h);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    ctx.strokeStyle = state.wavelengthNm < 500 ? "#38bdf8" : (state.wavelengthNm < 600 ? "#34d399" : "#f87171");
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-  }
-
-  function startScopeAnimation() {
-    if (scopeAnimId) cancelAnimationFrame(scopeAnimId);
-
-    function loop() {
-      if (state.trainer.scopeRunning && state.powerSupplyOn) {
-        state.trainer.timeOffset += 0.08 * (state.trainer.freqKhz / 2500);
-      }
-      renderScopeCanvas();
-      renderSpectralCanvas();
-      scopeAnimId = requestAnimationFrame(loop);
-    }
-    scopeAnimId = requestAnimationFrame(loop);
-  }
-
-  // ==========================================
-  // HARDWARE TRAINER ACTION HANDLERS
-  // ==========================================
-  function setTrainerWaveform(wave) {
-    state.trainer.waveform = wave;
-    playClickAudio("click");
-
-    document.querySelectorAll(".func-wave-btn").forEach(btn => {
-      if (btn.getAttribute("data-wave") === wave) btn.classList.add("active");
-      else btn.classList.remove("active");
-    });
-
-    document.getElementById("of-ind-sine")?.querySelector(".radio-led-pip")?.classList.toggle("active", wave === "sine");
-    document.getElementById("of-ind-square")?.querySelector(".radio-led-pip")?.classList.toggle("active", wave === "square" || wave === "pulse");
-    document.getElementById("of-ind-triangle")?.querySelector(".radio-led-pip")?.classList.toggle("active", wave === "triangle");
-
-    const waveTag = document.getElementById("of-scope-wave-tag");
-    if (waveTag) waveTag.textContent = wave.charAt(0).toUpperCase() + wave.slice(1, 3);
-  }
-
-  function cycleVoltage() {
-    playClickAudio("click");
-    state.trainer.voltageIndex = (state.trainer.voltageIndex + 1) % state.trainer.voltageSteps.length;
-    state.trainer.voltage = state.trainer.voltageSteps[state.trainer.voltageIndex];
-
-    const knob = document.getElementById("of-knob-voltage");
-    if (knob) knob.style.transform = `rotate(${(state.trainer.voltageIndex * 70) - 70}deg)`;
-
-    const voltReadout = document.getElementById("of-voltage-readout");
-    if (voltReadout) voltReadout.textContent = `${state.trainer.voltage.toFixed(1)}V`;
-  }
-
-  function cycleFrequency() {
-    playClickAudio("click");
-    state.trainer.freqIndex = (state.trainer.freqIndex + 1) % state.trainer.freqSteps.length;
-    state.trainer.freqKhz = state.trainer.freqSteps[state.trainer.freqIndex];
-
-    const knob = document.getElementById("of-knob-freq");
-    if (knob) knob.style.transform = `rotate(${(state.trainer.freqIndex * 60) - 90}deg)`;
-
-    const label = state.trainer.freqLabels[state.trainer.freqIndex];
-    const freqReadout = document.getElementById("of-freq-readout");
-    const freqTag = document.getElementById("of-scope-freq-tag");
-    if (freqReadout) freqReadout.textContent = label;
-    if (freqTag) freqTag.textContent = `@ ${label}`;
-  }
-
-  function cycleAmplitude() {
-    playClickAudio("click");
-    state.trainer.ampIndex = (state.trainer.ampIndex + 1) % state.trainer.ampSteps.length;
-    state.trainer.amplitudeV = state.trainer.ampSteps[state.trainer.ampIndex];
-
-    const knob = document.getElementById("of-knob-amp");
-    if (knob) knob.style.transform = `rotate(${(state.trainer.ampIndex * 70) - 70}deg)`;
-
-    const ampReadout = document.getElementById("of-amp-readout");
-    if (ampReadout) ampReadout.textContent = `${state.trainer.amplitudeV.toFixed(1)} V`;
-  }
-
-  function cycleWavelength() {
-    playClickAudio("click");
-    state.trainer.wlIndex = (state.trainer.wlIndex + 1) % state.trainer.wlPresets.length;
-    const wl = state.trainer.wlPresets[state.trainer.wlIndex];
-    setWavelength(wl);
-
-    const knob = document.getElementById("of-knob-wavelength");
-    if (knob) knob.style.transform = `rotate(${(state.trainer.wlIndex * 60) - 60}deg)`;
-  }
-
-  function setTrainerModulation(mod) {
-    playClickAudio("click");
-    state.trainer.modulation = mod;
-
-    document.querySelectorAll(".mod-pill-btn").forEach(btn => {
-      if (btn.getAttribute("data-mod") === mod) btn.classList.add("active");
-      else btn.classList.remove("active");
-    });
-  }
-
-  function toggleScopeRun() {
-    playClickAudio("click");
-    state.trainer.scopeRunning = !state.trainer.scopeRunning;
-    const btn = document.getElementById("of-btn-scope-run");
-    if (btn) btn.classList.toggle("active", state.trainer.scopeRunning);
-  }
-
-  function toggleScopePhase() {
-    playClickAudio("click");
-    state.trainer.scopeCh2 = !state.trainer.scopeCh2;
-    const btn = document.getElementById("of-btn-scope-rq");
-    if (btn) btn.classList.toggle("active", state.trainer.scopeCh2);
-  }
-
-  function cycleScopeTimebase() {
-    playClickAudio("click");
-    state.trainer.scopeTimebase = state.trainer.scopeTimebase === 1.0 ? 2.0 : (state.trainer.scopeTimebase === 2.0 ? 0.5 : 1.0);
-    const btn = document.getElementById("of-btn-scope-scale");
-    if (btn) btn.classList.toggle("active", state.trainer.scopeTimebase !== 1.0);
-  }
-
-  function toggleScopeCh1() {
-    playClickAudio("click");
-    state.trainer.scopeCh1 = !state.trainer.scopeCh1;
-    document.getElementById("of-scope-btn-ch1")?.classList.toggle("active", state.trainer.scopeCh1);
-  }
-
-  function toggleScopeCh2() {
-    playClickAudio("click");
-    state.trainer.scopeCh2 = !state.trainer.scopeCh2;
-    document.getElementById("of-scope-btn-ch2")?.classList.toggle("active", state.trainer.scopeCh2);
-  }
-
-  function toggleScopeGrid() {
-    playClickAudio("click");
-    state.trainer.scopeGrid = !state.trainer.scopeGrid;
-    document.getElementById("of-scope-btn-grid")?.classList.toggle("active", state.trainer.scopeGrid);
   }
 
   function updateHardwareSwitchesDom() {
     const pwrBtn = document.getElementById("of-btn-power-switch");
     const pwrState = document.getElementById("of-state-power");
     const pwrLed = document.getElementById("of-led-power");
-
     const lsrBtn = document.getElementById("of-btn-laser-switch");
     const lsrState = document.getElementById("of-state-laser");
     const lsrLed = document.getElementById("of-led-laser");
-    const lsrFault = document.getElementById("of-led-fault");
     const hazardSign = document.getElementById("of-hazard-sign");
-
     const cableBtn = document.getElementById("of-btn-cable-toggle");
     const cableState = document.getElementById("of-state-cable");
-
     const jigBtn = document.getElementById("of-btn-jig-toggle");
     const jigState = document.getElementById("of-state-jig");
 
-    const voltReadout = document.getElementById("of-voltage-readout");
-    const freqReadout = document.getElementById("of-freq-readout");
-    const ampReadout = document.getElementById("of-amp-readout");
-    const waveTag = document.getElementById("of-scope-wave-tag");
-    const freqTag = document.getElementById("of-scope-freq-tag");
-    const spectralPeak = document.getElementById("of-spectral-peak-tag");
-
-    // Power rocker switch & LED
-    if (pwrBtn) {
-      if (state.powerSupplyOn) pwrBtn.classList.add("active");
-      else pwrBtn.classList.remove("active");
-    }
+    pwrBtn?.classList.toggle("active", state.powerSupplyOn);
     if (pwrState) pwrState.textContent = state.powerSupplyOn ? "ON" : "OFF";
-    if (pwrLed) {
-      if (state.powerSupplyOn) pwrLed.classList.add("active");
-      else pwrLed.classList.remove("active");
-    }
+    pwrLed?.classList.toggle("active", state.powerSupplyOn);
 
-    // Laser emitter, indicator LED & hazard badge
     const isLaserActive = state.lightSourceActive && state.powerSupplyOn;
-    if (lsrBtn) {
-      if (isLaserActive) {
-        lsrBtn.classList.add("active");
-        lsrBtn.classList.add("active-laser-glow");
-      } else {
-        lsrBtn.classList.remove("active");
-        lsrBtn.classList.remove("active-laser-glow");
-      }
-    }
+    lsrBtn?.classList.toggle("active", isLaserActive);
+    lsrBtn?.classList.toggle("active-laser-glow", isLaserActive);
     if (lsrState) lsrState.textContent = state.lightSourceActive ? "ON" : "OFF";
-    if (lsrLed) {
-      if (isLaserActive) lsrLed.classList.add("active");
-      else lsrLed.classList.remove("active");
-    }
-    if (lsrFault) {
-      if (isLaserActive) lsrFault.classList.add("active");
-      else lsrFault.classList.remove("active");
-    }
-    if (hazardSign) {
-      if (isLaserActive) hazardSign.classList.add("active-hazard");
-      else hazardSign.classList.remove("active-hazard");
-    }
+    lsrLed?.classList.toggle("active", isLaserActive);
+    hazardSign?.classList.toggle("active-hazard", isLaserActive);
 
-    // Fiber cable spool glowing and coupling state on the realistic chassis
     const kitChassis = document.querySelector(".kit-chassis");
     if (kitChassis) {
       kitChassis.classList.toggle("cable-emitter-connected", Boolean(state.fibreInputConnected));
@@ -1761,63 +1347,22 @@ export function createOpticalFibreExperiment(callbacks = {}) {
       kitChassis.classList.toggle("laser-active-chassis", Boolean(isLaserActive));
       kitChassis.classList.toggle("cable-unplugged", !state.fibreInputConnected);
     }
-    const clampAssembly = document.querySelector(".jig-clamp-assembly");
-    if (clampAssembly) {
-      clampAssembly.classList.toggle("clamped", Boolean(state.fibreOutputMounted));
-    }
+    document.querySelector(".jig-clamp-assembly")?.classList.toggle("clamped", Boolean(state.fibreOutputMounted));
 
     if (cableBtn) {
-      if (isLaserActive && state.fibreInputConnected) {
-        cableBtn.classList.add("laser-glowing");
-        if (state.wavelengthNm < 500) {
-          cableBtn.classList.remove("wl-green");
-          cableBtn.classList.add("wl-blue");
-        } else if (state.wavelengthNm < 600) {
-          cableBtn.classList.remove("wl-blue");
-          cableBtn.classList.add("wl-green");
-        } else {
-          cableBtn.classList.remove("wl-blue", "wl-green");
-        }
-      } else {
-        cableBtn.classList.remove("laser-glowing", "wl-blue", "wl-green");
-      }
+      cableBtn.classList.toggle("laser-glowing", Boolean(isLaserActive && state.fibreInputConnected));
+      cableBtn.classList.toggle("wl-blue", isLaserActive && state.wavelengthNm < 490);
+      cableBtn.classList.toggle("wl-green", isLaserActive && state.wavelengthNm >= 490 && state.wavelengthNm < 580);
     }
-    if (cableState) {
-      cableState.textContent = state.fibreInputConnected ? "Coupled" : "Unplugged";
-      cableState.style.color = state.fibreInputConnected ? "#10b981" : "#ef4444";
-    }
-
-    // Jig clamp
-    if (jigBtn) {
-      if (state.fibreOutputMounted) jigBtn.classList.add("active");
-      else jigBtn.classList.remove("active");
-    }
+    if (cableState) cableState.textContent = state.fibreInputConnected ? "Coupled" : "Unplugged";
+    jigBtn?.classList.toggle("active", state.fibreOutputMounted);
     if (jigState) jigState.textContent = state.fibreOutputMounted ? "Locked" : "Unlocked";
 
-    // Refresh dynamic fiber cable geometry coordinates
+    document.querySelectorAll(".of-wl-chip").forEach((chip) => {
+      chip.classList.toggle("active", Number(chip.getAttribute("data-wl")) === state.wavelengthNm);
+    });
+
     updateFiberCableGeometry();
-
-    // Telemetry readouts
-    if (voltReadout) voltReadout.textContent = `${state.trainer.voltage.toFixed(1)}V`;
-    if (freqReadout) freqReadout.textContent = state.trainer.freqLabels[state.trainer.freqIndex];
-    if (ampReadout) ampReadout.textContent = `${state.trainer.amplitudeV.toFixed(1)} V`;
-    if (waveTag) waveTag.textContent = state.trainer.waveform.charAt(0).toUpperCase() + state.trainer.waveform.slice(1, 3);
-    if (freqTag) freqTag.textContent = `@ ${state.trainer.freqLabels[state.trainer.freqIndex]}`;
-    if (spectralPeak) spectralPeak.textContent = `${state.wavelengthNm}nm`;
-
-    // Wavelength tags
-    document.querySelectorAll(".wl-pos-tag").forEach(tag => {
-      const tagWl = Number(tag.getAttribute("data-wl"));
-      if (tagWl === state.wavelengthNm) tag.classList.add("active");
-      else tag.classList.remove("active");
-    });
-
-    // Legacy wavelength chip buttons
-    document.querySelectorAll(".of-wl-chip").forEach(chip => {
-      const wl = Number(chip.getAttribute("data-wl"));
-      if (wl === state.wavelengthNm) chip.classList.add("active");
-      else chip.classList.remove("active");
-    });
   }
 
   function updateProcedureRibbonDom() {
@@ -1826,55 +1371,42 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     const step3 = document.getElementById("of-step-indicator-3");
     const step4 = document.getElementById("of-step-indicator-4");
 
-    if (step1) {
-      if (state.powerSupplyOn) step1.className = "of-proc-step step-done";
-      else step1.className = "of-proc-step step-current";
-    }
-
-    if (step2) {
-      if (state.lightSourceActive) step2.className = "of-proc-step step-done";
-      else if (state.powerSupplyOn) step2.className = "of-proc-step step-current";
-      else step2.className = "of-proc-step";
-    }
-
-    if (step3) {
-      if (state.fibreInputConnected) step3.className = "of-proc-step step-done";
-      else if (state.lightSourceActive) step3.className = "of-proc-step step-current";
-      else step3.className = "of-proc-step";
-    }
-
-    if (step4) {
-      if (state.fibreOutputMounted) step4.className = "of-proc-step step-done";
-      else if (state.fibreInputConnected) step4.className = "of-proc-step step-current";
-      else step4.className = "of-proc-step";
-    }
+    if (step1) step1.className = state.powerSupplyOn ? "of-proc-step step-done" : "of-proc-step step-current";
+    if (step2) step2.className = state.lightSourceActive ? "of-proc-step step-done" : (state.powerSupplyOn ? "of-proc-step step-current" : "of-proc-step");
+    if (step3) step3.className = state.fibreInputConnected ? "of-proc-step step-done" : (state.lightSourceActive ? "of-proc-step step-current" : "of-proc-step");
+    if (step4) step4.className = state.fibreOutputMounted ? "of-proc-step step-done" : (state.fibreInputConnected ? "of-proc-step step-current" : "of-proc-step");
   }
 
   // ==========================================
-  // OBSERVATION RECORDING & MEAN NA
+  // LIVE OBSERVATION LOGBOOK & EXPORTS (PHASE 6)
   // ==========================================
   function recordObservation() {
+    const phys = state.physics || calculateOpticalFibrePhysics(state);
+    if (!phys.valid) {
+      showToast?.("Cannot record invalid refractive index configuration (n₁ must exceed n₂).");
+      return;
+    }
     if (!isSetupComplete()) {
-      showToast("Please complete apparatus setup before recording observations!");
+      showToast?.("Please power ON the Optical Trainer apparatus before adding observations.");
       return;
     }
 
-    const L = state.distanceL;
-    const W = state.currentSpotDiameter;
-    const na = state.currentCalculatedNA;
-    const thetaDeg = state.currentAcceptanceAngleDeg;
     const now = new Date();
-    const timeStr = now.toTimeString().split(" ")[0];
-
     const obsEntry = {
       id: Date.now(),
       reading: state.observations.length + 1,
-      L: Number(L.toFixed(2)),
-      W: Number(W.toFixed(2)),
-      na: Number(na.toFixed(4)),
-      theta: Number(thetaDeg.toFixed(1)),
+      n1: Number(state.coreIndex.toFixed(3)),
+      n2: Number(state.claddingIndex.toFixed(3)),
+      n0: Number(state.externalIndex.toFixed(3)),
+      thetaI: Number(state.incidentAngleDeg.toFixed(1)),
+      na: Number(phys.na.toFixed(4)),
+      theta: phys.acceptanceAngleValid ? Number(phys.acceptanceAngleDeg.toFixed(2)) : null,
+      thetaC: Number(phys.criticalAngleDeg.toFixed(2)),
+      L: Number(state.distanceL.toFixed(1)),
+      W: Number((phys.spotDiameterCm || 0).toFixed(2)),
+      accepted: phys.accepted,
       wavelength: state.wavelengthNm,
-      time: timeStr
+      time: now.toTimeString().split(" ")[0]
     };
 
     state.observations.push(obsEntry);
@@ -1882,9 +1414,8 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     renderObservationsDom();
     checkMultiSweepChallenge();
 
-    showToast(`Observation #${obsEntry.reading} Captured: L=${obsEntry.L}cm, W=${obsEntry.W}cm, NA=${obsEntry.na}`);
+    showToast?.(`Trial #${obsEntry.reading} Recorded: NA = ${obsEntry.na.toFixed(4)}, D = ${obsEntry.W.toFixed(2)} cm`);
 
-    // Sync to backend
     api.addObservation(getActiveUserId(), {
       experiment: "Optical Fibre NA",
       ...obsEntry
@@ -1905,23 +1436,24 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     saveObservationsToStorage();
     renderObservationsDom();
     checkMultiSweepChallenge();
-    showToast("Optical fibre observations table cleared.");
+    showToast?.("Optical fibre observation table cleared.");
   }
 
   function saveObservationsToStorage() {
     try {
       localStorage.setItem("physix_of_observations", JSON.stringify(state.observations));
-    } catch (e) { }
+    } catch { }
   }
 
   function loadObservationsFromStorage() {
     try {
       const saved = localStorage.getItem("physix_of_observations");
       if (saved) {
-        state.observations = JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) state.observations = parsed;
         checkMultiSweepChallenge();
       }
-    } catch (e) { }
+    } catch { }
   }
 
   function renderObservationsDom() {
@@ -1938,8 +1470,8 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     }
 
     if (state.observations.length === 0) {
-      if (emptyState) emptyState.classList.remove("hidden");
-      if (table) table.classList.add("hidden");
+      emptyState?.classList.remove("hidden");
+      table?.classList.add("hidden");
       if (tbody) tbody.innerHTML = "";
       if (meanNaDisplay) meanNaDisplay.textContent = "--";
       if (meanThetaDisplay) meanThetaDisplay.textContent = "--";
@@ -1947,27 +1479,38 @@ export function createOpticalFibreExperiment(callbacks = {}) {
       return;
     }
 
-    if (emptyState) emptyState.classList.add("hidden");
-    if (table) table.classList.remove("hidden");
+    emptyState?.classList.add("hidden");
+    table?.classList.remove("hidden");
 
     let sumNA = 0;
     let sumTheta = 0;
+    let thetaCount = 0;
 
     if (tbody) {
       tbody.innerHTML = state.observations.map((obs, idx) => {
-        sumNA += obs.na;
-        sumTheta += obs.theta;
+        const n1 = obs.n1 ?? 1.50;
+        const n2 = obs.n2 ?? 1.45;
+        const n0 = obs.n0 ?? 1.00;
+        const thI = obs.thetaI ?? 15.0;
+        sumNA += Number(obs.na || 0);
+        if (obs.theta !== null && obs.theta !== undefined && Number.isFinite(Number(obs.theta))) {
+          sumTheta += Number(obs.theta);
+          thetaCount++;
+        }
         const isLatest = idx === state.observations.length - 1;
         return `
-          <tr class="${isLatest ? 'obs-row-highlight' : ''}">
-            <td class="obs-run-num">#${obs.reading}</td>
-            <td><strong>${obs.L.toFixed(2)} cm</strong></td>
-            <td><span style="color:#f87171; font-weight:700;">${obs.W.toFixed(2)} cm</span></td>
-            <td><strong style="color:#06b6d4;">${obs.na.toFixed(4)}</strong></td>
-            <td><span style="color:#c4b5fd;">${obs.theta.toFixed(1)}°</span></td>
-            <td style="color:#94a3b8; font-size:11px;">${obs.time}</td>
+          <tr class="${isLatest ? "obs-row-highlight" : ""}">
+            <td class="obs-run-num">#${obs.reading ?? idx + 1}</td>
+            <td>${Number(n1).toFixed(2)}</td>
+            <td>${Number(n2).toFixed(2)}</td>
+            <td>${Number(n0).toFixed(2)}</td>
+            <td>${Number(thI).toFixed(1)}°</td>
+            <td><strong>${Number(obs.na).toFixed(4)}</strong></td>
+            <td>${obs.theta !== null && obs.theta !== undefined ? `${Number(obs.theta).toFixed(2)}°` : "N/A"}</td>
+            <td>${Number(obs.L).toFixed(1)} cm</td>
+            <td><strong>${Number(obs.W).toFixed(2)} cm</strong></td>
             <td style="text-align:center;">
-              <button type="button" class="btn-delete-obs of-btn-delete-obs" data-del-of-obs="${idx}" title="Delete Reading #${obs.reading}">
+              <button type="button" class="btn-delete-obs of-btn-delete-obs" data-del-of-obs="${idx}" title="Delete Trial #${obs.reading ?? idx + 1}">
                 <svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -1989,8 +1532,10 @@ export function createOpticalFibreExperiment(callbacks = {}) {
             if (!isNaN(idx) && idx >= 0 && idx < state.observations.length) {
               const deleted = state.observations.splice(idx, 1)[0];
               state.observations.forEach((o, i) => { o.reading = i + 1; });
+              saveObservationsToStorage();
               renderObservationsDom();
-              if (showToast) showToast(`Optical Fibre Reading #${deleted.reading} deleted.`);
+              checkMultiSweepChallenge();
+              showToast?.(`Trial #${deleted.reading ?? idx + 1} deleted.`);
             }
           }
         });
@@ -1998,13 +1543,13 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     }
 
     const meanNA = sumNA / state.observations.length;
-    const meanTheta = sumTheta / state.observations.length;
+    const meanTheta = thetaCount > 0 ? sumTheta / thetaCount : 0;
     const theoreticalNA = getEffectiveNA();
-    const errorPct = Math.abs((meanNA - theoreticalNA) / theoreticalNA) * 100;
+    const errorPct = theoreticalNA > 0 ? Math.abs((meanNA - theoreticalNA) / theoreticalNA) * 100 : 0;
     const accuracyPct = Math.max(0, 100 - errorPct);
 
     if (meanNaDisplay) meanNaDisplay.textContent = meanNA.toFixed(4);
-    if (meanThetaDisplay) meanThetaDisplay.textContent = `${meanTheta.toFixed(1)}°`;
+    if (meanThetaDisplay) meanThetaDisplay.textContent = thetaCount > 0 ? `${meanTheta.toFixed(2)}°` : "N/A";
     if (accuracyDisplay) accuracyDisplay.textContent = `${accuracyPct.toFixed(1)}%`;
   }
 
@@ -2012,22 +1557,24 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     if (isUserAuthenticated && !isUserAuthenticated()) {
       if (openLoginModal) {
         openLoginModal("Exporting Optical Fibre observations to CSV requires account sign-in. Sign in to download your dataset!");
-      } else if (showToast) {
-        showToast("Please sign in to export observations to CSV.");
+      } else {
+        showToast?.("Please sign in to export observations to CSV.");
       }
       return;
     }
 
     if (state.observations.length === 0) {
-      if (showToast) showToast("No optical fibre readings recorded yet. Record observations first!");
+      showToast?.("No optical fibre readings recorded yet. Add observations first!");
       return;
     }
 
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Reading_ID,Screen_Distance_L_cm,Spot_Diameter_W_cm,Numerical_Aperture_NA,Acceptance_Angle_deg,Theoretical_POF_NA,Timestamp\n";
+    csvContent += "Trial,Core_Index_n1,Cladding_Index_n2,External_Index_n0,Incident_Angle_deg,Numerical_Aperture_NA,Acceptance_Angle_deg,Critical_Angle_deg,Screen_Distance_L_cm,Spot_Diameter_D_cm,Timestamp\n";
 
-    state.observations.forEach((obs) => {
-      csvContent += `${obs.reading},${obs.L.toFixed(2)},${obs.W.toFixed(2)},${obs.na.toFixed(4)},${obs.theta.toFixed(1)},${getEffectiveNA().toFixed(4)},"${obs.time}"\n`;
+    state.observations.forEach((obs, idx) => {
+      const thA = obs.theta !== null && obs.theta !== undefined ? Number(obs.theta).toFixed(2) : "N/A";
+      const thC = obs.thetaC !== undefined ? Number(obs.thetaC).toFixed(2) : "--";
+      csvContent += `${obs.reading ?? idx + 1},${Number(obs.n1 ?? 1.50).toFixed(3)},${Number(obs.n2 ?? 1.45).toFixed(3)},${Number(obs.n0 ?? 1.00).toFixed(3)},${Number(obs.thetaI ?? 15).toFixed(1)},${Number(obs.na).toFixed(4)},${thA},${thC},${Number(obs.L).toFixed(1)},${Number(obs.W).toFixed(2)},"${obs.time || ""}"\n`;
     });
 
     const encodedUri = encodeURI(csvContent);
@@ -2037,22 +1584,22 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-
-    if (showToast) showToast("Exported Optical Fibre observations to CSV.");
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
+    showToast?.("Exported Optical Fibre observations to CSV.");
   }
 
   function exportObservationsPdf() {
     if (isUserAuthenticated && !isUserAuthenticated()) {
       if (openLoginModal) {
         openLoginModal("Generating official Optical Fibre PDF lab reports requires account sign-in. Sign in to download your certified report!");
-      } else if (showToast) {
-        showToast("Please sign in to download PDF reports.");
+      } else {
+        showToast?.("Please sign in to download PDF reports.");
       }
       return;
     }
 
     if (state.observations.length === 0) {
-      if (showToast) showToast("No optical fibre readings recorded yet. Record observations first!");
+      showToast?.("No optical fibre readings recorded yet. Add observations first!");
       return;
     }
 
@@ -2064,26 +1611,31 @@ export function createOpticalFibreExperiment(callbacks = {}) {
 
     let sumNA = 0;
     let sumTheta = 0;
-    state.observations.forEach(o => {
-      sumNA += o.na;
-      sumTheta += o.theta;
+    let thetaCount = 0;
+    state.observations.forEach((o) => {
+      sumNA += Number(o.na || 0);
+      if (o.theta !== null && o.theta !== undefined) {
+        sumTheta += Number(o.theta);
+        thetaCount++;
+      }
     });
     const meanNA = sumNA / state.observations.length;
-    const meanTheta = sumTheta / state.observations.length;
+    const meanTheta = thetaCount > 0 ? sumTheta / thetaCount : 0;
     const theoreticalNA = getEffectiveNA();
-    const errorPct = Math.abs((meanNA - theoreticalNA) / theoreticalNA) * 100;
+    const errorPct = theoreticalNA > 0 ? Math.abs((meanNA - theoreticalNA) / theoreticalNA) * 100 : 0;
     const accuracyPct = Math.max(0, 100 - errorPct);
 
-    const columns = ["Reading #", "Screen Distance L", "Spot Diameter W", "Numerical Aperture (NA)", "Acceptance Angle (θ_a)", "Benchmark POF NA", "Logged At"];
-
-    const rows = state.observations.map(obs => [
-      `#${obs.reading}`,
-      `${obs.L.toFixed(2)} cm`,
-      `${obs.W.toFixed(2)} cm`,
-      obs.na.toFixed(4),
-      `${obs.theta.toFixed(1)}°`,
-      theoreticalNA.toFixed(4),
-      obs.time
+    const columns = ["Trial", "Core n1", "Clad n2", "Ext n0", "Theta_i", "NA", "Theta_a", "Distance L", "Spot D"];
+    const rows = state.observations.map((obs, idx) => [
+      `#${obs.reading ?? idx + 1}`,
+      Number(obs.n1 ?? 1.50).toFixed(3),
+      Number(obs.n2 ?? 1.45).toFixed(3),
+      Number(obs.n0 ?? 1.00).toFixed(3),
+      `${Number(obs.thetaI ?? 15).toFixed(1)} deg`,
+      Number(obs.na).toFixed(4),
+      obs.theta !== null && obs.theta !== undefined ? `${Number(obs.theta).toFixed(2)} deg` : "N/A",
+      `${Number(obs.L).toFixed(1)} cm`,
+      `${Number(obs.W).toFixed(2)} cm`
     ]);
 
     const btn = document.getElementById("of-btn-export-pdf");
@@ -2096,42 +1648,41 @@ export function createOpticalFibreExperiment(callbacks = {}) {
 
     try {
       generateLabReportPdf({
-        labTitle: "Numerical Aperture of an Optical Fibre Logbook",
-        labSubtitle: "Optoelectronic Laser Divergence, Total Internal Reflection & Acceptance Angle Dynamics",
+        labTitle: "Optical Fibre Numerical Aperture (NA) Lab Logbook",
+        labSubtitle: "Waveguide Refractive Indices, Total Internal Reflection, Acceptance Angle & Divergence",
         experimentCode: "EXP-02",
         studentName,
         collegeName,
         studentEmail,
         studentRole,
         summaryMetrics: [
-          { label: "Total Readings", value: `${state.observations.length} Entries`, color: [14, 165, 233] },
-          { label: "Mean Numerical Aperture", value: `${meanNA.toFixed(4)}`, color: [6, 182, 212] },
-          { label: "Mean Acceptance Angle", value: `${meanTheta.toFixed(1)} deg`, color: [139, 92, 246] },
-          { label: "Experimental Accuracy", value: `${accuracyPct.toFixed(1)}%`, color: [16, 185, 129] }
+          { label: "Total Trials", value: `${state.observations.length} Entries`, color: [139, 112, 214] },
+          { label: "Mean NA", value: `${meanNA.toFixed(4)}`, color: [94, 67, 170] },
+          { label: "Mean Acceptance", value: `${meanTheta.toFixed(2)} deg`, color: [14, 165, 233] },
+          { label: "Theory Consistency", value: `${accuracyPct.toFixed(1)}%`, color: [16, 185, 129] }
         ],
         columns,
         rows,
         filename: `PhysiX_Optical_Fibre_NA_Report_${Date.now()}.pdf`,
         orientation: "landscape"
       });
-
-      if (showToast) showToast("Generated and downloaded official PhysiX PDF report.");
+      showToast?.("Generated and downloaded official PhysiX PDF report.");
       if (btn) btn.innerHTML = `<span>Report Exported!</span>`;
     } catch (err) {
       console.error("Optical Fibre PDF export failed:", err);
-      if (showToast) showToast("Failed to generate PDF report. Please try again.");
+      showToast?.("Failed to generate PDF report. Please try again.");
     } finally {
       if (btn) {
         setTimeout(() => {
           btn.disabled = false;
-          btn.innerHTML = btn.getAttribute("data-orig-html") || `<span>Export PDF Logbook</span>`;
+          btn.innerHTML = btn.getAttribute("data-orig-html") || `<span>Export PDF</span>`;
         }, 1500);
       }
     }
   }
 
   // ==========================================
-  // GAMIFIED CHALLENGES
+  // GAMIFIED CHALLENGES (PRESERVING ALL IDS & BADGES)
   // ==========================================
   function checkSpotMatchChallenge() {
     if (isUserAuthenticated && !isUserAuthenticated()) return;
@@ -2151,16 +1702,16 @@ export function createOpticalFibreExperiment(callbacks = {}) {
           title: `Spot Match Master (${ch.targetDiameter} cm)`
         });
       } else {
-        if (onXpAwarded) onXpAwarded(ch.xp, `Spot Match Master (${ch.targetDiameter} cm)`);
-        if (unlockBadge) unlockBadge("badge-of-spot-match", "Spot Match Master (Concentric Laser Alignment)");
-        showToast(`Challenge Accomplished: Spot Match (${ch.targetDiameter} cm) +${ch.xp} XP!`);
+        onXpAwarded?.(ch.xp, `Spot Match Master (${ch.targetDiameter} cm)`);
+        unlockBadge?.("badge-of-spot-match", "Spot Match Master (Concentric Laser Alignment)");
+        showToast?.(`Challenge Accomplished: Spot Match (${ch.targetDiameter} cm) +${ch.xp} XP!`);
       }
     }
   }
 
   function startRapidCalibration() {
     if (isUserAuthenticated && !isUserAuthenticated()) {
-      if (openLoginModal) openLoginModal("Please sign in to start the 40s Rapid Calibration challenge and earn XP!");
+      openLoginModal?.("Please sign in to start the 40s Rapid Calibration challenge and earn XP!");
       return;
     }
     const ch = state.challenges.rapidCalib;
@@ -2169,22 +1720,19 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     ch.isRunning = true;
     ch.currentStep = 0;
     ch.timerSeconds = 40;
-
     if (ch.timerInterval) clearInterval(ch.timerInterval);
     ch.timerInterval = setInterval(() => {
       ch.timerSeconds--;
       const elTimer = document.getElementById("of-rapid-timer");
       if (elTimer) elTimer.textContent = `${ch.timerSeconds}s`;
-
       if (ch.timerSeconds <= 0) {
         clearInterval(ch.timerInterval);
         ch.isRunning = false;
-        showToast("Rapid Calibration time expired! Try again.");
+        showToast?.("Rapid Calibration time expired! Try again.");
         renderChallengesDom();
       }
     }, 1000);
-
-    showToast("Rapid 3-Point Calibration Started! Match 1.5cm, 2.5cm, and 3.5cm rings!");
+    showToast?.("Rapid 3-Point Calibration Started! Align 10cm, 20cm, and 30cm spots!");
     renderChallengesDom();
   }
 
@@ -2211,13 +1759,12 @@ export function createOpticalFibreExperiment(callbacks = {}) {
             title: "Rapid 3-Point Laser Calibration"
           });
         } else {
-          if (onXpAwarded) onXpAwarded(ch.xp, "Rapid 3-Point Laser Calibration");
-          if (unlockBadge) unlockBadge("badge-of-rapid-calib", "Laser Calibration Virtuoso (40s Speedrun)");
-          showToast(`Challenge Accomplished: Rapid Calibration Run +${ch.xp} XP!`);
+          onXpAwarded?.(ch.xp, "Rapid 3-Point Laser Calibration");
+          unlockBadge?.("badge-of-rapid-calib", "Laser Calibration Virtuoso (40s Speedrun)");
+          showToast?.(`Challenge Accomplished: Rapid Calibration Run +${ch.xp} XP!`);
         }
       } else {
-        const nextRing = ch.targetSteps[ch.currentStep];
-        showToast(`Step ${ch.currentStep}/3 Aligned! Next target: ${nextRing} cm!`);
+        showToast?.(`Step ${ch.currentStep}/3 Aligned! Next target: ${ch.targetSteps[ch.currentStep]} cm!`);
         renderChallengesDom();
       }
     }
@@ -2231,13 +1778,11 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     let hasZ1 = false;
     let hasZ2 = false;
     let hasZ3 = false;
-
-    state.observations.forEach(obs => {
-      if (obs.L <= 1.5) hasZ1 = true;
-      else if (obs.L >= 2.0 && obs.L <= 2.5) hasZ2 = true;
-      else if (obs.L >= 3.0) hasZ3 = true;
+    state.observations.forEach((obs) => {
+      if (obs.L <= 20) hasZ1 = true;
+      else if (obs.L >= 25 && obs.L <= 50) hasZ2 = true;
+      else if (obs.L >= 60) hasZ3 = true;
     });
-
     ch.zones = { zone1: hasZ1, zone2: hasZ2, zone3: hasZ3 };
 
     if (!ch.completed && hasZ1 && hasZ2 && hasZ3) {
@@ -2253,9 +1798,9 @@ export function createOpticalFibreExperiment(callbacks = {}) {
           title: "Multi-Distance NA Invariance Sweep"
         });
       } else {
-        if (onXpAwarded) onXpAwarded(ch.xp, "Multi-Distance NA Invariance Sweep");
-        if (unlockBadge) unlockBadge("badge-of-multi-sweep", "NA Invariance Champion (3-Zone Distance Sweep)");
-        showToast(`Challenge Accomplished: Multi-Distance Data Sweep +${ch.xp} XP!`);
+        onXpAwarded?.(ch.xp, "Multi-Distance NA Invariance Sweep");
+        unlockBadge?.("badge-of-multi-sweep", "NA Invariance Champion (3-Zone Distance Sweep)");
+        showToast?.(`Challenge Accomplished: Multi-Distance Data Sweep +${ch.xp} XP!`);
       }
     } else {
       renderChallengesDom();
@@ -2287,7 +1832,7 @@ export function createOpticalFibreExperiment(callbacks = {}) {
   function saveChallengesToStorage() {
     try {
       localStorage.setItem("physix_of_challenges", JSON.stringify(state.challenges));
-    } catch (e) { }
+    } catch { }
   }
 
   function loadChallengesFromStorage() {
@@ -2295,135 +1840,93 @@ export function createOpticalFibreExperiment(callbacks = {}) {
       const saved = localStorage.getItem("physix_of_challenges");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.spotMatch) state.challenges.spotMatch.completed = parsed.spotMatch.completed;
-        if (parsed.rapidCalib) state.challenges.rapidCalib.completed = parsed.rapidCalib.completed;
+        if (parsed.spotMatch) state.challenges.spotMatch.completed = Boolean(parsed.spotMatch.completed);
+        if (parsed.rapidCalib) state.challenges.rapidCalib.completed = Boolean(parsed.rapidCalib.completed);
         if (parsed.multiSweep) {
-          state.challenges.multiSweep.completed = parsed.multiSweep.completed;
+          state.challenges.multiSweep.completed = Boolean(parsed.multiSweep.completed);
           if (parsed.multiSweep.zones) state.challenges.multiSweep.zones = parsed.multiSweep.zones;
         }
       }
-    } catch (e) { }
+    } catch { }
   }
 
   function renderChallengesDom() {
     const isAuth = isUserAuthenticated ? isUserAuthenticated() : true;
     const challengesCard = document.querySelector("#exp-optical-section .challenges-card");
+    if (challengesCard) challengesCard.classList.toggle("challenges-locked", !isAuth);
 
-    if (!isAuth) {
-      challengesCard?.classList.add("challenges-locked");
-      const xpPill = document.getElementById("of-user-total-challenge-xp");
-      const donePill = document.getElementById("of-challenges-completed-count");
-      if (xpPill) xpPill.textContent = "+375 XP Available";
-      if (donePill) donePill.innerHTML = `<span class="lock-indicator-badge">🔒 Sign In Required</span>`;
-
-      const tag1 = document.getElementById("of-ch-tag-1");
-      const tag2 = document.getElementById("of-ch-tag-2");
-      const tag3 = document.getElementById("of-ch-tag-3");
-      [tag1, tag2, tag3].forEach(tag => {
-        if (tag) {
-          tag.className = "challenge-status-tag locked";
-          tag.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Locked`;
-        }
-      });
-      return;
-    }
-
-    challengesCard?.classList.remove("challenges-locked");
-
-    // Challenge 1
-    const card1 = document.getElementById("of-ch-card-1");
+    const c1 = document.getElementById("of-ch-card-1");
     const tag1 = document.getElementById("of-ch-tag-1");
-    if (state.challenges.spotMatch.completed) {
-      card1?.classList.add("completed");
-      if (tag1) {
+    if (c1 && tag1) {
+      if (state.challenges.spotMatch.completed) {
+        c1.classList.add("completed");
+        tag1.textContent = "Completed (+100 XP)";
         tag1.className = "challenge-status-tag completed";
-        tag1.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Complete (+100 XP)`;
-      }
-    } else {
-      card1?.classList.remove("completed");
-      if (tag1) {
-        tag1.className = "challenge-status-tag pending";
-        tag1.textContent = `Target: ${state.challenges.spotMatch.targetDiameter.toFixed(1)} cm`;
-      }
-    }
-
-    // Challenge 2
-    const card2 = document.getElementById("of-ch-card-2");
-    const tag2 = document.getElementById("of-ch-tag-2");
-    const btnStartRapid = document.getElementById("of-btn-start-rapid");
-    if (state.challenges.rapidCalib.completed) {
-      card2?.classList.add("completed");
-      if (tag2) {
-        tag2.className = "challenge-status-tag completed";
-        tag2.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Complete (+125 XP)`;
-      }
-      if (btnStartRapid) btnStartRapid.style.display = "none";
-    } else if (state.challenges.rapidCalib.isRunning) {
-      if (tag2) {
-        tag2.className = "challenge-status-tag pending";
-        const target = state.challenges.rapidCalib.targetSteps[state.challenges.rapidCalib.currentStep];
-        tag2.textContent = `Align ${target}cm (${state.challenges.rapidCalib.currentStep + 1}/3)`;
-      }
-    } else {
-      card2?.classList.remove("completed");
-      if (tag2) {
-        tag2.className = "challenge-status-tag pending";
-        tag2.textContent = "Ready to start (40s)";
-      }
-    }
-
-    // Challenge 3: Multi-Distance Data Sweep
-    const card3 = document.getElementById("of-ch-card-3");
-    const tag3 = document.getElementById("of-ch-tag-3");
-    const z1El = document.getElementById("of-zone-1");
-    const z2El = document.getElementById("of-zone-2");
-    const z3El = document.getElementById("of-zone-3");
-
-    const ch3 = state.challenges.multiSweep;
-    if (ch3) {
-      if (z1El) z1El.className = `of-sweep-zone ${ch3.zones?.zone1 ? "active" : ""}`;
-      if (z2El) z2El.className = `of-sweep-zone ${ch3.zones?.zone2 ? "active" : ""}`;
-      if (z3El) z3El.className = `of-sweep-zone ${ch3.zones?.zone3 ? "active" : ""}`;
-
-      let zonesCount = 0;
-      if (ch3.zones?.zone1) zonesCount++;
-      if (ch3.zones?.zone2) zonesCount++;
-      if (ch3.zones?.zone3) zonesCount++;
-
-      if (ch3.completed) {
-        card3?.classList.add("completed");
-        if (tag3) {
-          tag3.className = "challenge-status-tag completed";
-          tag3.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Complete (+150 XP)`;
-        }
       } else {
-        card3?.classList.remove("completed");
-        if (tag3) {
-          tag3.className = "challenge-status-tag pending";
-          tag3.textContent = `${zonesCount} / 3 Zones Recorded`;
-        }
+        c1.classList.remove("completed");
+        tag1.textContent = "Target: 10.0 cm";
+        tag1.className = "challenge-status-tag pending";
       }
     }
 
-    // XP count update
+    const c2 = document.getElementById("of-ch-card-2");
+    const tag2 = document.getElementById("of-ch-tag-2");
+    const btnRapid = document.getElementById("of-btn-start-rapid");
+    if (c2 && tag2) {
+      if (state.challenges.rapidCalib.completed) {
+        c2.classList.add("completed");
+        tag2.textContent = "Completed (+125 XP)";
+        tag2.className = "challenge-status-tag completed";
+        if (btnRapid) btnRapid.style.display = "none";
+      } else if (state.challenges.rapidCalib.isRunning) {
+        tag2.textContent = `Align ${state.challenges.rapidCalib.targetSteps[state.challenges.rapidCalib.currentStep]} cm (${state.challenges.rapidCalib.currentStep + 1}/3)`;
+        tag2.className = "challenge-status-tag pending";
+        if (btnRapid) btnRapid.style.display = "none";
+      } else {
+        c2.classList.remove("completed");
+        tag2.textContent = "Ready to start";
+        tag2.className = "challenge-status-tag pending";
+        if (btnRapid) btnRapid.style.display = "inline-flex";
+      }
+    }
+
+    const c3 = document.getElementById("of-ch-card-3");
+    const tag3 = document.getElementById("of-ch-tag-3");
+    const ch3 = state.challenges.multiSweep;
+    if (c3 && tag3 && ch3) {
+      document.getElementById("of-zone-1")?.classList.toggle("done", Boolean(ch3.zones.zone1));
+      document.getElementById("of-zone-2")?.classList.toggle("done", Boolean(ch3.zones.zone2));
+      document.getElementById("of-zone-3")?.classList.toggle("done", Boolean(ch3.zones.zone3));
+      const zonesDone = (ch3.zones.zone1 ? 1 : 0) + (ch3.zones.zone2 ? 1 : 0) + (ch3.zones.zone3 ? 1 : 0);
+      if (ch3.completed) {
+        c3.classList.add("completed");
+        tag3.textContent = "Completed (+150 XP)";
+        tag3.className = "challenge-status-tag completed";
+      } else {
+        c3.classList.remove("completed");
+        tag3.textContent = `${zonesDone} / 3 Zones Recorded`;
+        tag3.className = "challenge-status-tag pending";
+      }
+    }
+
     let totalXp = 0;
     let doneCount = 0;
     if (state.challenges.spotMatch.completed) { totalXp += 100; doneCount++; }
     if (state.challenges.rapidCalib.completed) { totalXp += 125; doneCount++; }
     if (state.challenges.multiSweep?.completed) { totalXp += 150; doneCount++; }
-
     const xpPill = document.getElementById("of-user-total-challenge-xp");
     const donePill = document.getElementById("of-challenges-completed-count");
     if (xpPill) xpPill.textContent = `+${totalXp} XP`;
     if (donePill) donePill.textContent = `${doneCount} / 3 Complete`;
   }
 
-  // ==========================================
-  // RESULTS SCREEN MODAL
-  // ==========================================
   function showResultsModal() {
     const modal = document.getElementById("of-results-modal");
     if (!modal) return;
+    if (state.observations.length === 0) {
+      showToast?.("Add at least 1 observation before generating the lab report!");
+      return;
+    }
 
     const resTbody = document.getElementById("of-res-tbody");
     const resMeanNa = document.getElementById("of-res-mean-na");
@@ -2432,78 +1935,75 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     const resGrade = document.getElementById("of-res-grade");
     const resXp = document.getElementById("of-res-xp");
 
-    if (state.observations.length === 0) {
-      showToast("Record at least 1 observation before generating results report!");
-      return;
-    }
-
     let sumNA = 0;
     let sumTheta = 0;
-
+    let tCount = 0;
     if (resTbody) {
-      resTbody.innerHTML = state.observations.map(obs => {
-        sumNA += obs.na;
-        sumTheta += obs.theta;
+      resTbody.innerHTML = state.observations.map((obs, idx) => {
+        sumNA += Number(obs.na || 0);
+        if (obs.theta !== null && obs.theta !== undefined) {
+          sumTheta += Number(obs.theta);
+          tCount++;
+        }
         return `
           <tr>
-            <td>#${obs.reading}</td>
-            <td>${obs.L.toFixed(2)} cm</td>
-            <td>${obs.W.toFixed(2)} cm</td>
-            <td><strong>${obs.na.toFixed(4)}</strong></td>
-            <td>${obs.theta.toFixed(1)}°</td>
+            <td>#${obs.reading ?? idx + 1}</td>
+            <td>${Number(obs.L).toFixed(1)} cm</td>
+            <td>${Number(obs.W).toFixed(2)} cm</td>
+            <td><strong>${Number(obs.na).toFixed(4)}</strong></td>
+            <td>${obs.theta !== null && obs.theta !== undefined ? `${Number(obs.theta).toFixed(2)}°` : "N/A"}</td>
           </tr>
         `;
       }).join("");
     }
 
     const meanNA = sumNA / state.observations.length;
-    const meanTheta = sumTheta / state.observations.length;
+    const meanTheta = tCount > 0 ? sumTheta / tCount : 0;
     const theoreticalNA = getEffectiveNA();
-    const errorPct = Math.abs((meanNA - theoreticalNA) / theoreticalNA) * 100;
+    const errorPct = theoreticalNA > 0 ? Math.abs((meanNA - theoreticalNA) / theoreticalNA) * 100 : 0;
     const accuracyPct = Math.max(0, 100 - errorPct);
 
     if (resMeanNa) resMeanNa.textContent = meanNA.toFixed(4);
-    if (resMeanTheta) resMeanTheta.textContent = `${meanTheta.toFixed(1)}°`;
+    if (resMeanTheta) resMeanTheta.textContent = tCount > 0 ? `${meanTheta.toFixed(2)}°` : "N/A";
     if (resAccuracy) resAccuracy.textContent = `${accuracyPct.toFixed(1)}%`;
-
-    let grade = "Satisfactory (Grade B)";
-    if (accuracyPct >= 95) grade = "Virtuoso Optician (Grade A+)";
-    else if (accuracyPct >= 90) grade = "Optical Specialist (Grade A)";
-
-    if (resGrade) resGrade.textContent = grade;
+    if (resGrade) {
+      resGrade.textContent = accuracyPct >= 95
+        ? "Virtuoso Optician (Grade A+)"
+        : (accuracyPct >= 90 ? "Optical Specialist (Grade A)" : "Satisfactory (Grade B)");
+    }
 
     let totalXp = 50 + state.observations.length * 10;
     if (state.challenges.spotMatch.completed) totalXp += 100;
     if (state.challenges.rapidCalib.completed) totalXp += 125;
     if (state.challenges.multiSweep?.completed) totalXp += 150;
-
     if (resXp) resXp.textContent = `+${totalXp} XP`;
 
     modal.classList.remove("hidden");
   }
 
   // ==========================================
-  // HARDWARE TOGGLE ACTIONS
+  // HARDWARE & PLAYBACK ACTIONS
   // ==========================================
   function togglePower() {
     playClickAudio(state.powerSupplyOn ? "power-off" : "power-on");
     state.powerSupplyOn = !state.powerSupplyOn;
     if (!state.powerSupplyOn) {
       state.lightSourceActive = false;
+      state.simRunning = false;
     }
-    showToast(state.powerSupplyOn ? "Main Trainer Power ON" : "Trainer Power Switched OFF");
+    showToast?.(state.powerSupplyOn ? "Main Trainer Power ON" : "Trainer Power Switched OFF");
     renderAll();
   }
 
   function toggleLaser() {
     if (!state.powerSupplyOn) {
       playClickAudio("warning");
-      showToast("Switch on Power Supply first!");
+      showToast?.("Switch on Power Supply first!");
       return;
     }
-    playClickAudio(state.lightSourceActive ? "click-light" : "laser-hum");
+    playClickAudio(state.lightSourceActive ? "click" : "laser-hum");
     state.lightSourceActive = !state.lightSourceActive;
-    showToast(state.lightSourceActive ? `Laser Active (${state.wavelengthNm}nm)` : "Laser Light Deactivated");
+    showToast?.(state.lightSourceActive ? `Laser Active (${state.wavelengthNm} nm)` : "Laser Light Deactivated");
     renderAll();
   }
 
@@ -2512,94 +2012,207 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     state.fibreInputConnected = !state.fibreInputConnected;
     if (!state.fibreInputConnected) {
       state.fibreOutputMounted = false;
-      showToast("Fibre Cable Disconnected from Emitter Port");
+      showToast?.("Fibre Cable Disconnected from Emitter Port");
     } else {
-      showToast("Fibre Cable Connected to Emitter Port! Click Jig Clamp to connect to Receiver.");
+      showToast?.("Fibre Cable Connected to Emitter Port");
     }
     renderAll();
-    if (state.fibreInputConnected) {
-      updateFiberCableGeometry("seg1");
-    }
   }
 
   function toggleJig() {
-    playClickAudio("ratchet");
+    playClickAudio("click");
     if (!state.fibreInputConnected) {
       state.fibreInputConnected = true;
       state.fibreOutputMounted = true;
-      showToast("Fibre Cable Attached to Emitter & Connected to Receiver Port!");
-      renderAll();
-      updateFiberCableGeometry("both");
+      showToast?.("Fibre Cable Attached & Mounted in NA Jig!");
     } else {
       state.fibreOutputMounted = !state.fibreOutputMounted;
-      showToast(state.fibreOutputMounted 
-        ? "Fibre Cable Clamped & Connected to Receiver Sensor Port!" 
-        : "Fibre Cable Unclamped from Receiver");
-      renderAll();
-      if (state.fibreOutputMounted) {
-        updateFiberCableGeometry("seg2");
-      }
+      showToast?.(state.fibreOutputMounted ? "Fibre Clamped in NA Measurement Jig!" : "Fibre Unclamped from Jig");
     }
+    renderAll();
   }
 
   function setWavelength(wl) {
     state.wavelengthNm = Math.max(400, Math.min(950, Number(wl)));
-    showToast(`Laser Wavelength tuned to ${state.wavelengthNm} nm`);
     renderAll();
+  }
+
+  function startSimulation() {
+    state.powerSupplyOn = true;
+    state.lightSourceActive = true;
+    state.fibreInputConnected = true;
+    state.fibreOutputMounted = true;
+    state.simRunning = true;
+    if (state.animProgress >= 1) state.animProgress = 1;
+    renderAll();
+  }
+
+  function pauseSimulation() {
+    state.simRunning = false;
+    renderAll();
+  }
+
+  function replaySimulation() {
+    state.powerSupplyOn = true;
+    state.lightSourceActive = true;
+    state.fibreInputConnected = true;
+    state.fibreOutputMounted = true;
+    state.simRunning = true;
+    state.animProgress = 0.02;
+    renderAll();
+  }
+
+  function resetSimulation() {
+    state.coreIndex = OPTICAL_BOUNDS.coreIndex.default;
+    state.claddingIndex = OPTICAL_BOUNDS.claddingIndex.default;
+    state.externalIndex = OPTICAL_BOUNDS.externalIndex.default;
+    state.incidentAngleDeg = OPTICAL_BOUNDS.incidentAngleDeg.default;
+    state.distanceL = OPTICAL_BOUNDS.distanceL.default;
+    state.wavelengthNm = 650;
+    state.powerSupplyOn = true;
+    state.lightSourceActive = true;
+    state.fibreInputConnected = true;
+    state.fibreOutputMounted = true;
+    state.simRunning = true;
+    state.animProgress = 1.0;
+    renderAll();
+    showToast?.("Optical Fibre NA simulator reset to Standard Fibre defaults (n₁=1.50, n₂=1.45, n₀=1.00).");
   }
 
   // ==========================================
   // INITIALIZATION & EVENT BINDINGS
   // ==========================================
+  function bindSyncedControl(sliderId, inputId, getter, setter, clampFn) {
+    const sl = document.getElementById(sliderId);
+    const ni = document.getElementById(inputId);
+
+    sl?.addEventListener("input", (e) => {
+      const v = clampFn ? clampFn(Number(e.target.value)) : Number(e.target.value);
+      if (Number.isFinite(v)) {
+        setter(v);
+        if (ni) ni.value = String(v);
+        renderAll();
+      }
+    });
+
+    const handleNumeric = (e) => {
+      const raw = e.target.value;
+      if (raw === "" || raw === "-") return;
+      const v = Number(raw);
+      if (Number.isFinite(v)) {
+        setter(v);
+        if (sl) sl.value = String(Math.max(Number(sl.min), Math.min(Number(sl.max), v)));
+        renderAll();
+      }
+    };
+
+    ni?.addEventListener("input", handleNumeric);
+    ni?.addEventListener("change", () => {
+      if (ni.value === "" || !Number.isFinite(Number(ni.value))) {
+        ni.value = String(getter());
+        renderAll();
+      }
+    });
+  }
+
   function init() {
     benchCanvas = document.getElementById("of-bench-canvas");
     screenCanvas = document.getElementById("of-screen-canvas");
-
     if (benchCanvas) benchCtx = benchCanvas.getContext("2d");
     if (screenCanvas) screenCtx = screenCanvas.getContext("2d");
 
-    // Load stored data
     loadObservationsFromStorage();
     loadChallengesFromStorage();
 
-    // Distance Slider & Steppers
-    const sliderDistance = document.getElementById("of-slider-distance");
-    sliderDistance?.addEventListener("input", (e) => {
-      state.distanceL = Math.max(0.5, Math.min(5.0, Number(e.target.value)));
+    // Synchronized Slider + Numeric Input Bindings (Phase 2)
+    bindSyncedControl(
+      "of-slider-n1", "of-input-n1",
+      () => state.coreIndex,
+      (v) => { state.coreIndex = v; },
+      (v) => Math.max(OPTICAL_BOUNDS.coreIndex.min, Math.min(OPTICAL_BOUNDS.coreIndex.max, v))
+    );
+    bindSyncedControl(
+      "of-slider-n2", "of-input-n2",
+      () => state.claddingIndex,
+      (v) => { state.claddingIndex = v; },
+      (v) => Math.max(OPTICAL_BOUNDS.claddingIndex.min, Math.min(OPTICAL_BOUNDS.claddingIndex.max, v))
+    );
+    bindSyncedControl(
+      "of-slider-n0", "of-input-n0",
+      () => state.externalIndex,
+      (v) => { state.externalIndex = v; },
+      (v) => Math.max(OPTICAL_BOUNDS.externalIndex.min, Math.min(OPTICAL_BOUNDS.externalIndex.max, v))
+    );
+    bindSyncedControl(
+      "of-slider-theta-i", "of-input-theta-i",
+      () => state.incidentAngleDeg,
+      (v) => { state.incidentAngleDeg = v; },
+      (v) => Math.max(OPTICAL_BOUNDS.incidentAngleDeg.min, Math.min(OPTICAL_BOUNDS.incidentAngleDeg.max, v))
+    );
+    bindSyncedControl(
+      "of-slider-distance", "of-input-distance",
+      () => state.distanceL,
+      (v) => { state.distanceL = v; },
+      (v) => Math.max(OPTICAL_BOUNDS.distanceL.min, Math.min(OPTICAL_BOUNDS.distanceL.max, v))
+    );
+
+    // Screen Distance Steppers (-1 / +1 cm)
+    document.getElementById("of-btn-dec-dist")?.addEventListener("click", () => {
+      state.distanceL = Math.max(OPTICAL_BOUNDS.distanceL.min, Number((state.distanceL - 1).toFixed(1)));
+      renderAll();
+    });
+    document.getElementById("of-btn-inc-dist")?.addEventListener("click", () => {
+      state.distanceL = Math.min(OPTICAL_BOUNDS.distanceL.max, Number((state.distanceL + 1).toFixed(1)));
       renderAll();
     });
 
-    const btnDec = document.getElementById("of-btn-dec-dist");
-    btnDec?.addEventListener("click", () => {
-      state.distanceL = Math.max(0.5, Number((state.distanceL - 0.1).toFixed(2)));
-      renderAll();
+    // External Medium Preset Chips
+    document.querySelectorAll(".of-medium-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = Number(btn.getAttribute("data-n0"));
+        if (Number.isFinite(val)) {
+          state.externalIndex = val;
+          renderAll();
+        }
+      });
     });
 
-    const btnInc = document.getElementById("of-btn-inc-dist");
-    btnInc?.addEventListener("click", () => {
-      state.distanceL = Math.min(5.0, Number((state.distanceL + 0.1).toFixed(2)));
-      renderAll();
-    });
-
-    // Preset Distance Quick Buttons
-    document.querySelectorAll(".of-preset-btn").forEach(btn => {
+    // Screen Distance Presets
+    document.querySelectorAll(".of-preset-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const val = Number(btn.getAttribute("data-dist"));
-        if (val) {
+        if (Number.isFinite(val)) {
           state.distanceL = val;
           renderAll();
         }
       });
     });
 
-    // Dedicated Hardware Switch Buttons
+    // Playback Controls (Start / Pause / Replay / Reset)
+    document.getElementById("of-btn-sim-start")?.addEventListener("click", startSimulation);
+    document.getElementById("of-btn-sim-pause")?.addEventListener("click", pauseSimulation);
+    document.getElementById("of-btn-sim-replay")?.addEventListener("click", replaySimulation);
+    document.getElementById("of-btn-sim-reset")?.addEventListener("click", resetSimulation);
+
+    // Wavelength Chips & Slider
+    document.querySelectorAll(".of-wl-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const wl = Number(chip.getAttribute("data-wl"));
+        if (wl) setWavelength(wl);
+      });
+    });
+    document.getElementById("of-slider-wavelength")?.addEventListener("input", (e) => {
+      setWavelength(Number(e.target.value));
+    });
+
+    // Hardware Switches on Realistic Trainer Kit
     document.getElementById("of-btn-power-switch")?.addEventListener("click", togglePower);
     document.getElementById("of-btn-laser-switch")?.addEventListener("click", toggleLaser);
     document.getElementById("of-btn-cable-toggle")?.addEventListener("click", toggleCable);
     document.getElementById("of-btn-jig-toggle")?.addEventListener("click", toggleJig);
     document.getElementById("of-btn-sensor-toggle")?.addEventListener("click", toggleJig);
 
-    // Dynamic optical cable geometry resize observer
+    // Cable resize sync
     window.addEventListener("resize", () => updateFiberCableGeometry());
     const kitChassisEl = document.querySelector(".kit-chassis");
     if (kitChassisEl && window.ResizeObserver) {
@@ -2607,86 +2220,13 @@ export function createOpticalFibreExperiment(callbacks = {}) {
     }
     setTimeout(() => updateFiberCableGeometry(), 120);
 
-    // Realistic Trainer Waveform Selectors
-    document.getElementById("of-btn-wave-sine")?.addEventListener("click", () => setTrainerWaveform("sine"));
-    document.getElementById("of-btn-wave-square")?.addEventListener("click", () => setTrainerWaveform("square"));
-    document.getElementById("of-btn-wave-pulse")?.addEventListener("click", () => setTrainerWaveform("pulse"));
-    document.getElementById("of-btn-wave-triangle")?.addEventListener("click", () => setTrainerWaveform("triangle"));
-
-    // Knobs
-    document.getElementById("of-knob-voltage")?.addEventListener("click", cycleVoltage);
-    document.getElementById("of-knob-freq")?.addEventListener("click", cycleFrequency);
-    document.getElementById("of-knob-amp")?.addEventListener("click", cycleAmplitude);
-    document.getElementById("of-knob-wavelength")?.addEventListener("click", cycleWavelength);
-    document.getElementById("of-knob-meas-volt")?.addEventListener("click", cycleVoltage);
-
-    // Modulation Buttons
-    document.getElementById("of-btn-mod-am")?.addEventListener("click", () => setTrainerModulation("am"));
-    document.getElementById("of-btn-mod-fm")?.addEventListener("click", () => setTrainerModulation("fm"));
-    document.getElementById("of-btn-mod-pwm")?.addEventListener("click", () => setTrainerModulation("pwm"));
-
-    // Digital Oscilloscope Buttons
-    document.getElementById("of-btn-scope-run")?.addEventListener("click", toggleScopeRun);
-    document.getElementById("of-btn-scope-rq")?.addEventListener("click", toggleScopePhase);
-    document.getElementById("of-btn-scope-scale")?.addEventListener("click", cycleScopeTimebase);
-    document.getElementById("of-scope-btn-ch1")?.addEventListener("click", toggleScopeCh1);
-    document.getElementById("of-scope-btn-ch2")?.addEventListener("click", toggleScopeCh2);
-    document.getElementById("of-scope-btn-math")?.addEventListener("click", () => {
-      state.trainer.scopeMath = !state.trainer.scopeMath;
-      document.getElementById("of-scope-btn-math")?.classList.toggle("active", state.trainer.scopeMath);
-    });
-    document.getElementById("of-scope-btn-grid")?.addEventListener("click", toggleScopeGrid);
-
-    // Spectral Toggle
-    document.getElementById("of-btn-spectral-toggle")?.addEventListener("click", () => {
-      playClickAudio("click");
-      state.trainer.spectralMode = state.trainer.spectralMode === "spectrum" ? "power" : "spectrum";
-      showToast(`Spectral Display Mode: ${state.trainer.spectralMode.toUpperCase()}`);
+    // Auto Setup
+    document.getElementById("of-btn-auto-setup")?.addEventListener("click", () => {
+      startSimulation();
+      showToast?.("Optical Fibre Apparatus Powered & Aligned!");
     });
 
-    // TX Mode Button
-    document.getElementById("of-btn-tx-mode")?.addEventListener("click", () => {
-      playClickAudio("click");
-      showToast("Transmitter Mode: High-Coherence Semiconductor Laser Diode (SMA Coupled)");
-    });
-
-    // Wavelength Tag Click Handlers
-    document.querySelectorAll(".wl-pos-tag").forEach(tag => {
-      tag.addEventListener("click", () => {
-        const wl = Number(tag.getAttribute("data-wl"));
-        if (wl) {
-          playClickAudio("click");
-          setWavelength(wl);
-        }
-      });
-    });
-
-    // Wavelength Selector Chips
-    document.querySelectorAll(".of-wl-chip").forEach(chip => {
-      chip.addEventListener("click", () => {
-        const wl = Number(chip.getAttribute("data-wl"));
-        if (wl) setWavelength(wl);
-      });
-    });
-
-    // Wavelength Slider
-    document.getElementById("of-slider-wavelength")?.addEventListener("input", (e) => {
-      setWavelength(Number(e.target.value));
-    });
-
-    // Fast Auto-Setup Button
-    const btnAutoSetup = document.getElementById("of-btn-auto-setup");
-    btnAutoSetup?.addEventListener("click", () => {
-      state.powerSupplyOn = true;
-      state.lightSourceActive = true;
-      state.fibreInputConnected = true;
-      state.fibreOutputMounted = true;
-      state.screenAligned = true;
-      showToast("Full Optical Apparatus Configured & Calibrated!");
-      renderAll();
-    });
-
-    // Observations
+    // Observation Table Actions
     document.getElementById("of-btn-record")?.addEventListener("click", recordObservation);
     document.getElementById("of-btn-clear-obs")?.addEventListener("click", clearObservations);
     document.getElementById("of-btn-export-csv")?.addEventListener("click", exportObservationsCsv);
@@ -2698,76 +2238,37 @@ export function createOpticalFibreExperiment(callbacks = {}) {
       document.getElementById("of-results-modal")?.classList.add("hidden");
     });
 
-    // Challenges Interactions
+    // Rapid Challenge Button
     document.getElementById("of-btn-start-rapid")?.addEventListener("click", startRapidCalibration);
 
-    document.querySelectorAll(".of-fibre-choice-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const choice = btn.getAttribute("data-choice");
-        if (choice) solveMysteryFibreChallenge(choice);
-      });
-    });
-
-    // In-Canvas Click Detection on Simulator (Power switch, laser, cable coupler, jig)
-    benchCanvas?.addEventListener("click", (e) => {
-      if (!benchCanvas) return;
-      const rect = benchCanvas.getBoundingClientRect();
-      const scaleX = BENCH_LOGICAL_W / rect.width;
-      const scaleY = BENCH_LOGICAL_H / rect.height;
-      const mouseX = (e.clientX - rect.left) * scaleX;
-      const mouseY = (e.clientY - rect.top) * scaleY;
-
-      // Check click regions
-      const inBox = (r) => mouseX >= r.x && mouseX <= r.x + r.w && mouseY >= r.y && mouseY <= r.y + r.h;
-
-      if (inBox(clickRegions.powerSwitch)) {
-        togglePower();
-      } else if (inBox(clickRegions.laserSwitch)) {
-        toggleLaser();
-      } else if (inBox(clickRegions.cableCoupler)) {
-        toggleCable();
-      } else if (inBox(clickRegions.jigClamp)) {
-        toggleJig();
-      }
-    });
-
-    // Drag Screen along optical rail
+    // Interactive Rail Screen Drag along Bench Canvas (L = 5..100 cm)
     let isDraggingScreen = false;
     benchCanvas?.addEventListener("mousedown", (e) => {
       const rect = benchCanvas.getBoundingClientRect();
-      const scaleX = BENCH_LOGICAL_W / rect.width;
-      const mouseX = (e.clientX - rect.left) * scaleX;
-      const scaleZeroX = 250;
-      const pxPerCm = (BENCH_LOGICAL_W - scaleZeroX - 90) / 6.0;
-      const screenPosX = scaleZeroX + state.distanceL * pxPerCm;
-
-      if (Math.abs(mouseX - screenPosX) < 25) {
-        isDraggingScreen = true;
-      }
+      const mouseX = (e.clientX - rect.left) * (BENCH_LOGICAL_W / rect.width);
+      const minL = OPTICAL_BOUNDS.distanceL.min;
+      const maxL = OPTICAL_BOUNDS.distanceL.max;
+      const railStartX = 482;
+      const railEndX = 768;
+      const usableW = railEndX - (railStartX + 18);
+      const curScreenX = railStartX + 18 + ((state.distanceL - minL) / (maxL - minL)) * usableW;
+      if (Math.abs(mouseX - curScreenX) < 28) isDraggingScreen = true;
     });
-
-    window.addEventListener("mouseup", () => {
-      isDraggingScreen = false;
-    });
-
+    window.addEventListener("mouseup", () => { isDraggingScreen = false; });
     benchCanvas?.addEventListener("mousemove", (e) => {
-      if (!benchCanvas) return;
+      if (!isDraggingScreen || !benchCanvas) return;
       const rect = benchCanvas.getBoundingClientRect();
-      const scaleX = BENCH_LOGICAL_W / rect.width;
-      const mouseX = (e.clientX - rect.left) * scaleX;
-      const scaleZeroX = 250;
-      const pxPerCm = (BENCH_LOGICAL_W - scaleZeroX - 90) / 6.0;
-
-      if (isDraggingScreen) {
-        const newDistCm = (mouseX - scaleZeroX) / pxPerCm;
-        if (newDistCm >= 0.5 && newDistCm <= 5.0) {
-          state.distanceL = Number(newDistCm.toFixed(2));
-          renderAll();
-        }
-      }
+      const mouseX = (e.clientX - rect.left) * (BENCH_LOGICAL_W / rect.width);
+      const minL = OPTICAL_BOUNDS.distanceL.min;
+      const maxL = OPTICAL_BOUNDS.distanceL.max;
+      const railStartX = 482;
+      const railEndX = 768;
+      const usableW = railEndX - (railStartX + 18);
+      const newL = minL + ((mouseX - (railStartX + 18)) / usableW) * (maxL - minL);
+      state.distanceL = Number(Math.max(minL, Math.min(maxL, newL)).toFixed(1));
+      renderAll();
     });
 
-    // Initial render
     renderAll();
     renderObservationsDom();
     renderChallengesDom();

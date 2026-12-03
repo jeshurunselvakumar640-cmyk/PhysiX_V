@@ -1174,6 +1174,15 @@ export function createDiodeExperiment(callbacks = {}) {
         showToast(`Reverse reading #${sNo} recorded: Vr = ${vrVal.toFixed(1)} V, Ir = ${irMaVal.toFixed(4)} mA (${irUaVal.toFixed(1)} μA)`);
       }
     }
+
+    if (typeof onExperimentRecorded === "function") {
+      onExperimentRecorded("diode", {
+        experimentName: "PN Junction Diode Characteristics",
+        completed: true,
+        biasMode: state.biasMode,
+        totalObservations: state.forwardObservations.length + state.reverseObservations.length
+      });
+    }
   }
 
   function deleteObservation(obsId, mode) {

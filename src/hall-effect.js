@@ -1406,6 +1406,7 @@ export function createHallEffectExperiment(callbacks = {}) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
 
     if (showToast) showToast("Exported observation data to CSV.");
   }

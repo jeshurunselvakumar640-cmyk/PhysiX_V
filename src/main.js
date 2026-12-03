@@ -1,7 +1,7 @@
 import { renderMathInDOM, formatMarkdownWithMath, initMathRenderer } from "./math-renderer.js";
 import Matter from "matter-js";
 import "./style.css";
-import "./light-mode.css";
+import "./homepage/homepage.css";
 import {
   auth,
   googleProvider,
@@ -13,9 +13,18 @@ import {
   updatePassword,
   sendEmailVerification,
   reload,
-  onAuthStateChanged
+  onAuthStateChanged,
+  doc,
+  setDoc
 } from "./firebase.js";
-import { QUIZ_DATA, generateRandom10QuestionQuiz } from "./quiz-data.js";
+import { QUIZ_DATA, generateRandom10QuestionQuiz, getQuizBank, calculateQuizXpReward } from "./quiz-data.js";
+import {
+  PLANETARY_GRAVITY,
+  computeProjectileKinematics,
+  computeTrajectoryPointAt,
+  resolvePlanetLabel
+} from "./projectile-physics.js";
+import { getExperimentCardVisual } from "./experiment-cards-visuals.js";
 import { api } from "./api.js";
 import { ICONS, AVATAR_SVGS, BADGE_SVGS } from "./icons.js";
 import { createOpticalFibreExperiment } from "./optical-fibre.js";
@@ -40,6 +49,16 @@ import { createRtdSensorExperiment } from "./rtd-sensor.js";
 import "./rtd-sensor.css";
 import "./custom-cursor.css";
 import "./card-animation.css";
+import "./leaderboard/leaderboard.css";
+import "./light-mode.css";
+import { createLeaderboardPageController } from "./leaderboard/pages/LeaderboardPage.js";
+import {
+  syncLeaderboardProfile,
+  syncLeaderboardXpEvent,
+  syncLeaderboardExperimentCompletion,
+  syncLeaderboardQuizAttempt,
+  flushPendingLeaderboardSyncs
+} from "./leaderboard/services/leaderboardSyncService.js";
 import { initCardScrollAnimations, refreshContainerCards } from "./card-animation.js";
 import { initHorizontalGallery, initCard3DTilt, renderOriginalsCards, openProjectModal, experimentsData } from "./gallery-horizontal.js";
 import {
@@ -128,7 +147,7 @@ export function getAuthoritativeUserXp(uid) {
         const parsed = Number(cached);
         if (!isNaN(parsed) && parsed >= 0) return parsed;
       }
-    } catch (e) {}
+    } catch (e) { }
   }
   return 0;
 }
@@ -139,7 +158,7 @@ export function setAuthoritativeUserXp(uid, xp, persistToStorage = true) {
   if (persistToStorage && canPerformCloudOperation() && uid && uid !== "guest") {
     try {
       localStorage.setItem(`physix_xp_${uid}`, String(cleanXp));
-    } catch (e) {}
+    } catch (e) { }
   }
 }
 
@@ -166,7 +185,7 @@ const ORIGIN_X = 80;  // X=0m anchor coordinate
 const DEFAULT_VELOCITY = 20.0;
 const DEFAULT_ANGLE = 45;
 const DEFAULT_HEIGHT = 0.0;
-const DEFAULT_GRAVITY = 9.8;
+const DEFAULT_GRAVITY = PLANETARY_GRAVITY.Earth;
 
 // Launcher specs
 const BARREL_LENGTH = 54;              // 4.5m
@@ -191,8 +210,10 @@ let simState = {
   v0x: 0,
   v0y: 0,
   h0: 0,
-  g: 9.8,
+  hf: 0,
+  g: DEFAULT_GRAVITY,
   totalFlightTime: 0,
+  kinematics: null,
 
   showVectors: true,
   showGhosts: true,
@@ -225,7 +246,7 @@ const render = Render.create({
     width: CANVAS_WIDTH,
     height: CANVAS_HEIGHT,
     wireframes: false,
-    background: "#080d18",
+    background: "transparent",
     showVelocity: false
   }
 });
@@ -240,9 +261,7 @@ const groundBody = Bodies.rectangle(
     isStatic: true,
     isSensor: true,
     render: {
-      fillStyle: "#121a2d",
-      strokeStyle: "#23314e",
-      lineWidth: 2
+      visible: false  // Hide Matter.js default render, we draw our own realistic ground
     }
   }
 );
@@ -257,7 +276,7 @@ const launcherBase = Bodies.rectangle(
   {
     isStatic: true,
     isSensor: true,
-    render: { fillStyle: "#1a243b" }
+    render: { visible: false }
   }
 );
 
@@ -268,7 +287,7 @@ const launcherWheel = Bodies.circle(
   {
     isStatic: true,
     isSensor: true,
-    render: { fillStyle: "#2a3756", strokeStyle: "#8b5cf6", lineWidth: 2 }
+    render: { visible: false }
   }
 );
 
@@ -285,9 +304,7 @@ const launcherBarrel = Bodies.rectangle(
   {
     isStatic: true,
     isSensor: true,
-    render: {
-      fillStyle: "#ff4757"
-    }
+    render: { visible: false }
   }
 );
 
@@ -332,14 +349,17 @@ const hudSpeed = document.getElementById("hud-speed");
 
 // Results Display & Kinematic Analytics
 const maxHeightDisplay = document.getElementById("max-height");
+const maxHeightSubDisplay = document.querySelector("#exp-projectile-section .card-height .result-sub");
 const rangeDisplay = document.getElementById("range");
 const flightTimeDisplay = document.getElementById("flight-time");
 const impactVelocityDisplay = document.getElementById("impact-velocity");
+const impactVelocitySubDisplay = document.querySelector("#exp-projectile-section .card-impact .result-sub");
 
 // Modals
 const explorerModal = document.getElementById("explorer-modal");
 const theoryModal = document.getElementById("theory-modal");
 const profileModal = document.getElementById("profile-modal");
+const leaderboardModal = document.getElementById("leaderboard-modal");
 const quizModal = document.getElementById("quiz-modal");
 
 const btnOpenExplorer = document.getElementById("btn-open-explorer");
@@ -592,40 +612,41 @@ function calculateTheoreticalResults() {
   const angleDeg = Number(angleSlider.value);
   const h0 = Number(heightSlider.value);
   const g = Number(gravitySlider.value);
-  const rad = (angleDeg * Math.PI) / 180;
 
-  if (g <= 0.01) {
-    maxHeightDisplay.textContent = "∞";
-    rangeDisplay.textContent = "∞";
-    flightTimeDisplay.textContent = "∞";
-    impactVelocityDisplay.textContent = `${v0.toFixed(2)} m/s`;
-    return { maxHeight: Infinity, totalRange: Infinity, timeOfFlight: Infinity, impactSpeed: v0, h0 };
+  const k = computeProjectileKinematics({
+    u: v0,
+    thetaDeg: angleDeg,
+    g,
+    h0,
+    hf: 0
+  });
+
+  if (!k.valid) {
+    maxHeightDisplay.textContent = `${k.peakHeightAboveGround.toFixed(2)} m`;
+    if (maxHeightSubDisplay) {
+      maxHeightSubDisplay.textContent = `Above launch: ${k.peakHeightAboveLaunch.toFixed(2)} m | ${k.reason || "No ground landing"}`;
+    }
+    rangeDisplay.textContent = `${k.range.toFixed(2)} m`;
+    flightTimeDisplay.textContent = `${k.timeOfFlight.toFixed(2)} s`;
+    impactVelocityDisplay.textContent = `${k.impactSpeed.toFixed(2)} m/s`;
+    if (impactVelocitySubDisplay) {
+      impactVelocitySubDisplay.textContent = `α = ${k.impactAngleDeg.toFixed(2)}° (${k.impactDirection}) • Vₓ=${k.vx.toFixed(2)}, Vᵧ=${k.vy.toFixed(2)} m/s`;
+    }
+    return k;
   }
 
-  const v0y = v0 * Math.sin(rad);
-  const v0x = v0 * Math.cos(rad);
+  maxHeightDisplay.textContent = `${k.peakHeightAboveGround.toFixed(2)} m`;
+  if (maxHeightSubDisplay) {
+    maxHeightSubDisplay.textContent = `H = ${k.peakHeightAboveLaunch.toFixed(2)} m above launch | H_ground = ${k.peakHeightAboveGround.toFixed(2)} m`;
+  }
+  rangeDisplay.textContent = `${k.range.toFixed(2)} m`;
+  flightTimeDisplay.textContent = `${k.timeOfFlight.toFixed(2)} s`;
+  impactVelocityDisplay.textContent = `${k.impactSpeed.toFixed(2)} m/s`;
+  if (impactVelocitySubDisplay) {
+    impactVelocitySubDisplay.textContent = `α = ${k.impactAngleDeg.toFixed(2)}° (${k.impactDirection}) • Vₓ=${k.vx.toFixed(2)}, Vᵧ=${k.vy.toFixed(2)} m/s`;
+  }
 
-  // Time of flight T: 0.5*g*T^2 - v0y*T - h0 = 0
-  // T = (v0y + sqrt(v0y^2 + 2*g*h0)) / g
-  const discriminant = v0y * v0y + 2 * g * h0;
-  const timeOfFlight = (v0y + Math.sqrt(Math.max(0, discriminant))) / g;
-
-  // Max Height from ground H = h0 + (v0y^2)/(2g)
-  const peakFromRelease = (v0y * v0y) / (2 * g);
-  const maxHeight = h0 + peakFromRelease;
-
-  // Total Range R = v0x * T
-  const totalRange = v0x * timeOfFlight;
-
-  // Impact Velocity vf = sqrt(v0^2 + 2*g*h0)
-  const impactSpeed = Math.sqrt(v0 * v0 + 2 * g * h0);
-
-  maxHeightDisplay.textContent = `${maxHeight.toFixed(2)} m`;
-  rangeDisplay.textContent = `${totalRange.toFixed(2)} m`;
-  flightTimeDisplay.textContent = `${timeOfFlight.toFixed(2)} s`;
-  impactVelocityDisplay.textContent = `${impactSpeed.toFixed(2)} m/s`;
-
-  return { maxHeight, totalRange, timeOfFlight, impactSpeed, h0, v0x, v0y };
+  return k;
 }
 
 // ==========================================
@@ -636,7 +657,12 @@ function launchProjectile() {
   const angleDeg = Number(angleSlider.value);
   const h0 = Number(heightSlider.value);
   const g = Number(gravitySlider.value);
-  const rad = (angleDeg * Math.PI) / 180;
+
+  const theoretical = calculateTheoreticalResults();
+  if (!theoretical.valid) {
+    showToast(theoretical.reason || "Cannot launch projectile with current parameters.");
+    return;
+  }
 
   // Save current trail to ghost trails if comparison mode is enabled
   if (simState.currentTrail.length > 2 && simState.showGhosts) {
@@ -660,21 +686,19 @@ function launchProjectile() {
   const launchY = GROUND_Y - h0 * SCALE - PROJECTILE_RADIUS;
   simState.launchX = ORIGIN_X;
   simState.launchY = launchY;
-  simState.v0x = v0 * Math.cos(rad);
-  simState.v0y = v0 * Math.sin(rad);
-  simState.h0 = h0;
-  simState.g = g;
-
-  const theoretical = calculateTheoreticalResults();
+  simState.v0x = theoretical.ux;
+  simState.v0y = theoretical.uy;
+  simState.h0 = theoretical.h0;
+  simState.hf = theoretical.hf;
+  simState.g = theoretical.g;
+  simState.kinematics = theoretical;
   simState.totalFlightTime = theoretical.timeOfFlight;
 
   // Create Projectile Rigid Body
   projectile = Bodies.circle(ORIGIN_X, launchY, PROJECTILE_RADIUS, {
     isSensor: true,
     render: {
-      fillStyle: "#ff4757",
-      strokeStyle: "#ffffff",
-      lineWidth: 2
+      visible: false  // Hide Matter.js default render, we draw our own realistic projectile
     }
   });
 
@@ -798,32 +822,36 @@ Events.on(engine, "beforeUpdate", () => {
   let t = (performance.now() - launchTimestamp) / 1000;
   if (t <= 0) return;
 
+  const k = simState.kinematics;
+
   // Check Touchdown / End of Flight
   if (t >= simState.totalFlightTime || simState.totalFlightTime <= 0) {
-    t = simState.totalFlightTime;
+    t = Math.max(0, simState.totalFlightTime);
     simState.flightTime = t;
 
-    const finalRangeMeters = simState.v0x * t;
+    const finalPt = k
+      ? computeTrajectoryPointAt(k, t)
+      : { t, x: simState.v0x * t, y: simState.hf || 0, vx: simState.v0x, vy: simState.v0y - simState.g * t, speed: Math.hypot(simState.v0x, simState.v0y - simState.g * t) };
+
+    const finalRangeMeters = finalPt.x;
     const finalPx = ORIGIN_X + finalRangeMeters * SCALE;
-    const finalPy = GROUND_Y - PROJECTILE_RADIUS;
+    const finalPy = GROUND_Y - finalPt.y * SCALE - PROJECTILE_RADIUS;
 
     Body.setPosition(projectile, { x: finalPx, y: finalPy });
     simState.currentTrail.push({ x: finalPx, y: finalPy });
     simState.isRunning = false;
 
-    // Update HUD with impact values
+    // Update HUD with exact impact values (2 decimal places display only)
     hudTime.textContent = `${t.toFixed(2)} s`;
-    hudHeight.textContent = "0.00 m";
+    hudHeight.textContent = `${Math.max(0, finalPt.y).toFixed(2)} m`;
     hudDistance.textContent = `${finalRangeMeters.toFixed(2)} m`;
-    const finalVy = simState.v0y - simState.g * t;
-    const finalSpeed = Math.sqrt(simState.v0x * simState.v0x + finalVy * finalVy);
-    hudSpeed.textContent = `${finalSpeed.toFixed(2)} m/s`;
+    hudSpeed.textContent = `${finalPt.speed.toFixed(2)} m/s`;
 
-    // Record flight completion to profile telemetry & flight logs
-    const peakHeight = simState.h0 + (simState.v0y * simState.v0y) / (2 * Math.max(0.1, simState.g));
+    // Record flight completion using exact centralized kinematics
+    const peakHeight = k ? k.peakHeightAboveGround : simState.h0 + (simState.v0y * simState.v0y) / (2 * simState.g);
     recordFlightComplete({
-      angle: Number(angleSlider.value),
-      v0: Number(velocitySlider.value),
+      angle: k ? k.thetaDeg : Number(angleSlider.value),
+      v0: k ? k.u : Number(velocitySlider.value),
       h0: simState.h0,
       g: simState.g,
       range: finalRangeMeters,
@@ -837,29 +865,33 @@ Events.on(engine, "beforeUpdate", () => {
 
   simState.flightTime = t;
 
-  // Exact Kinematics
-  const xMeters = simState.v0x * t;
-  const yMeters = Math.max(0, simState.h0 + simState.v0y * t - 0.5 * simState.g * t * t);
+  // Exact Kinematics via centralized trajectory evaluator
+  const pt = k
+    ? computeTrajectoryPointAt(k, t)
+    : {
+        x: simState.v0x * t,
+        y: Math.max(0, simState.h0 + simState.v0y * t - 0.5 * simState.g * t * t),
+        vx: simState.v0x,
+        vy: simState.v0y - simState.g * t,
+        speed: Math.hypot(simState.v0x, simState.v0y - simState.g * t)
+      };
 
+  const xMeters = pt.x;
+  const yMeters = Math.max(0, pt.y);
   const px = ORIGIN_X + xMeters * SCALE;
   const py = GROUND_Y - yMeters * SCALE - PROJECTILE_RADIUS;
 
-  // Kinematic Velocities:
-  const vx = simState.v0x;
-  const vy = simState.v0y - simState.g * t;
-  const speed = Math.hypot(vx, vy);
-
   simState.currentX = px;
   simState.currentY = py;
-  simState.currentVx = vx;
-  simState.currentVy = vy;
-  simState.currentSpeed = speed;
+  simState.currentVx = pt.vx;
+  simState.currentVy = pt.vy;
+  simState.currentSpeed = pt.speed;
 
-  // Update HUD
+  // Update HUD (display rounding only)
   hudTime.textContent = `${t.toFixed(2)} s`;
   hudHeight.textContent = `${yMeters.toFixed(2)} m`;
   hudDistance.textContent = `${xMeters.toFixed(2)} m`;
-  hudSpeed.textContent = `${speed.toFixed(2)} m/s`;
+  hudSpeed.textContent = `${pt.speed.toFixed(2)} m/s`;
 
   // Add trail point
   const lastPoint = simState.currentTrail[simState.currentTrail.length - 1];
@@ -878,7 +910,7 @@ Events.on(engine, "beforeUpdate", () => {
 
 // ==========================================
 // CUSTOM CANVAS OVERLAY RENDER
-// (Coordinate Grid, Elevation Tower, Target, Glowing Trails)
+// (Coordinate Grid, Elevation Tower, Target, Glowing Trails, Realistic Projectile)
 // ==========================================
 Events.on(render, "afterRender", () => {
   const ctx = render.context;
@@ -886,7 +918,7 @@ Events.on(render, "afterRender", () => {
 
   ctx.save();
 
-  // 1. DRAW METRIC COORDINATE GRID
+  // 1. DRAW METRIC COORDINATE GRID (includes landscape background)
   drawCoordinateGrid(ctx);
 
   // 2. DRAW TARGET (if enabled)
@@ -902,82 +934,221 @@ Events.on(render, "afterRender", () => {
   // 4. DRAW ACTIVE TRAJECTORY TRAIL
   drawActiveTrail(ctx);
 
-  // 5. DRAW VELOCITY VECTORS
+  // 5. DRAW REALISTIC PROJECTILE
+  if (projectile && (simState.isRunning || simState.flightTime > 0)) {
+    drawRealisticProjectile(ctx, simState.currentX, simState.currentY);
+  }
+
+  // 6. DRAW VELOCITY VECTORS
   if (projectile && simState.isRunning && simState.showVectors) {
     drawVelocityVectors(ctx, simState.currentX, simState.currentY);
   }
 
-  // 6. DRAW CANNON ACCENTS & ELEVATION PEDESTAL
+  // 7. DRAW CANNON ACCENTS & ELEVATION PEDESTAL
   drawCannonAccent(ctx);
 
   ctx.restore();
 });
 
+function roundRectPolyfill(ctx, x, y, width, height, radius) {
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, width, height, radius);
+    return;
+  }
+  const r = Array.isArray(radius) ? radius : [radius, radius, radius, radius];
+  ctx.beginPath();
+  ctx.moveTo(x + r[0], y);
+  ctx.lineTo(x + width - r[1], y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r[1]);
+  ctx.lineTo(x + width, y + height - r[2]);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r[2], y + height);
+  ctx.lineTo(x + r[3], y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r[3]);
+  ctx.lineTo(x, y + r[0]);
+  ctx.quadraticCurveTo(x, y, x + r[0], y);
+  ctx.closePath();
+}
+
 function drawCoordinateGrid(ctx) {
-  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const isLight =
+    document.documentElement.getAttribute("data-theme") === "light" ||
+    document.body.classList.contains("light-mode");
+  const canvasWidth = CANVAS_WIDTH;
+  const canvasHeight = CANVAS_HEIGHT;
+
+  // ========================================
+  // CARTESIAN COORDINATE GRAPH BACKGROUND
+  // ========================================
+  ctx.fillStyle = isLight ? "#FFFFFF" : "#080d18";
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+  // Subtle margin datum band strictly below the ground axis (y > GROUND_Y)
+  ctx.fillStyle = isLight ? "#F7F5FF" : "#0c1324";
+  ctx.fillRect(0, GROUND_Y, canvasWidth, canvasHeight - GROUND_Y);
+
+  const minorColor = isLight ? "rgba(139, 112, 214, 0.11)" : "rgba(56, 189, 248, 0.08)";
+  const mediumColor = isLight ? "rgba(139, 112, 214, 0.19)" : "rgba(56, 189, 248, 0.14)";
+  const majorColor = isLight ? "rgba(124, 96, 206, 0.34)" : "rgba(56, 189, 248, 0.28)";
+  const axisColor = isLight ? "#5E43AA" : "#38bdf8";
+  const labelTextColor = isLight ? "#242033" : "#93c5fd";
+  const pillBgColor = isLight ? "rgba(255, 255, 255, 0.96)" : "rgba(8, 14, 30, 0.95)";
+  const pillBorderColor = isLight ? "#D8CEF6" : "rgba(80, 160, 220, 0.45)";
+
+  const plotTop = 26;
+  const plotLeft = 24;
+  const plotRight = canvasWidth - 20;
+
+  // Vertical graph gridlines every 2.5m (minor), 5m (medium), 10m (major)
+  const minMetersX = -Math.floor((ORIGIN_X - plotLeft) / SCALE);
+  const maxMetersX = Math.floor((plotRight - ORIGIN_X) / SCALE);
+  for (let m = minMetersX * 2; m <= maxMetersX * 2; m++) {
+    const meters = m * 0.5;
+    // Draw at 2.5m increments (m divisible by 5 -> 2.5m)
+    if (m % 5 !== 0 || meters === 0) continue;
+    const x = ORIGIN_X + meters * SCALE;
+    const isMajor10 = Math.abs(meters % 10) < 0.001;
+    const isMedium5 = Math.abs(meters % 5) < 0.001;
+
+    ctx.beginPath();
+    ctx.strokeStyle = isMajor10 ? majorColor : isMedium5 ? mediumColor : minorColor;
+    ctx.lineWidth = isMajor10 ? 1.25 : 1;
+    ctx.moveTo(x, plotTop);
+    ctx.lineTo(x, GROUND_Y);
+    ctx.stroke();
+  }
+
+  // Horizontal graph gridlines every 2.5m (minor), 5m (medium), 10m (major)
+  const maxMetersY = Math.floor((GROUND_Y - plotTop) / SCALE);
+  for (let m = 1; m <= maxMetersY * 2; m++) {
+    const meters = m * 0.5;
+    if (m % 5 !== 0) continue;
+    const y = GROUND_Y - meters * SCALE;
+    if (y < plotTop) break;
+    const isMajor10 = Math.abs(meters % 10) < 0.001;
+    const isMedium5 = Math.abs(meters % 5) < 0.001;
+
+    ctx.beginPath();
+    ctx.strokeStyle = isMajor10 ? majorColor : isMedium5 ? mediumColor : minorColor;
+    ctx.lineWidth = isMajor10 ? 1.25 : 1;
+    ctx.moveTo(plotLeft, y);
+    ctx.lineTo(plotRight, y);
+    ctx.stroke();
+  }
+
+  // Subtle diagonal hatch texture strictly under ground line
+  ctx.save();
+  ctx.strokeStyle = isLight ? "rgba(139, 112, 214, 0.14)" : "rgba(56, 189, 248, 0.12)";
   ctx.lineWidth = 1;
-  ctx.strokeStyle = isLight ? "rgba(203, 213, 225, 0.75)" : "rgba(35, 49, 78, 0.4)";
-  ctx.fillStyle = isLight ? "#475569" : "#64748b";
-  ctx.font = "11px 'JetBrains Mono', monospace";
+  for (let hx = 10; hx < canvasWidth + 20; hx += 18) {
+    ctx.beginPath();
+    ctx.moveTo(hx, GROUND_Y + 1);
+    ctx.lineTo(hx - 10, GROUND_Y + 9);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Primary Cartesian Axes: Y-Axis (x = 0m) & X-Axis (y = 0m)
+  ctx.strokeStyle = axisColor;
+  ctx.lineWidth = 2.2;
+  // Vertical Y-axis
+  ctx.beginPath();
+  ctx.moveTo(ORIGIN_X, GROUND_Y + 6);
+  ctx.lineTo(ORIGIN_X, plotTop - 6);
+  ctx.stroke();
+  // Y-axis arrowhead
+  ctx.fillStyle = axisColor;
+  ctx.beginPath();
+  ctx.moveTo(ORIGIN_X, plotTop - 12);
+  ctx.lineTo(ORIGIN_X - 4.5, plotTop - 2);
+  ctx.lineTo(ORIGIN_X + 4.5, plotTop - 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Horizontal X-axis (ground line)
+  ctx.beginPath();
+  ctx.moveTo(plotLeft, GROUND_Y);
+  ctx.lineTo(plotRight + 6, GROUND_Y);
+  ctx.stroke();
+  // X-axis arrowhead
+  ctx.beginPath();
+  ctx.moveTo(plotRight + 12, GROUND_Y);
+  ctx.lineTo(plotRight + 2, GROUND_Y - 4.5);
+  ctx.lineTo(plotRight + 2, GROUND_Y + 4.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Axis Title Tags
+  ctx.font = "700 11px 'Inter', system-ui, sans-serif";
+  ctx.fillStyle = axisColor;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("y (m)", ORIGIN_X + 8, plotTop - 4);
+  ctx.textAlign = "right";
+  ctx.fillText("x (m)", plotRight, GROUND_Y - 12);
+
+  // X-axis Ticks & Meter Labels
+  ctx.font = "600 11px 'Inter', system-ui, sans-serif";
   ctx.textAlign = "center";
-
-  const maxMeters = Math.floor((CANVAS_WIDTH - ORIGIN_X) / SCALE);
-
-  for (let m = 0; m <= maxMeters; m += 5) {
+  ctx.textBaseline = "top";
+  for (let m = 0; m <= maxMetersX; m += 5) {
     const x = ORIGIN_X + m * SCALE;
     const isMajor = m % 10 === 0;
 
-    if (isMajor) {
-      // Full subtle height grid line
-      ctx.beginPath();
-      ctx.strokeStyle = isLight ? "rgba(203, 213, 225, 0.65)" : "rgba(42, 58, 92, 0.35)";
-      ctx.setLineDash([4, 4]);
-      ctx.moveTo(x, 40);
-      ctx.lineTo(x, GROUND_Y);
-      ctx.stroke();
-      ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.strokeStyle = axisColor;
+    ctx.lineWidth = isMajor ? 1.8 : 1.1;
+    ctx.moveTo(x, GROUND_Y - (isMajor ? 4 : 3));
+    ctx.lineTo(x, GROUND_Y + (isMajor ? 6 : 4));
+    ctx.stroke();
 
-      // Label at ground
-      ctx.fillStyle = isLight ? "#334155" : "#7987a5";
-      ctx.fillText(`${m}m`, x, GROUND_Y + 22);
-    } else {
-      // Sub-tick on ground line
+    if (isMajor) {
+      const label = `${m}m`;
+      const textWidth = ctx.measureText(label).width;
+      const labelY = GROUND_Y + 12;
+
+      ctx.fillStyle = pillBgColor;
+      ctx.strokeStyle = pillBorderColor;
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.strokeStyle = isLight ? "rgba(148, 163, 184, 0.8)" : "rgba(74, 96, 144, 0.6)";
-      ctx.moveTo(x, GROUND_Y - 5);
-      ctx.lineTo(x, GROUND_Y + 5);
+      roundRectPolyfill(ctx, x - textWidth / 2 - 6, labelY - 3, textWidth + 12, 20, 6);
+      ctx.fill();
       ctx.stroke();
+
+      ctx.fillStyle = labelTextColor;
+      ctx.fillText(label, x, labelY + 1);
     }
   }
 
-  // Horizontal altitude grid lines every 10m
-  for (let h = 10; h <= 40; h += 10) {
+  // Y-axis Ticks & Altitude Labels every 5m / 10m
+  for (let h = 5; h <= maxMetersY; h += 5) {
     const y = GROUND_Y - h * SCALE;
-    if (y < 40) continue;
+    if (y < plotTop + 8) break;
+    const isMajor = h % 10 === 0;
 
     ctx.beginPath();
-    ctx.strokeStyle = isLight ? "rgba(203, 213, 225, 0.5)" : "rgba(42, 58, 92, 0.25)";
-    ctx.setLineDash([3, 5]);
-    ctx.moveTo(ORIGIN_X - 20, y);
-    ctx.lineTo(CANVAS_WIDTH - 20, y);
+    ctx.strokeStyle = axisColor;
+    ctx.lineWidth = isMajor ? 1.8 : 1.1;
+    ctx.moveTo(ORIGIN_X - (isMajor ? 6 : 4), y);
+    ctx.lineTo(ORIGIN_X + (isMajor ? 4 : 2), y);
     ctx.stroke();
-    ctx.setLineDash([]);
 
-    ctx.fillStyle = isLight ? "#334155" : "#506080";
-    ctx.textAlign = "right";
-    ctx.fillText(`${h}m`, ORIGIN_X - 10, y + 4);
+    if (isMajor) {
+      const label = `${h}m`;
+      const textWidth = ctx.measureText(label).width;
+      ctx.fillStyle = pillBgColor;
+      ctx.strokeStyle = pillBorderColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      roundRectPolyfill(ctx, ORIGIN_X - textWidth - 20, y - 10, textWidth + 10, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = labelTextColor;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, ORIGIN_X - 15, y);
+    }
   }
-
-  // Ground Line Glowing Top Border
-  ctx.beginPath();
-  ctx.strokeStyle = isLight ? "#0284c7" : "#38bdf8";
-  ctx.shadowColor = isLight ? "rgba(2, 132, 199, 0.3)" : "#0284c7";
-  ctx.shadowBlur = isLight ? 4 : 8;
-  ctx.lineWidth = 2;
-  ctx.moveTo(0, GROUND_Y);
-  ctx.lineTo(CANVAS_WIDTH, GROUND_Y);
-  ctx.stroke();
-  ctx.shadowBlur = 0;
 }
 
 function drawTarget(ctx) {
@@ -1068,8 +1239,10 @@ function drawTarget(ctx) {
 
   // 7. Metric Target Distance Text Floating Above Target
   ctx.save();
-  ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#fbbf24";
+  ctx.font = "700 11px 'Inter', system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = (document.documentElement.getAttribute("data-theme") === "light" || document.body.classList.contains("light-mode"))
+    ? "#B45309"
+    : "#fbbf24";
   ctx.textAlign = "center";
   ctx.fillText(`${simState.targetDistance.toFixed(1)}m`, targetX, targetY - 40);
   ctx.restore();
@@ -1103,13 +1276,16 @@ function drawGhostTrails(ctx) {
 function drawActiveTrail(ctx) {
   const points = simState.currentTrail;
   if (points.length < 2) return;
+  const isLight =
+    document.documentElement.getAttribute("data-theme") === "light" ||
+    document.body.classList.contains("light-mode");
 
-  // Glowing Outer Stroke
+  // Outer trajectory halo
   ctx.beginPath();
-  ctx.strokeStyle = "rgba(255, 71, 87, 0.45)";
-  ctx.lineWidth = 6;
-  ctx.shadowColor = "#ff4757";
-  ctx.shadowBlur = 12;
+  ctx.strokeStyle = isLight ? "rgba(124, 58, 237, 0.22)" : "rgba(255, 71, 87, 0.45)";
+  ctx.lineWidth = isLight ? 5 : 6;
+  ctx.shadowColor = isLight ? "rgba(124, 58, 237, 0.3)" : "#ff4757";
+  ctx.shadowBlur = isLight ? 6 : 12;
   ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i++) {
     ctx.lineTo(points[i].x, points[i].y);
@@ -1119,7 +1295,7 @@ function drawActiveTrail(ctx) {
 
   // Solid Inner Path
   ctx.beginPath();
-  ctx.strokeStyle = "#ffbe76";
+  ctx.strokeStyle = isLight ? "#6D28D9" : "#ffbe76";
   ctx.lineWidth = 2.5;
   ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i++) {
@@ -1147,7 +1323,7 @@ function drawVelocityVectors(ctx, px, py) {
   ctx.strokeStyle = "rgba(6, 182, 212, 0.5)";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(px + 14, py - 26, 82, 20, 4);
+  roundRectPolyfill(ctx, px + 14, py - 26, 82, 20, 4);
   ctx.fill();
   ctx.stroke();
 
@@ -1184,20 +1360,23 @@ function drawArrow(ctx, fromX, fromY, toX, toY, color, width) {
 }
 
 function drawCannonAccent(ctx) {
+  const isLight =
+    document.documentElement.getAttribute("data-theme") === "light" ||
+    document.body.classList.contains("light-mode");
   const h0 = Number(heightSlider.value);
   const pivotY = GROUND_Y - h0 * SCALE;
 
   // Draw Elevation Tower / Pedestal if elevated
   if (h0 > 0.05) {
-    const towerLeft = ORIGIN_X - 22;
-    const towerRight = ORIGIN_X + 18;
-    const towerTop = pivotY + 16;
+    const towerLeft = ORIGIN_X - 24;
+    const towerRight = ORIGIN_X + 20;
+    const towerTop = pivotY + 14;
     const towerBottom = GROUND_Y;
 
-    // Metal Truss Tower Pillars
-    ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 2;
+    // Steel Truss Tower Pillars
+    ctx.fillStyle = isLight ? "#475569" : "#1e293b";
+    ctx.strokeStyle = isLight ? "#334155" : "#475569";
+    ctx.lineWidth = 1.8;
 
     ctx.fillRect(towerLeft, towerTop, 6, towerBottom - towerTop);
     ctx.strokeRect(towerLeft, towerTop, 6, towerBottom - towerTop);
@@ -1207,10 +1386,10 @@ function drawCannonAccent(ctx) {
 
     // Cross Braces (X-patterns)
     ctx.beginPath();
-    ctx.strokeStyle = "rgba(100, 116, 139, 0.6)";
+    ctx.strokeStyle = isLight ? "rgba(71, 85, 105, 0.55)" : "rgba(100, 116, 139, 0.6)";
     ctx.lineWidth = 1.5;
     const step = 24;
-    for (let y = towerTop + 10; y < towerBottom; y += step) {
+    for (let y = towerTop + 8; y < towerBottom; y += step) {
       const nextY = Math.min(y + step, towerBottom);
       ctx.moveTo(towerLeft + 3, y);
       ctx.lineTo(towerRight - 3, nextY);
@@ -1221,40 +1400,326 @@ function drawCannonAccent(ctx) {
 
     // Top Platform Stage
     ctx.fillStyle = "#334155";
-    ctx.strokeStyle = "#fbbf24";
+    ctx.strokeStyle = "#d97706";
     ctx.lineWidth = 2;
-    ctx.fillRect(towerLeft - 6, towerTop - 4, (towerRight - towerLeft) + 12, 6);
-    ctx.strokeRect(towerLeft - 6, towerTop - 4, (towerRight - towerLeft) + 12, 6);
+    ctx.fillRect(towerLeft - 8, towerTop - 5, (towerRight - towerLeft) + 16, 7);
+    ctx.strokeRect(towerLeft - 8, towerTop - 5, (towerRight - towerLeft) + 16, 7);
 
     // Height Marker Tag
-    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 1;
+    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.95)" : "rgba(15, 23, 42, 0.9)";
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(ORIGIN_X - 70, pivotY - 4, 44, 18, 4);
+    roundRectPolyfill(ctx, ORIGIN_X - 72, pivotY - 5, 44, 18, 5);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#fbbf24";
-    ctx.font = "9.5px 'JetBrains Mono', monospace";
+    ctx.fillStyle = isLight ? "#92400E" : "#fbbf24";
+    ctx.font = "700 10px 'Inter', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`${h0.toFixed(1)}m`, ORIGIN_X - 48, pivotY + 9);
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${h0.toFixed(1)}m`, ORIGIN_X - 50, pivotY + 4);
   }
 
-  // Glowing Cannon Pivot Hub
-  ctx.beginPath();
-  ctx.arc(ORIGIN_X, pivotY, 8, 0, Math.PI * 2);
-  ctx.fillStyle = "#8b5cf6";
-  ctx.shadowColor = "#8b5cf6";
-  ctx.shadowBlur = 10;
-  ctx.fill();
-  ctx.shadowBlur = 0;
+  // Artillery Barrel & Breech (drawn cleanly in barrel coordinate space)
+  const angleDeg = Number(angleSlider.value);
+  const rad = (angleDeg * Math.PI) / 180;
+  const barrelLen = 78;
+  const barrelEndX = ORIGIN_X + barrelLen * Math.cos(rad);
+  const barrelEndY = pivotY - barrelLen * Math.sin(rad);
 
-  // Origin Ground Marker
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "10px 'JetBrains Mono', monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("x=0m", ORIGIN_X, GROUND_Y + 36);
+  ctx.save();
+  ctx.translate(ORIGIN_X, pivotY);
+  ctx.rotate(-rad);
+
+  // Drop shadow beneath barrel
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 23, 42, 0.35)";
+  ctx.shadowBlur = 7;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 4;
+
+  // Metallic 3D cylindrical gradient across barrel vertical diameter
+  const cylGrad = ctx.createLinearGradient(0, -13, 0, 13);
+  cylGrad.addColorStop(0, "#1e293b");
+  cylGrad.addColorStop(0.28, "#64748b");
+  cylGrad.addColorStop(0.45, "#94a3b8");
+  cylGrad.addColorStop(0.7, "#334155");
+  cylGrad.addColorStop(1, "#0f172a");
+
+  // Rear cascabel knob + breech collar
+  ctx.fillStyle = cylGrad;
+  ctx.beginPath();
+  ctx.arc(-20, 0, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Tapered artillery cannon tube (breech r=11.5 -> neck r=7 -> muzzle swell r=9.5)
+  ctx.beginPath();
+  ctx.moveTo(-14, -11.5);
+  ctx.lineTo(14, -10.5);
+  ctx.lineTo(66, -7);
+  ctx.lineTo(72, -9.5);
+  ctx.lineTo(78, -9.5);
+  ctx.lineTo(78, 9.5);
+  ctx.lineTo(72, 9.5);
+  ctx.lineTo(66, 7);
+  ctx.lineTo(14, 10.5);
+  ctx.lineTo(-14, 11.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Barrel crisp metallic outline
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-14, -11.5);
+  ctx.lineTo(14, -10.5);
+  ctx.lineTo(66, -7);
+  ctx.lineTo(72, -9.5);
+  ctx.lineTo(78, -9.5);
+  ctx.lineTo(78, 9.5);
+  ctx.lineTo(72, 9.5);
+  ctx.lineTo(66, 7);
+  ctx.lineTo(14, 10.5);
+  ctx.lineTo(-14, 11.5);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Brass reinforcing rings (breech astragal, mid reinforce, muzzle chase ring)
+  const ringGrad = ctx.createLinearGradient(0, -12, 0, 12);
+  ringGrad.addColorStop(0, "#78350f");
+  ringGrad.addColorStop(0.35, "#fbbf24");
+  ringGrad.addColorStop(0.75, "#b45309");
+  ringGrad.addColorStop(1, "#451a03");
+
+  const bands = [
+    { x: -12, w: 4, h: 24 },
+    { x: 14, w: 3.5, h: 21 },
+    { x: 42, w: 3, h: 17 },
+    { x: 69, w: 3, h: 19 }
+  ];
+  bands.forEach((b) => {
+    ctx.fillStyle = ringGrad;
+    ctx.fillRect(b.x, -b.h / 2, b.w, b.h);
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(b.x, -b.h / 2, b.w, b.h);
+  });
+
+  // Dark recessed muzzle bore lip at barrel tip
+  ctx.fillStyle = "#020617";
+  ctx.beginPath();
+  ctx.ellipse(77.5, 0, 2.2, 6.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  // Muzzle flash & smoke puff when firing
+  if (simState.isRunning && simState.flightTime < 0.12) {
+    const flashRadius = 16 + Math.random() * 10;
+    const flashGrad = ctx.createRadialGradient(barrelEndX, barrelEndY, 0, barrelEndX, barrelEndY, flashRadius);
+    flashGrad.addColorStop(0, "rgba(255, 251, 235, 0.95)");
+    flashGrad.addColorStop(0.35, "rgba(251, 191, 36, 0.7)");
+    flashGrad.addColorStop(0.7, "rgba(239, 68, 68, 0.35)");
+    flashGrad.addColorStop(1, "rgba(239, 68, 68, 0)");
+    ctx.fillStyle = flashGrad;
+    ctx.beginPath();
+    ctx.arc(barrelEndX, barrelEndY, flashRadius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Wooden & Iron Naval/Field Artillery Carriage + Spoked Wheel
+  const baseBottomY = h0 > 0.05 ? pivotY + 14 : GROUND_Y;
+  const wheelRadius = 15;
+  const wheelX = ORIGIN_X - 4;
+  const wheelY = baseBottomY - wheelRadius;
+
+  // Carriage wooden trail cheek resting from pivot trunnion back to base
+  ctx.save();
+  const woodGrad = ctx.createLinearGradient(ORIGIN_X - 32, pivotY - 4, ORIGIN_X + 12, baseBottomY);
+  woodGrad.addColorStop(0, "#92400e");
+  woodGrad.addColorStop(0.5, "#78350f");
+  woodGrad.addColorStop(1, "#451a03");
+
+  ctx.fillStyle = woodGrad;
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(ORIGIN_X - 10, pivotY - 7);
+  ctx.lineTo(ORIGIN_X + 10, pivotY - 4);
+  ctx.lineTo(ORIGIN_X + 8, baseBottomY - 2);
+  ctx.lineTo(ORIGIN_X - 32, baseBottomY - 2);
+  ctx.lineTo(ORIGIN_X - 34, baseBottomY - 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Trunnion brass bracket around pivot (x=ORIGIN_X, y=pivotY)
+  ctx.beginPath();
+  ctx.arc(ORIGIN_X, pivotY, 6.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#d97706";
+  ctx.fill();
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Spoked Carriage Wheel
+  // Wooden spokes (8)
+  ctx.strokeStyle = "#78350f";
+  ctx.lineWidth = 2.6;
+  for (let s = 0; s < 8; s++) {
+    const a = (s * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(wheelX, wheelY);
+    ctx.lineTo(wheelX + Math.cos(a) * (wheelRadius - 2), wheelY + Math.sin(a) * (wheelRadius - 2));
+    ctx.stroke();
+  }
+  // Wooden felloe ring + outer iron tire
+  ctx.beginPath();
+  ctx.arc(wheelX, wheelY, wheelRadius - 1, 0, Math.PI * 2);
+  ctx.strokeStyle = "#92400e";
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(wheelX, wheelY, wheelRadius, 0, Math.PI * 2);
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Brass axle hub
+  ctx.beginPath();
+  ctx.arc(wheelX, wheelY, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#f59e0b";
+  ctx.fill();
+  ctx.strokeStyle = "#451a03";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+
+  // Origin indicator sits cleanly inside the X-axis 0m pill
+}
+
+function drawRealisticProjectile(ctx, px, py) {
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const radius = PROJECTILE_RADIUS;
+
+  ctx.save();
+
+  // Motion blur trail effect
+  if (simState.currentVx !== undefined && simState.currentVy !== undefined) {
+    const speed = Math.hypot(simState.currentVx, simState.currentVy);
+    if (speed > 15) {
+      const blurLength = Math.min(40, speed * 1.2);
+      const angle = Math.atan2(-simState.currentVy, simState.currentVx);
+      
+      const blurGrad = ctx.createLinearGradient(
+        px, py,
+        px - Math.cos(angle) * blurLength, py + Math.sin(angle) * blurLength
+      );
+      blurGrad.addColorStop(0, "rgba(255, 100, 80, 0.4)");
+      blurGrad.addColorStop(0.5, "rgba(255, 150, 60, 0.2)");
+      blurGrad.addColorStop(1, "rgba(255, 200, 40, 0)");
+      
+      ctx.fillStyle = blurGrad;
+      ctx.beginPath();
+      ctx.ellipse(px - Math.cos(angle) * blurLength * 0.5, py + Math.sin(angle) * blurLength * 0.5, 
+                  blurLength * 0.5, radius * 1.5, angle, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Main projectile body - metallic sphere with gradient
+  const sphereGrad = ctx.createRadialGradient(
+    px - radius * 0.3, py - radius * 0.3, radius * 0.1,
+    px, py, radius
+  );
+  if (isLight) {
+    sphereGrad.addColorStop(0, "#fff0d0");
+    sphereGrad.addColorStop(0.2, "#ffcc80");
+    sphereGrad.addColorStop(0.4, "#ff9900");
+    sphereGrad.addColorStop(0.7, "#cc6600");
+    sphereGrad.addColorStop(1, "#883300");
+  } else {
+    sphereGrad.addColorStop(0, "#ffd080");
+    sphereGrad.addColorStop(0.2, "#ffaa40");
+    sphereGrad.addColorStop(0.4, "#ff7700");
+    sphereGrad.addColorStop(0.7, "#cc4400");
+    sphereGrad.addColorStop(1, "#882200");
+  }
+
+  ctx.fillStyle = sphereGrad;
+  ctx.beginPath();
+  ctx.arc(px, py, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Specular highlight
+  const highlightGrad = ctx.createRadialGradient(
+    px - radius * 0.4, py - radius * 0.4, 2,
+    px - radius * 0.2, py - radius * 0.2, radius * 0.5
+  );
+  highlightGrad.addColorStop(0, "rgba(255,255,255,0.95)");
+  highlightGrad.addColorStop(0.4, "rgba(255,255,255,0.4)");
+  highlightGrad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = highlightGrad;
+  ctx.beginPath();
+  ctx.arc(px, py, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Secondary reflection (environment)
+  const reflectGrad = ctx.createRadialGradient(
+    px + radius * 0.3, py + radius * 0.3, 1,
+    px + radius * 0.2, py + radius * 0.2, radius * 0.4
+  );
+  reflectGrad.addColorStop(0, "rgba(100,200,255,0.3)");
+  reflectGrad.addColorStop(1, "rgba(100,200,255,0)");
+  ctx.fillStyle = reflectGrad;
+  ctx.beginPath();
+  ctx.arc(px, py, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Metallic rim
+  ctx.strokeStyle = isLight ? "#b8860b" : "#daa520";
+  ctx.lineWidth = 1.5;
+  ctx.shadowColor = "rgba(0,0,0,0.5)";
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetX = 1;
+  ctx.shadowOffsetY = 2;
+  ctx.beginPath();
+  ctx.arc(px, py, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+
+  // Drop shadow on ground (when low)
+  const heightAboveGround = GROUND_Y - py - radius;
+  if (heightAboveGround < 100) {
+    const shadowAlpha = Math.max(0, 0.4 * (1 - heightAboveGround / 100));
+    const shadowRadius = radius * (0.8 + 0.4 * (1 - heightAboveGround / 100));
+    
+    const shadowGrad = ctx.createRadialGradient(px, GROUND_Y - 2, 0, px, GROUND_Y - 2, shadowRadius);
+    shadowGrad.addColorStop(0, `rgba(0,0,0,${shadowAlpha * 0.5})`);
+    shadowGrad.addColorStop(1, "rgba(0,0,0,0)");
+    
+    ctx.fillStyle = shadowGrad;
+    ctx.beginPath();
+    ctx.ellipse(px, GROUND_Y - 2, shadowRadius, radius * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Band/markings on projectile (like a cannonball)
+  ctx.strokeStyle = isLight ? "rgba(120,80,20,0.6)" : "rgba(180,140,40,0.4)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(px, py, radius * 0.6, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 // ==========================================
@@ -1275,12 +1740,12 @@ const ALL_BADGES = [
   { id: "badge-target-hit", name: "Bullseye Sniper", desc: "Score a direct hit on the target in Target Challenge Mode." },
   { id: "badge-ch-compl", name: "Complementary Angle Ace", desc: "Verify complementary angle theorem with equivalent horizontal range." },
   { id: "badge-ch-moon", name: "Stratospheric Apex", desc: "Fire high-altitude trajectories reaching apex H ≥ 40m." },
-  
+
   // Optical Fibre NA Mastery (Exp 2)
   { id: "badge-of-spot-match", name: "Spot Match Master", desc: "Match diverging laser spot precisely on 2.0 cm concentric target ring." },
   { id: "badge-of-rapid-calib", name: "Laser Calibration Virtuoso", desc: "Complete the 40s rapid 3-point calibration run in Optical Lab." },
   { id: "badge-of-multi-sweep", name: "NA Invariance Champion", desc: "Record readings across 3 distance zones proving Numerical Aperture invariance." },
-  
+
   // Colour Sensor Mastery (Exp 3)
   { id: "badge-cs-tristimulus", name: "Tristimulus Virtuoso", desc: "Calibrate White Balance and verify primary RGB spectral filters." },
   { id: "badge-cs-mystery-detective", name: "Spectroscopic Detective", desc: "Identify unknown chemical pigment by analyzing spectral frequency peaks." },
@@ -1385,7 +1850,7 @@ function saveStoredUserProfile(profileData) {
     console.warn("Error saving profile to localStorage", e);
   }
   // Asynchronously sync with Express backend
-  api.saveProfile(getActiveUserId(), profileData).catch(() => {});
+  api.saveProfile(getActiveUserId(), profileData).catch(() => { });
 
   // Asynchronously sync with Firestore users/{uid}
   if (auth.currentUser) {
@@ -1418,6 +1883,11 @@ function saveStoredUserProfile(profileData) {
           interests: profileData.interests || "",
           bio: profileData.bio || ""
         }
+      });
+
+      syncLeaderboardProfile({
+        displayName: profileData.name || auth.currentUser.displayName || (auth.currentUser.email ? auth.currentUser.email.split("@")[0] : "PhysiX Scholar"),
+        photoURL: auth.currentUser.photoURL || null
       });
     } catch (e) {
       console.warn("[Firestore] saveStoredUserProfile sync notice:", e);
@@ -1550,7 +2020,7 @@ async function unlockBadge(badgeId, badgeTitle, persistToStorage = true) {
     }
 
     // 4. Sync with Express backend
-    api.unlockBadge(userId, badgeId).catch(() => {});
+    api.unlockBadge(userId, badgeId).catch(() => { });
 
     // 5. Notify user and refresh UI
     console.log(`%c[Badge] ✓ Badge eligibility result: Unlocked "${badgeTitle}" (${badgeId})`, "color: #10b981; font-weight: bold;");
@@ -1603,6 +2073,205 @@ function getStoredBonusXp() {
 function saveStoredBonusXp(xp) {
   localStorage.setItem("physix_user_bonus_xp", String(xp));
 }
+
+// ==========================================
+// ONE-TIME XP REWARDS (awarded exactly once per milestone)
+// ==========================================
+const ONE_TIME_REWARD_STORAGE_KEY = "physix_onetime_rewards";
+const inFlightMilestones = new Set();
+
+const ALL_EXPERIMENT_IDS = [
+  "projectile", "optical", "colour-sensor", "hall-effect", "diffraction", "sandbox",
+  "diode", "pof-attenuation", "planck", "laser-divergence", "ultrasonic-sensor",
+  "wedge-film", "newtons-rings", "rtd-sensor"
+];
+
+function canonicalizeCompletedExpId(expId) {
+  const raw = String(expId || "").trim().toLowerCase();
+  if (!raw) return "";
+  if (raw === "rtd-sensor" || raw === "rtd" || raw === "rtd-sensors" || raw === "pt100") return "rtd-sensor";
+  if (raw === "newtons-rings" || raw === "newton" || raw === "newtons-ring" || raw === "newton-rings") return "newtons-rings";
+  if (raw === "wedge-film" || raw === "wedge" || raw === "wedge-shaped-film" || raw === "thin-film-wedge") return "wedge-film";
+  if (raw === "ultrasonic-sensor" || raw === "ultrasonic" || raw === "udm" || raw === "ultrasonic-distance") return "ultrasonic-sensor";
+  if (raw === "laser-divergence" || raw === "laser" || raw === "laser-beam-divergence") return "laser-divergence";
+  if (raw === "planck" || raw === "plancks-constant" || raw === "planck-constant") return "planck";
+  if (raw === "pof-attenuation" || raw === "optical-attenuation" || raw === "pof") return "pof-attenuation";
+  if (raw === "diode" || raw === "diode-vi" || raw === "pn-junction") return "diode";
+  if (raw === "diffraction" || raw === "diffraction-grating") return "diffraction";
+  if (raw === "optical" || raw === "optical-fibre") return "optical";
+  if (raw === "colour-sensor" || raw === "color-sensor") return "colour-sensor";
+  if (raw === "hall-effect" || raw === "hall") return "hall-effect";
+  if (raw === "sandbox" || raw === "physics-sandbox") return "sandbox";
+  return raw;
+}
+
+function getOneTimeRewardStorageKey(uid = getActiveUserId()) {
+  return uid && uid !== "guest" ? `${ONE_TIME_REWARD_STORAGE_KEY}_${uid}` : ONE_TIME_REWARD_STORAGE_KEY;
+}
+
+function getCompletedExperimentsStorageKey(uid = getActiveUserId()) {
+  return uid && uid !== "guest" ? `physix_completed_experiments_${uid}` : "physix_completed_experiments";
+}
+
+function getStoredOneTimeRewards(uid = getActiveUserId()) {
+  try {
+    const saved = localStorage.getItem(getOneTimeRewardStorageKey(uid));
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch (e) { console.warn("Error reading one-time rewards", e); }
+  return {};
+}
+
+function saveStoredOneTimeRewards(map, uid = getActiveUserId()) {
+  try {
+    localStorage.setItem(getOneTimeRewardStorageKey(uid), JSON.stringify(map || {}));
+  } catch (e) { console.warn("Error saving one-time rewards", e); }
+}
+
+function hasOneTimeReward(key, uid = getActiveUserId()) {
+  if (getStoredOneTimeRewards(uid)[key]) return true;
+  if (activeAuthoritativeCompletedChallenges.includes(`milestone.${key}`)) return true;
+  return false;
+}
+
+function markOneTimeReward(key, uid = getActiveUserId()) {
+  const map = getStoredOneTimeRewards(uid);
+  map[key] = true;
+  map[`${key}_at`] = Date.now();
+  saveStoredOneTimeRewards(map, uid);
+  return map;
+}
+
+async function persistOneTimeRewardsToCloud(map) {
+  const user = auth.currentUser;
+  if (!user || !canPerformCloudOperation()) return;
+  try {
+    await setDoc(doc(db, "users", user.uid), { oneTimeRewards: map }, { merge: true }).catch(() => { });
+  } catch (e) { }
+}
+
+export async function awardOneTimeXp(key, xp, reason) {
+  if (!key) return false;
+  const uid = getActiveUserId();
+  if (inFlightMilestones.has(`${uid}:${key}`) || hasOneTimeReward(key, uid)) return false;
+
+  const numXp = Math.max(0, Number(xp) || 0);
+  inFlightMilestones.add(`${uid}:${key}`);
+  const map = markOneTimeReward(key, uid);
+
+  try {
+    const user = auth.currentUser;
+    if (user && isUserAuthenticated()) {
+      if (!canPerformCloudOperation()) {
+        if (numXp > 0) {
+          activeAuthoritativeXp = (activeAuthoritativeXp !== null ? activeAuthoritativeXp : getAuthoritativeUserXp(user.uid)) + numXp;
+          showChallengeGraffiti(reason, numXp);
+          showToast(`+${numXp} XP (Offline Session): ${reason}!`);
+          loadUserProfile();
+        }
+        return true;
+      }
+
+      const challengeId = `milestone.${key}`;
+      const prevXp = getAuthoritativeUserXp(user.uid);
+      if (numXp > 0) {
+        setAuthoritativeUserXp(user.uid, prevXp + numXp);
+        loadUserProfile();
+      }
+
+      const res = await recordChallengeCompletionInFirestore(user.uid, challengeId, numXp);
+      if (res && res.alreadyCompleted) {
+        await persistOneTimeRewardsToCloud(map);
+        return false;
+      }
+
+      if (res && typeof res.totalXP === "number") {
+        setAuthoritativeUserXp(user.uid, res.totalXP);
+      }
+      if (res && Array.isArray(res.completedChallenges)) {
+        activeAuthoritativeCompletedChallenges = res.completedChallenges;
+      } else if (!activeAuthoritativeCompletedChallenges.includes(challengeId)) {
+        activeAuthoritativeCompletedChallenges.push(challengeId);
+      }
+
+      await persistOneTimeRewardsToCloud(map);
+
+      if (numXp > 0) {
+        syncLeaderboardXpEvent({
+          eventId: `milestone_${key}`,
+          eventType: "milestone",
+          xpDelta: numXp,
+          completedCount: getStoredCompletedExperiments(user.uid).length,
+          reason
+        });
+        showChallengeGraffiti(reason, numXp);
+        showToast(`+${numXp} XP Earned (First Time): ${reason}!`);
+      }
+      loadUserProfile();
+      return true;
+    }
+
+    // Guest mode one-time milestone award
+    if (numXp > 0) {
+      const guestXp = getStoredBonusXp() + numXp;
+      saveStoredBonusXp(guestXp);
+      showChallengeGraffiti(reason, numXp);
+      showToast(`+${numXp} XP (Guest First Time): ${reason}!`);
+      loadUserProfile();
+    }
+    return true;
+  } finally {
+    inFlightMilestones.delete(`${uid}:${key}`);
+  }
+}
+
+function getStoredCompletedExperiments(uid = getActiveUserId()) {
+  try {
+    const saved = localStorage.getItem(getCompletedExperimentsStorageKey(uid));
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed.map(canonicalizeCompletedExpId).filter(Boolean);
+    }
+  } catch (e) { console.warn("Error reading completed experiments", e); }
+  return [];
+}
+
+function saveStoredCompletedExperiments(list, uid = getActiveUserId()) {
+  try {
+    const normalized = Array.from(new Set((list || []).map(canonicalizeCompletedExpId).filter(Boolean)));
+    localStorage.setItem(getCompletedExperimentsStorageKey(uid), JSON.stringify(normalized));
+    if (auth.currentUser && uid && uid !== "guest" && canPerformCloudOperation()) {
+      setDoc(doc(db, "users", auth.currentUser.uid), { completedExperiments: normalized }, { merge: true }).catch(() => { });
+    }
+  } catch (e) { console.warn("Error saving completed experiments", e); }
+}
+
+function markExperimentCompleted(expId) {
+  const canonical = canonicalizeCompletedExpId(expId);
+  if (!canonical || !ALL_EXPERIMENT_IDS.includes(canonical)) return false;
+  const uid = getActiveUserId();
+  const list = getStoredCompletedExperiments(uid);
+  if (!list.includes(canonical)) {
+    list.push(canonical);
+    saveStoredCompletedExperiments(list, uid);
+    return true;
+  }
+  return false;
+}
+
+function areAllExperimentsCompleted() {
+  const completed = new Set(getStoredCompletedExperiments());
+  return ALL_EXPERIMENT_IDS.every((id) => completed.has(id));
+}
+
+async function maybeAwardAllExperimentsReward() {
+  if (hasOneTimeReward("allExperiments")) return;
+  if (!areAllExperimentsCompleted()) return;
+  await awardOneTimeXp("allExperiments", 2000, "All 14 Experiments Completed (First Time)");
+}
+
 
 let flatGroundLaunches = [];
 
@@ -1662,7 +2331,7 @@ function syncChallengeToLocalState(challengeId, persistToStorage = true) {
         if (!savedOf[ofKey]) savedOf[ofKey] = {};
         savedOf[ofKey].completed = true;
         localStorage.setItem("physix_of_challenges", JSON.stringify(savedOf));
-      } catch (e) {}
+      } catch (e) { }
     }
     if (opticalExperimentInstance && typeof opticalExperimentInstance.hydrateChallenges === "function") {
       opticalExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1678,7 +2347,7 @@ function syncChallengeToLocalState(challengeId, persistToStorage = true) {
         if (!savedCs[csKey]) savedCs[csKey] = {};
         savedCs[csKey].completed = true;
         localStorage.setItem("physix_cs_challenges", JSON.stringify(savedCs));
-      } catch (e) {}
+      } catch (e) { }
     }
     if (colourSensorExperimentInstance && typeof colourSensorExperimentInstance.hydrateChallenges === "function") {
       colourSensorExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1694,7 +2363,7 @@ function syncChallengeToLocalState(challengeId, persistToStorage = true) {
         if (!savedHall[hallKey]) savedHall[hallKey] = {};
         savedHall[hallKey].completed = true;
         localStorage.setItem("physix_hall_challenges", JSON.stringify(savedHall));
-      } catch (e) {}
+      } catch (e) { }
     }
     if (hallEffectExperimentInstance && typeof hallEffectExperimentInstance.hydrateChallenges === "function") {
       hallEffectExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1710,7 +2379,7 @@ function syncChallengeToLocalState(challengeId, persistToStorage = true) {
         if (!savedSb[sbKey]) savedSb[sbKey] = {};
         savedSb[sbKey].completed = true;
         localStorage.setItem("physix_sb_challenges", JSON.stringify(savedSb));
-      } catch (e) {}
+      } catch (e) { }
     }
     if (physicsSandboxExperimentInstance && typeof physicsSandboxExperimentInstance.hydrateChallenges === "function") {
       physicsSandboxExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1726,7 +2395,7 @@ function syncChallengeToLocalState(challengeId, persistToStorage = true) {
         if (!savedDg[dgKey]) savedDg[dgKey] = {};
         savedDg[dgKey].completed = true;
         localStorage.setItem("physix_dg_challenges", JSON.stringify(savedDg));
-      } catch (e) {}
+      } catch (e) { }
     }
     if (diffractionExperimentInstance && typeof diffractionExperimentInstance.hydrateChallenges === "function") {
       diffractionExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1742,7 +2411,7 @@ function syncChallengeToLocalState(challengeId, persistToStorage = true) {
         if (!savedDiode[diodeKey]) savedDiode[diodeKey] = {};
         savedDiode[diodeKey].completed = true;
         localStorage.setItem("physix_diode_challenges", JSON.stringify(savedDiode));
-      } catch (e) {}
+      } catch (e) { }
     }
     if (diodeExperimentInstance && typeof diodeExperimentInstance.hydrateChallenges === "function") {
       diodeExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1758,7 +2427,7 @@ function syncChallengeToLocalState(challengeId, persistToStorage = true) {
         if (!savedPlanck[planckKey]) savedPlanck[planckKey] = {};
         savedPlanck[planckKey].completed = true;
         localStorage.setItem("physix_planck_challenges", JSON.stringify(savedPlanck));
-      } catch (e) {}
+      } catch (e) { }
     }
     if (planckExperimentInstance && typeof planckExperimentInstance.hydrateChallenges === "function") {
       planckExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1787,12 +2456,12 @@ export async function completeChallengeAuthoritatively({ challengeId, xp, badgeI
     // Do NOT write to Firestore, do NOT sync to API, do NOT persist to permanent localStorage.
     if (!canPerformCloudOperation()) {
       console.log(`[Challenge] Offline completion of ${challengeId} (+${numXp} XP) — in-memory session only`);
-      
+
       activeAuthoritativeCompletedChallenges = Array.from(new Set([...activeAuthoritativeCompletedChallenges, challengeId]));
       if (typeof activeAuthoritativeXp === "number") {
         activeAuthoritativeXp += numXp;
       }
-      
+
       // Update in-memory state of active experiment simulators without writing to localStorage
       syncChallengeToLocalState(challengeId, false);
 
@@ -1827,14 +2496,22 @@ export async function completeChallengeAuthoritatively({ challengeId, xp, badgeI
         if (res && Array.isArray(res.completedChallenges)) {
           activeAuthoritativeCompletedChallenges = res.completedChallenges;
         }
+        if (numXp > 0) {
+          syncLeaderboardXpEvent({
+            eventId: `ch_${challengeId}`,
+            eventType: "challenge",
+            xpDelta: numXp,
+            reason: title || challengeId
+          });
+        }
       } catch (err) {
         console.error("[Challenge] Error recording completion in Firestore:", err);
       }
 
       // Sync with Express backend
-      api.addXp(user.uid, numXp, title || challengeId).catch(() => {});
+      api.addXp(user.uid, numXp, title || challengeId).catch(() => { });
       if (badgeId) {
-        api.unlockBadge(user.uid, badgeId).catch(() => {});
+        api.unlockBadge(user.uid, badgeId).catch(() => { });
       }
     } else {
       // Unauthenticated guest mode
@@ -1844,6 +2521,10 @@ export async function completeChallengeAuthoritatively({ challengeId, xp, badgeI
 
     // Synchronize to local state across all experiments
     syncChallengeToLocalState(challengeId);
+    if (challengeId.includes(".")) {
+      markExperimentCompleted(challengeId.split(".")[0]);
+      maybeAwardAllExperimentsReward().catch(() => { });
+    }
 
     // Celebratory feedback
     showChallengeGraffiti(title || "Laboratory Challenge Completed", numXp);
@@ -1905,7 +2586,7 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
       savedOf.multiSweep.completed = true;
     }
     localStorage.setItem("physix_of_challenges", JSON.stringify(savedOf));
-  } catch (e) {}
+  } catch (e) { }
 
   if (opticalExperimentInstance && typeof opticalExperimentInstance.hydrateChallenges === "function") {
     opticalExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1927,7 +2608,7 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
       savedCs.distanceSweep.completed = true;
     }
     localStorage.setItem("physix_cs_challenges", JSON.stringify(savedCs));
-  } catch (e) {}
+  } catch (e) { }
 
   if (colourSensorExperimentInstance && typeof colourSensorExperimentInstance.hydrateChallenges === "function") {
     colourSensorExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1949,7 +2630,7 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
       savedHall.mobilityExtraction.completed = true;
     }
     localStorage.setItem("physix_hall_challenges", JSON.stringify(savedHall));
-  } catch (e) {}
+  } catch (e) { }
 
   if (hallEffectExperimentInstance && typeof hallEffectExperimentInstance.hydrateChallenges === "function") {
     hallEffectExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1971,7 +2652,7 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
       savedSb.zerog.completed = true;
     }
     localStorage.setItem("physix_sb_challenges", JSON.stringify(savedSb));
-  } catch (e) {}
+  } catch (e) { }
 
   if (physicsSandboxExperimentInstance && typeof physicsSandboxExperimentInstance.hydrateChallenges === "function") {
     physicsSandboxExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -1988,7 +2669,7 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
       }
     });
     localStorage.setItem("physix_dg_challenges", JSON.stringify(savedDg));
-  } catch (e) {}
+  } catch (e) { }
 
   if (diffractionExperimentInstance && typeof diffractionExperimentInstance.hydrateChallenges === "function") {
     diffractionExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -2005,7 +2686,7 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
       }
     });
     localStorage.setItem("physix_diode_challenges", JSON.stringify(savedDiode));
-  } catch (e) {}
+  } catch (e) { }
 
   if (diodeExperimentInstance && typeof diodeExperimentInstance.hydrateChallenges === "function") {
     diodeExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -2022,7 +2703,7 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
       }
     });
     localStorage.setItem("physix_planck_challenges", JSON.stringify(savedPlanck));
-  } catch (e) {}
+  } catch (e) { }
 
   if (planckExperimentInstance && typeof planckExperimentInstance.hydrateChallenges === "function") {
     planckExperimentInstance.hydrateChallenges(activeAuthoritativeCompletedChallenges);
@@ -2056,13 +2737,18 @@ function addStudentXp(amount, reason) {
       if (res && typeof res.totalXP === "number") {
         setAuthoritativeUserXp(user.uid, res.totalXP);
         loadUserProfile();
+        syncLeaderboardXpEvent({
+          eventType: "activity",
+          xpDelta: numAmount,
+          reason
+        });
       }
     }).catch(err => {
       console.error("[Firestore] Failed to award XP in cloud:", err);
     });
 
     // Sync to Express backend
-    api.addXp(user.uid, numAmount, reason).catch(() => {});
+    api.addXp(user.uid, numAmount, reason).catch(() => { });
   } else {
     if (!canPerformCloudOperation()) {
       showChallengeGraffiti(reason || "Laboratory Challenge Completed", numAmount);
@@ -2181,7 +2867,7 @@ function checkFlightChallenges(flightData) {
   // Challenge 2: Complementary Angle Law (θ1 + θ2 = 90° on flat ground h0 = 0 -> equal range)
   if (!challenges.complementary?.completed && currentH0 <= 0.2) {
     const candidateLogs = [...flatGroundLaunches, ...getStoredObservations().filter(l => Number(l.h0) <= 0.2)];
-    
+
     const compMatch = candidateLogs.find(prev => {
       const pAngle = Number(prev.angle);
       const pV0 = Number(prev.v0);
@@ -2276,7 +2962,7 @@ function renderObservationsTable() {
         <td>${Number(obs.v0).toFixed(1)} m/s</td>
         <td>${Number(obs.angle).toFixed(1)}°</td>
         <td>${Number(obs.h0).toFixed(1)} m</td>
-        <td>${Number(obs.g).toFixed(1)} m/s² <span style="color:#64748b; font-size:11px;">(${obs.planet || 'Planet'})</span></td>
+        <td>${Number(obs.g).toFixed(2)} m/s² <span style="color:#64748b; font-size:11px;">(${obs.planet || 'Planet'})</span></td>
         <td>${Number(obs.airtime).toFixed(2)} s</td>
         <td style="color:#c4b5fd;">${Number(obs.apex).toFixed(2)} m</td>
         <td style="color:#67e8f9; font-weight:700;">${Number(obs.range).toFixed(2)} m</td>
@@ -2325,26 +3011,17 @@ function recordCurrentObservation() {
   const h0 = Number(heightSlider.value);
   const g = Number(gravitySlider.value);
 
-  let planet = "Earth";
-  if (Math.abs(g - 1.6) < 0.1) planet = "Moon";
-  else if (Math.abs(g - 3.7) < 0.1) planet = "Mars";
-  else if (Math.abs(g - 9.8) < 0.1) planet = "Earth";
-  else if (Math.abs(g - 24.8) < 0.1) planet = "Jupiter";
+  const planet = resolvePlanetLabel(g);
+  const k = computeProjectileKinematics({ u: v0, thetaDeg: angle, g, h0, hf: 0 });
+  if (!k.valid) {
+    showToast(k.reason || "Adjust gravity or launch parameters before recording observation.");
+    return;
+  }
 
-  // Analytical computation for real-time consistency
-  const rad = (angle * Math.PI) / 180;
-  const v0y = v0 * Math.sin(rad);
-  const v0x = v0 * Math.cos(rad);
-  const disc = v0y * v0y + 2 * Math.max(0.1, g) * h0;
-  const theoT = (v0y + Math.sqrt(Math.max(0, disc))) / Math.max(0.1, g);
-  const theoR = v0x * theoT;
-  const theoH = h0 + (v0y * v0y) / (2 * Math.max(0.1, g));
-  const theoVf = Math.sqrt(v0 * v0 + 2 * Math.max(0.1, g) * h0);
-
-  const rangeVal = lastRecordedFlightForAi ? lastRecordedFlightForAi.range : theoR;
-  const apexVal = lastRecordedFlightForAi ? lastRecordedFlightForAi.apex : theoH;
-  const airtimeVal = lastRecordedFlightForAi ? lastRecordedFlightForAi.airtime : theoT;
-  const impactVal = theoVf;
+  const rangeVal = k.range;
+  const apexVal = k.peakHeightAboveGround;
+  const airtimeVal = k.timeOfFlight;
+  const impactVal = k.impactSpeed;
 
   const now = new Date();
   const timeStr = now.toTimeString().split(" ")[0];
@@ -2370,7 +3047,7 @@ function recordCurrentObservation() {
 
   // Sync with Express backend if online
   if (canPerformCloudOperation()) {
-    api.addObservation(getActiveUserId(), obsEntry).catch(() => {});
+    api.addObservation(getActiveUserId(), obsEntry).catch(() => { });
   }
 
   // Sync to Firestore users/{uid}/experiments/projectile if online
@@ -2379,7 +3056,7 @@ function recordCurrentObservation() {
       experimentName: "2D Projectile Motion",
       completed: true,
       score: Number(rangeVal),
-      xpEarned: 15
+      xpEarned: 0
     }).then(res => {
       if (res && typeof res.totalXP === "number") {
         setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
@@ -2388,7 +3065,22 @@ function recordCurrentObservation() {
       if (res && res.experimentsPerformed >= 5) {
         unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
       }
-    }).catch(() => {});
+      syncLeaderboardExperimentCompletion("projectile");
+    }).catch(() => { });
+
+    // Track performed lab for All-14 milestone and award first observation reward once only
+    markExperimentCompleted("projectile");
+    maybeAwardAllExperimentsReward().catch(() => { });
+    if (!hasOneTimeReward("observation")) {
+      awardOneTimeXp("observation", 100, "First Observation Recorded").catch(() => { });
+    }
+  } else {
+    // Guest mode: always track performed lab + one-time first observation reward (local only)
+    markExperimentCompleted("projectile");
+    maybeAwardAllExperimentsReward().catch(() => { });
+    if (!hasOneTimeReward("observation")) {
+      awardOneTimeXp("observation", 100, "First Observation Recorded").catch(() => { });
+    }
   }
 
   renderObservationsTable();
@@ -2397,7 +3089,7 @@ function recordCurrentObservation() {
 
 function clearAllObservations() {
   saveStoredObservations([]);
-  api.clearObservations(getActiveUserId()).catch(() => {});
+  api.clearObservations(getActiveUserId()).catch(() => { });
   renderObservationsTable();
   showToast("All experimental observations cleared.");
 }
@@ -2418,7 +3110,7 @@ function exportProjectileCsv() {
   csvContent += "Run_Number,Velocity_m_s,Angle_deg,Platform_Height_m,Gravity_m_s2,Planet,Flight_Time_s,Apex_Altitude_m,Range_m,Impact_Speed_m_s,Logged_Time\n";
 
   obsList.forEach((obs, idx) => {
-    csvContent += `${obsList.length - idx},${Number(obs.v0).toFixed(1)},${Number(obs.angle).toFixed(1)},${Number(obs.h0).toFixed(1)},${Number(obs.g).toFixed(1)},"${obs.planet || 'Earth'}",${Number(obs.airtime).toFixed(2)},${Number(obs.apex).toFixed(2)},${Number(obs.range).toFixed(2)},${Number(obs.impactSpeed || obs.v0).toFixed(2)},"${obs.time || 'Logged'}"\n`;
+    csvContent += `${obsList.length - idx},${Number(obs.v0).toFixed(2)},${Number(obs.angle).toFixed(2)},${Number(obs.h0).toFixed(2)},${Number(obs.g).toFixed(2)},"${obs.planet || 'Earth'}",${Number(obs.airtime).toFixed(2)},${Number(obs.apex).toFixed(2)},${Number(obs.range).toFixed(2)},${Number(obs.impactSpeed || obs.v0).toFixed(2)},"${obs.time || 'Logged'}"\n`;
   });
 
   const encodedUri = encodeURI(csvContent);
@@ -2430,6 +3122,10 @@ function exportProjectileCsv() {
   document.body.removeChild(link);
 
   showToast("Exported Projectile Motion observations to CSV.");
+
+  (async () => {
+    try { await awardOneTimeXp("csvExport", 100, "CSV Export (First Time)"); } catch (e) { console.warn("CSV export one-time XP failed:", e); }
+  })();
 }
 
 function exportProjectilePdf() {
@@ -2537,7 +3233,7 @@ function calculateLegacyLocalXp(stats, quizHigh, targetScore, badgeCount) {
     if (sbChallenges.thrust?.completed) chXp += 100;
     if (sbChallenges.kick?.completed) chXp += 125;
     if (sbChallenges.zerog?.completed) chXp += 150;
-  } catch (e) {}
+  } catch (e) { }
 
   return (quizHigh * 50) + (targetScore || 0) + ((stats?.totalLaunches || 0) * 15) + ((badgeCount || 0) * 40) + bonusXp + chXp;
 }
@@ -2584,7 +3280,7 @@ function recordLaunchTelemetry(v0, angleDeg, h0, g) {
 
   saveStoredTelemetry(stats);
   // Express backend sync
-  api.recordLaunch(getActiveUserId(), { v0, angleDeg, h0, g }).catch(() => {});
+  api.recordLaunch(getActiveUserId(), { v0, angleDeg, h0, g }).catch(() => { });
   loadUserProfile();
 }
 
@@ -2624,7 +3320,7 @@ function recordFlightComplete(flightData) {
   saveStoredFlightLogs(logs);
 
   // Express backend sync
-  api.recordFlightComplete(getActiveUserId(), flightData).catch(() => {});
+  api.recordFlightComplete(getActiveUserId(), flightData).catch(() => { });
 
   loadUserProfile();
 }
@@ -2712,7 +3408,7 @@ function loadUserProfile() {
       }
     }
     localStorage.setItem(prevLevelKey, rankInfo.level.toString());
-  } catch (e) {}
+  } catch (e) { }
 
   const displayName = (user && user.displayName) || profile.name || (user ? user.email.split("@")[0] : "");
   const displayEmail = (user && user.email) || "";
@@ -2735,15 +3431,43 @@ function loadUserProfile() {
   const profileModalHeaderDesc = profileModal?.querySelector(".modal-header p");
 
   // 1. Update Header Nav Chip
+  // 1. Update Header Nav Chip & Homepage Profile Button
   if (navAvatarChar) setAvatarElement(navAvatarChar, photoUrl, defaultAvatarSvg);
   if (userNameEl) userNameEl.textContent = displayName || profile.name || (isAuth ? (user.displayName || user.email.split("@")[0]) : "Student Profile");
+  const resolvedNavName = displayName || profile.name || (isAuth ? (user.displayName || user.email.split("@")[0]) : "");
+  if (userNameEl) userNameEl.textContent = resolvedNavName || "Student Profile";
   if (userStatusEl) {
     if (isAuth) {
       userStatusEl.textContent = "● Firebase Online";
       userStatusEl.style.color = "#34d399";
+      userStatusEl.textContent = "● Online";
+      userStatusEl.style.color = "#16A34A";
     } else {
       userStatusEl.textContent = "● Local Session";
       userStatusEl.style.color = "#94a3b8";
+      userStatusEl.textContent = "● Guest";
+      userStatusEl.style.color = "#777386";
+    }
+  }
+  const homeNavProfileLabel = document.getElementById("home-nav-profile-label");
+  const homeNavProfileAvatar = document.getElementById("home-nav-profile-avatar");
+  const homeMobileProfileBtn = document.querySelector(".edu-mobile-profile-link");
+  if (homeNavProfileLabel) {
+    homeNavProfileLabel.textContent = isAuth ? (resolvedNavName || "Profile") : "Sign in";
+  }
+  if (homeMobileProfileBtn) {
+    homeMobileProfileBtn.textContent = isAuth ? `${resolvedNavName || "Student"} (Profile)` : "Sign in / Profile";
+  }
+  if (homeNavProfileAvatar) {
+    if (isAuth) {
+      setAvatarElement(homeNavProfileAvatar, photoUrl, defaultAvatarSvg);
+    } else {
+      homeNavProfileAvatar.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+      `;
     }
   }
 
@@ -3148,7 +3872,7 @@ btnSubtabForgot?.addEventListener("click", () => showAuthSubView("forgot"));
 // Clear Flight Logs
 btnClearFlightLogs?.addEventListener("click", () => {
   saveStoredFlightLogs([]);
-  api.clearFlightLogs(getActiveUserId()).catch(() => {});
+  api.clearFlightLogs(getActiveUserId()).catch(() => { });
   loadUserProfile();
   showToast("Telemetry flight records cleared.");
 });
@@ -3236,7 +3960,7 @@ formSignup?.addEventListener("submit", async (e) => {
   try {
     signupErrorMsg.classList.add("hidden");
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    
+
     // 1. Immediately send verification email
     try {
       await sendEmailVerification(userCredential.user);
@@ -3735,6 +4459,13 @@ userProfileBtn?.addEventListener("click", () => {
 // QUIZ ENGINE & INTERACTIVITY (MULTI-EXPERIMENT SHUFFLER)
 // ==========================================
 let activeQuizData = null;
+const quizMonitorState = {
+  active: false,
+  experimentId: "projectile",
+  violations: 0,
+  questionSig: "",
+  lastViolationAt: 0
+};
 const quizModalTitle = document.getElementById("quiz-modal-title");
 const quizModalDesc = document.getElementById("quiz-modal-desc");
 const quizBadgeHeader = document.getElementById("quiz-badge-header");
@@ -3886,9 +4617,38 @@ function getExperimentQuizMeta(expId, fallbackName) {
   };
 }
 
-function initQuiz(expId) {
+function initQuiz(expId, options = {}) {
   const chosenExp = (typeof expId === "string" && expId) ? expId : (activeExperimentId || "projectile");
-  activeQuizData = generateRandom10QuestionQuiz(chosenExp);
+  const prevSig = options.forceNewQuestions ? quizMonitorState.questionSig : "";
+  let generated = generateRandom10QuestionQuiz(chosenExp);
+
+  if (prevSig) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const candidateSig = generated.questions.map((q) => q.id).join(",");
+      if (candidateSig !== prevSig) break;
+      generated = generateRandom10QuestionQuiz(chosenExp);
+    }
+  }
+
+  activeQuizData = generated;
+  quizMonitorState.active = true;
+  quizMonitorState.experimentId = activeQuizData.experimentId || chosenExp;
+  quizMonitorState.questionSig = activeQuizData.questions.map((q) => q.id).join(",");
+
+  const focusAlertEl = document.getElementById("quiz-focus-alert");
+  const focusAlertTextEl = document.getElementById("quiz-focus-alert-text");
+  if (options.violationReason) {
+    if (focusAlertEl) focusAlertEl.classList.add("is-warning");
+    if (focusAlertTextEl) {
+      focusAlertTextEl.textContent = `Minimize / tab switch detected (${quizMonitorState.violations}×). Leaving the quiz window is not allowed — questions have been randomized.`;
+    }
+  } else {
+    quizMonitorState.violations = 0;
+    if (focusAlertEl) focusAlertEl.classList.remove("is-warning");
+    if (focusAlertTextEl) {
+      focusAlertTextEl.textContent = "Focus Mode Active: Minimizing or switching tabs is not allowed and will automatically randomize a new question set.";
+    }
+  }
 
   quizState = {
     currentQuestionIndex: 0,
@@ -3913,7 +4673,7 @@ function initQuiz(expId) {
 
   if (quizModalTitle) {
     quizModalTitle.innerHTML = `
-      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:${meta.color};">
+      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#8B70D6;">
         <circle cx="12" cy="12" r="9"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line>
       </svg>
       ${meta.title}
@@ -4031,9 +4791,62 @@ quizExpTabBtns.forEach(btn => {
   });
 });
 
+function isQuizAttemptInProgress() {
+  return Boolean(
+    quizMonitorState.active &&
+    quizModal &&
+    !quizModal.classList.contains("hidden") &&
+    quizActiveView &&
+    !quizActiveView.classList.contains("hidden") &&
+    (!quizResultsView || quizResultsView.classList.contains("hidden"))
+  );
+}
+
+function handleQuizFocusViolation(reason = "tab switch or minimize") {
+  if (!isQuizAttemptInProgress()) return;
+  const now = Date.now();
+  if (now - quizMonitorState.lastViolationAt < 1000) return;
+  quizMonitorState.lastViolationAt = now;
+  quizMonitorState.violations += 1;
+
+  const targetExp = activeQuizData?.experimentId || quizMonitorState.experimentId || "projectile";
+  initQuiz(targetExp, { forceNewQuestions: true, violationReason: reason });
+  showToast("Focus Mode: Minimizing or switching tabs is not allowed — questions randomized!");
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    handleQuizFocusViolation("tab switch / window minimize");
+  }
+});
+
+window.addEventListener("blur", () => {
+  setTimeout(() => {
+    if (isQuizAttemptInProgress() && (!document.hasFocus() || document.hidden)) {
+      handleQuizFocusViolation("window minimize / focus change");
+    }
+  }, 120);
+});
+
+window.openQuizForExperiment = function (expId) {
+  try {
+    if (tutorialManager && typeof tutorialManager.skipTutorial === "function" && tutorialManager.isActive) {
+      tutorialManager.skipTutorial();
+    }
+  } catch (err) { }
+  const norm = (typeof normalizeExpId === "function")
+    ? normalizeExpId(expId || activeExperimentId || "projectile")
+    : (expId || activeExperimentId || "projectile");
+  initQuiz(norm);
+  if (quizModal) {
+    quizModal.classList.remove("hidden");
+  }
+};
+
 function showQuizResults() {
   if (!activeQuizData) return;
 
+  quizMonitorState.active = false;
   quizActiveView?.classList.add("hidden");
   quizResultsView?.classList.remove("hidden");
 
@@ -4050,10 +4863,11 @@ function showQuizResults() {
   quizState.score = score;
 
   const pct = Math.round((score / total) * 100);
+  const xpEarned = calculateQuizXpReward(score, total);
   if (quizFinalScore) quizFinalScore.textContent = score;
   if (quizFinalPercent) quizFinalPercent.textContent = `${pct}%`;
   if (quizResultsSummaryText) {
-    quizResultsSummaryText.innerHTML = `Score: <strong id="quiz-final-percent">${pct}%</strong> accuracy on ${activeQuizData.experimentName}.`;
+    quizResultsSummaryText.innerHTML = `Score: <strong id="quiz-final-percent">${pct}%</strong> accuracy on ${activeQuizData.experimentName} <span class="quiz-xp-earned-pill">+${xpEarned} XP Earned</span>.`;
   }
 
   // Grade Titles based on experiment
@@ -4075,25 +4889,42 @@ function showQuizResults() {
     }
   }
 
-  // Populate Review List
+  // Populate Detailed Review List (why user's choice is right or wrong + full concept solution)
+  const escapeQuizHtml = (val) => String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
   if (quizReviewList) {
     quizReviewList.innerHTML = "";
     activeQuizData.questions.forEach((q, i) => {
       const userAns = quizState.userAnswers[q.id];
-      const userChoice = userAns ? userAns.chosenOption : "Not Answered";
-      const isCorrect = userChoice === q.answer;
+      const hasAnswer = Boolean(userAns && userAns.chosenOption);
+      const userChoice = hasAnswer ? userAns.chosenOption : "Not Answered";
+      const isCorrect = hasAnswer && userChoice === q.answer;
+
+      let diagnosticSummary = "";
+      if (!hasAnswer) {
+        diagnosticSummary = `You skipped this question. The correct answer is <strong>${escapeQuizHtml(q.answer)}</strong>.`;
+      } else if (isCorrect) {
+        diagnosticSummary = `Your choice (<strong>${escapeQuizHtml(userChoice)}</strong>) is <strong>correct</strong> because it matches the governing physical principle below.`;
+      } else {
+        diagnosticSummary = `Your choice (<strong>${escapeQuizHtml(userChoice)}</strong>) is <strong>incorrect</strong> and does not satisfy the physical relationship for this question. The correct answer is <strong>${escapeQuizHtml(q.answer)}</strong>.`;
+      }
 
       const item = document.createElement("div");
       item.className = `review-item ${isCorrect ? "is-correct" : "is-incorrect"}`;
       item.innerHTML = `
-        <div class="review-q">${i + 1}. ${q.question}</div>
+        <div class="review-q">${i + 1}. ${escapeQuizHtml(q.question)}</div>
         <div class="review-ans-row">
           <span class="review-user-ans ${isCorrect ? "" : "wrong"}">
-            Your Answer: <strong>${userChoice} (${isCorrect ? "Correct ✓" : "Incorrect ✗"})</strong>
+            Your Answer: <strong>${escapeQuizHtml(userChoice)} (${isCorrect ? "Correct ✓" : "Incorrect ✗"})</strong>
           </span>
-          ${!isCorrect ? `<span class="review-correct-ans">Correct Answer: <strong>${q.answer}</strong></span>` : ""}
+          ${!isCorrect ? `<span class="review-correct-ans">Correct Answer: <strong>${escapeQuizHtml(q.answer)}</strong></span>` : ""}
         </div>
-        <div class="review-exp"><strong>Concept & Explanation:</strong> ${q.explanation}</div>
+        <div class="review-solution-diag">${diagnosticSummary}</div>
+        <div class="review-exp"><strong>Detailed Solution:</strong> ${escapeQuizHtml(q.explanation)}</div>
       `;
       quizReviewList.appendChild(item);
     });
@@ -4107,6 +4938,9 @@ function showQuizResults() {
       localStorage.setItem(storageKey, score);
       showToast(`New ${activeQuizData.experimentName} High Score: ${score}/${total}!`);
     }
+    if (typeof refreshQuizCatalogScores === "function") {
+      refreshQuizCatalogScores();
+    }
     if (!canPerformCloudOperation()) {
       console.log("[Quiz] Offline mode: quiz completed in-memory. Skipping persistence.");
       return;
@@ -4114,24 +4948,44 @@ function showQuizResults() {
     localStorage.setItem("physix_quiz_highscore", Math.max(score, Number(localStorage.getItem("physix_quiz_highscore") || 0)));
 
     recordQuizTelemetry(score, total);
-    api.submitQuiz(getActiveUserId(), quizState.userAnswers).catch(() => {});
+    api.submitQuiz(getActiveUserId(), quizState.userAnswers).catch(() => { });
 
-    // Sync to Firestore users/{uid}/quizAttempts/{attemptId}
+    // Sync to Firestore users/{uid}/quizAttempts/{attemptId} (uses exact 10Q reward scale)
     if (auth.currentUser) {
       recordQuizAttemptInFirestore(auth.currentUser.uid, {
         quizId: activeQuizData.quizId,
         score,
         totalQuestions: total,
         percentage: pct,
-        xpEarned: score * 10
+        xpEarned
       }).then(res => {
         if (res && typeof res.totalXP === "number") {
           setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
           loadUserProfile();
         }
+        if (xpEarned > 0) {
+          showToast(`Quiz Completed (${score}/${total}): +${xpEarned} XP Earned!`);
+        }
+        if (res && res.id) {
+          const submittedAnswers = activeQuizData.questions.map((q) => ({
+            questionId: q.id,
+            chosenOption: quizState.userAnswers[q.id]?.chosenOption || null
+          }));
+          syncLeaderboardQuizAttempt({
+            experimentId: activeQuizData.experimentId,
+            quizId: activeQuizData.quizId,
+            attemptId: res.id,
+            submissionId: res.id,
+            answers: submittedAnswers
+          });
+        }
       }).catch(err => {
         console.warn("[Quiz Sync] Error recording quiz attempt:", err);
       });
+    } else if (xpEarned > 0) {
+      saveStoredBonusXp(getStoredBonusXp() + xpEarned);
+      loadUserProfile();
+      showToast(`Quiz Completed (${score}/${total}): +${xpEarned} XP (Guest)!`);
     }
   } catch (e) {
     console.warn("Storage error", e);
@@ -4162,11 +5016,11 @@ heightSlider.addEventListener("input", () => {
 
 gravitySlider.addEventListener("input", () => {
   const g = Number(gravitySlider.value);
-  gravityValue.textContent = `${g.toFixed(1)} m/s²`;
+  gravityValue.textContent = `${g.toFixed(2)} m/s²`;
 
   planetBtns.forEach(btn => {
     const btnG = Number(btn.getAttribute("data-gravity"));
-    if (Math.abs(btnG - g) < 0.1) btn.classList.add("active");
+    if (Math.abs(btnG - g) < 0.05) btn.classList.add("active");
     else btn.classList.remove("active");
   });
 
@@ -4195,7 +5049,7 @@ planetBtns.forEach(btn => {
 
     const g = Number(btn.getAttribute("data-gravity"));
     gravitySlider.value = g;
-    gravityValue.textContent = `${g.toFixed(1)} m/s²`;
+    gravityValue.textContent = `${g.toFixed(2)} m/s²`;
     calculateTheoreticalResults();
   });
 });
@@ -4270,9 +5124,13 @@ btnRetakeQuiz.addEventListener("click", () => {
 });
 
 btnQuizToSim.addEventListener("click", () => {
+  quizMonitorState.active = false;
   quizModal.classList.add("hidden");
-  if (activeQuizData && activeQuizData.experimentId !== activeExperimentId) {
-    switchExperiment(activeQuizData.experimentId);
+  const targetExp = activeQuizData?.experimentId || activeExperimentId || "projectile";
+  if (document.body.classList.contains("on-standalone-page") || document.body.classList.contains("on-homepage")) {
+    startSimulatorFromDetails(targetExp);
+  } else if (activeQuizData && targetExp !== activeExperimentId) {
+    switchExperiment(targetExp);
   }
 });
 
@@ -4283,26 +5141,17 @@ btnQuizToSim.addEventListener("click", () => {
 btnOpenQuiz?.addEventListener("click", (e) => {
   e?.preventDefault?.();
   e?.stopPropagation?.();
-  try {
-    if (tutorialManager && typeof tutorialManager.skipTutorial === "function" && tutorialManager.isActive) {
-      tutorialManager.skipTutorial();
-    }
-  } catch (err) {}
-  const norm = (typeof normalizeExpId === "function")
-    ? normalizeExpId(activeExperimentId || "projectile")
-    : (activeExperimentId || "projectile");
-  initQuiz(norm);
-  if (quizModal) {
-    quizModal.classList.remove("hidden");
-  }
+  openQuizForExperiment(activeExperimentId || "projectile");
 });
 btnCloseQuiz?.addEventListener("click", (e) => {
   e?.preventDefault?.();
+  quizMonitorState.active = false;
   quizModal?.classList.add("hidden");
 });
 
 // Explorer Modal
 btnOpenExplorer.addEventListener("click", () => {
+  if (typeof initExplorerModalCards === "function") initExplorerModalCards();
   explorerModal.classList.remove("hidden");
 });
 btnCloseExplorer.addEventListener("click", () => {
@@ -4426,7 +5275,7 @@ btnOpenTheory?.addEventListener("click", (e) => {
     if (tutorialManager && typeof tutorialManager.skipTutorial === "function" && tutorialManager.isActive) {
       tutorialManager.skipTutorial();
     }
-  } catch (err) {}
+  } catch (err) { }
   showTheoryForExperiment(activeExperimentId);
   theoryModal?.classList.remove("hidden");
   renderMathInDOM(theoryModal);
@@ -4574,7 +5423,7 @@ function openHelpForCurrentExperiment() {
   if (typeof renderMathInElement === "function") {
     try {
       renderMathInElement(helpModal);
-    } catch (_) {}
+    } catch (_) { }
   }
 }
 
@@ -5120,6 +5969,36 @@ async function trackExperimentEngagement(expId) {
   }
 }
 
+function handleExperimentRecordedToCloud(id, data = {}) {
+  const canonicalId = canonicalizeCompletedExpId(id);
+  const cloudData = { ...data, xpEarned: 0, completed: true };
+
+  // Always mark this canonical experiment performed toward All-14 (2000 XP) milestone
+  markExperimentCompleted(canonicalId);
+  maybeAwardAllExperimentsReward().catch(() => { });
+
+  if (auth.currentUser && canPerformCloudOperation()) {
+    recordExperimentInFirestore(auth.currentUser.uid, canonicalId, cloudData).then(res => {
+      if (res && typeof res.totalXP === "number") {
+        setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
+        loadUserProfile();
+      }
+      if (res && res.experimentsPerformed >= 5) {
+        unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
+      }
+      syncLeaderboardExperimentCompletion(canonicalId);
+      // One-time first observation reward: 100 XP only the first time, never again
+      if (!hasOneTimeReward("observation")) {
+        awardOneTimeXp("observation", 100, "First Observation Recorded").catch(() => { });
+      }
+    }).catch(() => { });
+  } else {
+    if (!hasOneTimeReward("observation")) {
+      awardOneTimeXp("observation", 100, "First Observation Recorded").catch(() => { });
+    }
+  }
+}
+
 function switchExperiment(expId, updateUrl = true) {
   window.switchExperiment = switchExperiment;
   let normalizedId = expId;
@@ -5136,11 +6015,16 @@ function switchExperiment(expId, updateUrl = true) {
   else if (expId === "physics-sandbox") normalizedId = "sandbox";
 
   // Ensure standalone / landing page wrappers don't suppress the simulator
+  document.body.classList.add("physix-loaded");
   document.body.classList.remove("on-homepage");
   document.body.classList.remove("on-standalone-page");
   physixHome?.classList.add("hidden");
   document.getElementById("physix-experiment-detail-page")?.classList.add("hidden");
   document.getElementById("physix-experiments-page")?.classList.add("hidden");
+  document.getElementById("physix-quiz-page")?.classList.add("hidden");
+  document.getElementById("physix-leaderboard-page")?.classList.add("hidden");
+  document.querySelector(".header .nav-links")?.classList.remove("is-mobile-open");
+  document.getElementById("lab-mobile-menu-btn")?.setAttribute("aria-expanded", "false");
 
   activeExperimentId = normalizedId;
   trackExperimentEngagement(normalizedId);
@@ -5187,19 +6071,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!diffractionExperimentInstance) {
       diffractionExperimentInstance = createDiffractionGratingExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5227,6 +6099,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!physicsSandboxExperimentInstance) {
       physicsSandboxExperimentInstance = createPhysicsSandboxExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5257,19 +6130,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!hallEffectExperimentInstance) {
       hallEffectExperimentInstance = createHallEffectExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5297,19 +6158,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!colourSensorExperimentInstance) {
       colourSensorExperimentInstance = createColourSensorExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5337,19 +6186,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!opticalExperimentInstance) {
       opticalExperimentInstance = createOpticalFibreExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5377,19 +6214,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!diodeExperimentInstance) {
       diodeExperimentInstance = createDiodeExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5417,19 +6242,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!pofExperimentInstance) {
       pofExperimentInstance = createPofAttenuationExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5458,19 +6271,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!planckExperimentInstance) {
       planckExperimentInstance = createPlanckExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5499,19 +6300,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!laserExperimentInstance) {
       laserExperimentInstance = createLaserDivergenceExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5540,19 +6329,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!ultrasonicExperimentInstance) {
       ultrasonicExperimentInstance = createUltrasonicSensorExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5580,12 +6357,8 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!wedgeExperimentInstance) {
       wedgeExperimentInstance = createWedgeFilmExperiment({
-        onXpAwarded: (amount, reason) => {
-          addXp(amount, reason);
-        },
-        onExperimentRecorded: (id, data) => {
-          recordExperimentSession(id, data);
-        },
+        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5614,19 +6387,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!newtonsRingsExperimentInstance) {
       newtonsRingsExperimentInstance = createNewtonsRingsExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5655,19 +6416,7 @@ function switchExperiment(expId, updateUrl = true) {
     if (!rtdSensorExperimentInstance) {
       rtdSensorExperimentInstance = createRtdSensorExperiment({
         onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
-        onExperimentRecorded: (id, data) => {
-          if (auth.currentUser && canPerformCloudOperation()) {
-            recordExperimentInFirestore(auth.currentUser.uid, id, data).then(res => {
-              if (res && typeof res.totalXP === "number") {
-                setAuthoritativeUserXp(auth.currentUser.uid, res.totalXP);
-                loadUserProfile();
-              }
-              if (res && res.experimentsPerformed >= 5) {
-                unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
-              }
-            }).catch(() => {});
-          }
-        },
+        onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
         loadUserProfile,
@@ -5704,71 +6453,101 @@ function switchExperiment(expId, updateUrl = true) {
   tutorialManager.maybeTriggerFirstTimeTutorial(normalizedId);
   renderMathInDOM(document.body); // Update math on experiment switch
 }
-window.switchExperiment = switchExperiment;
+window.switchExperiment = switchExperiment;
+
+
+
 
 // ==========================================
-// LAB & EXPERIMENT CARDS INTERACTION & WHITE LIGHT EFFECT
+// LAB & EXPERIMENT CARDS INTERACTION & EXPLORE HUB MODAL
 // ==========================================
-const allExperimentCards = document.querySelectorAll(".lab-card, .concept-card");
-allExperimentCards.forEach(card => {
-  card.addEventListener("click", (e) => {
-    // If the click was on the bookmark button, do not launch
-    if (e.target.closest(".card-bookmark-btn")) return;
+function resolveExploreModalExpId(target, name) {
+  const t = (target || "").toLowerCase();
+  const n = (name || "").toLowerCase();
+  if (t === "rtd-sensor" || t === "rtd" || t === "rtd-sensors" || t === "pt100" || n.includes("rtd")) return "rtd-sensor";
+  if (t === "newtons-rings" || t === "newton" || t === "newtons-ring" || t === "newton-rings" || n.includes("newton")) return "newtons-rings";
+  if (t === "wedge-film" || t === "wedge" || t === "wedge-shaped-film" || t === "thin-film-wedge" || n.includes("wedge")) return "wedge-film";
+  if (t === "ultrasonic-sensor" || t === "ultrasonic" || t === "udm" || n.includes("ultrasonic")) return "ultrasonic-sensor";
+  if (t === "laser-divergence" || t === "laser" || n.includes("laser divergence") || n.includes("divergence of a laser")) return "laser-divergence";
+  if (t === "planck" || t === "plancks-constant" || n.includes("planck")) return "planck";
+  if (t === "pof-attenuation" || t === "pof" || n.includes("attenuation") || n.includes("plastic optical fiber")) return "pof-attenuation";
+  if (t === "diode" || t === "diode-vi" || n.includes("diode") || n.includes("p-n junction")) return "diode";
+  if (t === "diffraction" || t === "diffraction-grating" || n.includes("diffraction")) return "diffraction-grating";
+  if (t === "hall-effect" || n.includes("hall effect")) return "hall-effect";
+  if (t === "sandbox" || n.includes("sandbox")) return "sandbox";
+  if (t === "colour-sensor" || n.includes("colour sensor")) return "colour-sensor";
+  if (t === "optical" || n.includes("optical fibre")) return "optical";
+  if (t === "projectile" || n.includes("projectile")) return "projectile";
+  return target || null;
+}
 
-    const target = card.getAttribute("data-exp-target");
+let isExplorerModalInitialized = false;
+function initExplorerModalCards() {
+  const modalGrid = explorerModal?.querySelector(".labs-grid");
+  if (!modalGrid) return;
+
+  if (modalGrid.children.length === 0) {
+    renderOriginalsCards(modalGrid, experimentsData);
+  }
+
+  const savedBookmarkList = JSON.parse(localStorage.getItem("physix_bookmarked_labs") || "[]");
+  const bookmarkedSet = new Set(savedBookmarkList);
+  modalGrid.querySelectorAll(".edu-card-bookmark, .card-bookmark-btn").forEach((btn) => {
+    const card = btn.closest(".edu-catalog-card, .lab-card");
+    const labName = card?.getAttribute("data-name") || "";
+    btn.classList.toggle("bookmarked", bookmarkedSet.has(labName));
+  });
+
+  if (isExplorerModalInitialized) return;
+  isExplorerModalInitialized = true;
+
+  modalGrid.addEventListener("click", (e) => {
+    const bookmarkBtn = e.target.closest(".edu-card-bookmark, .card-bookmark-btn");
+    if (bookmarkBtn) {
+      e.stopPropagation();
+      const card = bookmarkBtn.closest(".edu-catalog-card, .lab-card");
+      const labName = card?.getAttribute("data-name") || "lab";
+      const isNowBookmarked = bookmarkBtn.classList.toggle("bookmarked");
+      const curBookmarks = new Set(JSON.parse(localStorage.getItem("physix_bookmarked_labs") || "[]"));
+      if (isNowBookmarked) {
+        curBookmarks.add(labName);
+        showToast(`Bookmarked: ${labName}`);
+      } else {
+        curBookmarks.delete(labName);
+        showToast(`Removed bookmark: ${labName}`);
+      }
+      localStorage.setItem("physix_bookmarked_labs", JSON.stringify([...curBookmarks]));
+
+      const pageGrid = document.getElementById("exp-page-labs-grid");
+      pageGrid?.querySelectorAll(".edu-catalog-card, .lab-card").forEach((pc) => {
+        if (pc.getAttribute("data-name") === labName) {
+          pc.querySelector(".edu-card-bookmark, .card-bookmark-btn")?.classList.toggle("bookmarked", isNowBookmarked);
+        }
+      });
+      return;
+    }
+
+    const theoryBtn = e.target.closest("[data-action='theory'], .edu-btn-card-theory, .btn-theory-link");
+    const launchBtn = e.target.closest("[data-action='launch'], .edu-btn-card, .lab-card-btn");
+    const card = e.target.closest(".edu-catalog-card, .lab-card");
+    if (!card) return;
+    const target = (theoryBtn || launchBtn)?.getAttribute("data-id") || card.getAttribute("data-exp-target") || card.getAttribute("data-id");
     const name = card.getAttribute("data-name") || "";
-
-    let expId = null;
-    if (target === "rtd-sensor" || target === "rtd" || target === "rtd-sensors" || target === "pt100" || name.toLowerCase().includes("rtd")) expId = "rtd-sensor";
-    else if (target === "newtons-rings" || target === "newton" || target === "newtons-ring" || target === "newton-rings" || name.toLowerCase().includes("newton")) expId = "newtons-rings";
-    else if (target === "wedge-film" || target === "wedge" || target === "wedge-shaped-film" || target === "thin-film-wedge" || name.toLowerCase().includes("wedge")) expId = "wedge-film";
-    else if (target === "ultrasonic-sensor" || target === "ultrasonic" || target === "udm" || name.toLowerCase().includes("ultrasonic")) expId = "ultrasonic-sensor";
-    else if (target === "laser-divergence" || target === "laser" || name.toLowerCase().includes("laser divergence") || name.toLowerCase().includes("divergence of a laser")) expId = "laser-divergence";
-    else if (target === "planck" || target === "plancks-constant" || name.toLowerCase().includes("planck")) expId = "planck";
-    else if (target === "pof-attenuation" || target === "pof" || name.toLowerCase().includes("attenuation") || name.toLowerCase().includes("plastic optical fiber")) expId = "pof-attenuation";
-    else if (target === "diode" || target === "diode-vi" || name.toLowerCase().includes("diode") || name.toLowerCase().includes("p-n junction")) expId = "diode";
-    else if (target === "diffraction" || target === "diffraction-grating" || name.toLowerCase().includes("diffraction")) expId = "diffraction-grating";
-    else if (target === "hall-effect" || name.toLowerCase().includes("hall effect")) expId = "hall-effect";
-    else if (target === "sandbox" || name.toLowerCase().includes("sandbox")) expId = "sandbox";
-    else if (target === "colour-sensor" || name.toLowerCase().includes("colour sensor")) expId = "colour-sensor";
-    else if (target === "optical" || name.toLowerCase().includes("optical fibre")) expId = "optical";
-    else if (target === "projectile" || name.toLowerCase().includes("projectile")) expId = "projectile";
+    const expId = resolveExploreModalExpId(target, name);
 
     if (expId) {
       explorerModal?.classList.add("hidden");
-      navigateTo(`/experiment/${expId}`);
+      if (launchBtn) {
+        startSimulatorFromDetails(expId);
+      } else {
+        navigateTo(`/experiment/${expId}`);
+      }
     } else {
-      showToast(`${name || "This experiment"} is currently in calibration. Full module coming soon!`);
+      showToast(`${name || "This experiment"} is currently in calibration.`);
     }
   });
-});
-
-// Interactive Bookmarks Controller
-const savedBookmarkList = JSON.parse(localStorage.getItem("physix_bookmarked_labs") || "[]");
-const bookmarkedSet = new Set(savedBookmarkList);
-
-document.querySelectorAll(".card-bookmark-btn").forEach(btn => {
-  const card = btn.closest(".lab-card, .concept-card");
-  const labName = card?.getAttribute("data-name") || "lab";
-  if (bookmarkedSet.has(labName)) {
-    btn.classList.add("bookmarked");
-  }
-
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const isNowBookmarked = btn.classList.toggle("bookmarked");
-    if (isNowBookmarked) {
-      bookmarkedSet.add(labName);
-      showToast(`Bookmarked: ${labName}`);
-    } else {
-      bookmarkedSet.delete(labName);
-      showToast(`Removed bookmark: ${labName}`);
-    }
-    localStorage.setItem("physix_bookmarked_labs", JSON.stringify([...bookmarkedSet]));
-  });
-});
-
-
+}
+initExplorerModalCards();
 
 // Observations Event Listeners (Exp 1)
 btnRecordObservation?.addEventListener("click", recordCurrentObservation);
@@ -5776,22 +6555,23 @@ btnRecordObsTable?.addEventListener("click", recordCurrentObservation);
 btnClearObservations?.addEventListener("click", clearAllObservations);
 
 // Category filter pills in Explore Labs Hub
-const catPills = document.querySelectorAll(".cat-pill");
-catPills.forEach(pill => {
+const catPills = document.querySelectorAll("#explorer-modal .cat-pill");
+catPills.forEach((pill) => {
   pill.addEventListener("click", () => {
-    catPills.forEach(p => p.classList.remove("active"));
+    catPills.forEach((p) => p.classList.remove("active"));
     pill.classList.add("active");
-    const category = pill.getAttribute("data-category") || "all";
-    const cards = document.querySelectorAll(".labs-grid .lab-card");
-    cards.forEach(card => {
-      const cardCat = card.getAttribute("data-category") || "all";
-      if (category === "all" || cardCat === category || cardCat === "all") {
-        card.style.display = "";
+    const category = (pill.getAttribute("data-category") || "all").toLowerCase();
+    const modalGrid = explorerModal?.querySelector(".labs-grid");
+    const shells = modalGrid?.querySelectorAll(".edu-catalog-shell, .lab-card") || [];
+    shells.forEach((shell) => {
+      const cardCat = (shell.getAttribute("data-category") || "all").toLowerCase();
+      if (category === "all" || cardCat === category) {
+        shell.style.display = "";
       } else {
-        card.style.display = "none";
+        shell.style.display = "none";
       }
     });
-    showToast(`Filtered: ${pill.textContent}`);
+    showToast(`Filtered: ${pill.textContent.trim()}`);
   });
 });
 
@@ -5819,21 +6599,19 @@ function applyTheme(theme) {
 
   // Update Matter.js simulation canvas background and ground styling
   if (render && render.options) {
-    render.options.background = isLight ? "#f0f9ff" : "#080d18";
+    render.options.background = isLight ? "#FFFFFF" : "#080d18";
   }
   if (groundBody && groundBody.render) {
-    groundBody.render.fillStyle = isLight ? "#e0f2fe" : "#121a2d";
-    groundBody.render.strokeStyle = isLight ? "#38bdf8" : "#23314e";
+    groundBody.render.fillStyle = isLight ? "#F7F5FF" : "#121a2d";
+    groundBody.render.strokeStyle = isLight ? "#8B70D6" : "#23314e";
   }
   if (launcherBase && launcherBase.render) {
-    launcherBase.render.fillStyle = isLight ? "#0284c7" : "#1a243b";
+    launcherBase.render.fillStyle = isLight ? "#8B70D6" : "#1a243b";
   }
   if (launcherWheel && launcherWheel.render) {
-    launcherWheel.render.fillStyle = isLight ? "#0369a1" : "#2a3756";
-    launcherWheel.render.strokeStyle = isLight ? "#38bdf8" : "#8b5cf6";
+    launcherWheel.render.fillStyle = isLight ? "#EDE7FF" : "#2a3756";
+    launcherWheel.render.strokeStyle = isLight ? "#8B70D6" : "#8b5cf6";
   }
-
-  // Update Optical Fibre (Exp 2) simulation canvases
   if (opticalExperimentInstance) {
     opticalExperimentInstance.renderAll();
   }
@@ -5862,465 +6640,469 @@ function applyTheme(theme) {
 }
 
 function initTheme() {
-  const savedTheme = localStorage.getItem("physix_theme");
-  if (savedTheme === "light") {
-    applyTheme("light");
-  } else {
-    // Default theme remains Dark Mode, preserving the exact original design
-    applyTheme("dark");
-  }
+  localStorage.setItem("physix_theme", "light");
+  applyTheme("light");
 }
-
-function toggleTheme() {
-  const currentTheme = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-  const newTheme = currentTheme === "light" ? "dark" : "light";
-  localStorage.setItem("physix_theme", newTheme);
-  applyTheme(newTheme);
-  showToast(`Switched to ${newTheme === "light" ? "Light" : "Dark"} Mode`);
-}
-
-btnToggleTheme?.addEventListener("click", toggleTheme);
 
 // ==========================================
 // AUTH STATE SYNCHRONIZATION & GUEST RESTRICTIONS
 // ==========================================
 function updateAuthStateRestrictions() {
-  const isAuth = isUserAuthenticated();
+      const isAuth = isUserAuthenticated();
 
-  // Reset Target Challenge Mode for guests
-  if (!isAuth && simState.targetMode) {
-    simState.targetMode = false;
-    if (toggleTarget) toggleTarget.checked = false;
-    if (targetBanner) targetBanner.classList.add("hidden");
-  }
+      // Reset Target Challenge Mode for guests
+      if (!isAuth && simState.targetMode) {
+        simState.targetMode = false;
+        if (toggleTarget) toggleTarget.checked = false;
+        if (targetBanner) targetBanner.classList.add("hidden");
+      }
 
-  // Re-render challenges across all experiments
-  renderChallenges();
-
-  const challengesCardExp2 = document.querySelector("#exp-optical-section .challenges-card");
-  const challengesCardExp3 = document.querySelector("#exp-colour-sensor-section .challenges-card");
-  const challengesCardExp4 = document.querySelector("#exp-hall-effect-section .challenges-card");
-  const challengesCardExp5 = document.querySelector("#exp-diffraction-section .challenges-card");
-  const challengesCardExp6 = document.querySelector("#exp-diode-section .challenges-card");
-  if (isAuth) {
-    challengesCardExp2?.classList.remove("challenges-locked");
-    challengesCardExp3?.classList.remove("challenges-locked");
-    challengesCardExp4?.classList.remove("challenges-locked");
-    challengesCardExp5?.classList.remove("challenges-locked");
-    challengesCardExp6?.classList.remove("challenges-locked");
-  } else {
-    challengesCardExp2?.classList.add("challenges-locked");
-    challengesCardExp3?.classList.add("challenges-locked");
-    challengesCardExp4?.classList.add("challenges-locked");
-    challengesCardExp5?.classList.add("challenges-locked");
-    challengesCardExp6?.classList.add("challenges-locked");
-  }
-
-  if (opticalExperimentInstance) {
-    opticalExperimentInstance.renderAll();
-    if (opticalExperimentInstance.renderChallengesDom) {
-      opticalExperimentInstance.renderChallengesDom();
-    }
-  }
-  if (colourSensorExperimentInstance) {
-    colourSensorExperimentInstance.renderAll();
-    if (colourSensorExperimentInstance.updateChallengeCounters) {
-      colourSensorExperimentInstance.updateChallengeCounters();
-    }
-  }
-  if (hallEffectExperimentInstance) {
-    hallEffectExperimentInstance.renderAll();
-    if (hallEffectExperimentInstance.updateChallengeCounters) {
-      hallEffectExperimentInstance.updateChallengeCounters();
-    }
-  }
-  if (physicsSandboxExperimentInstance) {
-    physicsSandboxExperimentInstance.renderAll();
-    if (physicsSandboxExperimentInstance.renderChallengesDom) {
-      physicsSandboxExperimentInstance.renderChallengesDom();
-    }
-  }
-  if (diffractionExperimentInstance) {
-    diffractionExperimentInstance.renderAll();
-    if (diffractionExperimentInstance.renderChallengesDom) {
-      diffractionExperimentInstance.renderChallengesDom();
-    }
-  }
-  if (diodeExperimentInstance) {
-    diodeExperimentInstance.renderAll();
-    if (diodeExperimentInstance.renderChallengesDom) {
-      diodeExperimentInstance.renderChallengesDom();
-    }
-  }
-
-  // Update Vectra AI copilot header badge
-  updateAiServerStatus();
-}
-
-// Intercept clicks on locked challenges across all experiments
-document.addEventListener("click", (e) => {
-  const lockedCard = e.target.closest(".challenges-card.challenges-locked");
-  if (lockedCard && !isUserAuthenticated()) {
-    openLoginModal("Please sign in to unlock laboratory challenges and earn student XP!");
-  }
-});
-
-let isInitializingUser = false;
-
-async function completeVerifiedUserInitialization(user) {
-  if (!user || isEmailVerificationRequired(user)) return;
-  if (isInitializingUser) return;
-  isInitializingUser = true;
-
-  try {
-    if (!canPerformCloudOperation()) {
-      console.log("[Auth] Offline mode detected during user initialization. Loading cached profile/progression in read-only mode.");
-      const cachedXp = Number(localStorage.getItem(`physix_xp_${user.uid}`) || 0);
-      setAuthoritativeUserXp(user.uid, cachedXp, false);
-
-      const localCandidates = [];
-      try {
-        const p = getStoredChallenges();
-        if (p.target?.completed) localCandidates.push("projectile.target");
-        if (p.complementary?.completed) localCandidates.push("projectile.complementary");
-        if (p.apex?.completed) localCandidates.push("projectile.apex");
-
-        const ofSaved = JSON.parse(localStorage.getItem("physix_of_challenges") || "{}");
-        if (ofSaved.spotMatch?.completed) localCandidates.push("optical.spotMatch");
-        if (ofSaved.rapidCalib?.completed) localCandidates.push("optical.rapidCalib");
-        if (ofSaved.multiSweep?.completed) localCandidates.push("optical.multiSweep");
-
-        const csSaved = JSON.parse(localStorage.getItem("physix_cs_challenges") || "{}");
-        if (csSaved.primaryCalib?.completed) localCandidates.push("colour-sensor.primaryCalib");
-        if (csSaved.mysteryDetective?.completed) localCandidates.push("colour-sensor.mysteryDetective");
-        if (csSaved.distanceSweep?.completed) localCandidates.push("colour-sensor.distanceSweep");
-
-        const hallSaved = JSON.parse(localStorage.getItem("physix_hall_challenges") || "{}");
-        if (hallSaved.zeroOffsetCalib?.completed) localCandidates.push("hall-effect.zeroOffsetCalib");
-        if (hallSaved.carrierIdentification?.completed) localCandidates.push("hall-effect.carrierIdentification");
-        if (hallSaved.mobilityExtraction?.completed) localCandidates.push("hall-effect.mobilityExtraction");
-
-        const sbSaved = JSON.parse(localStorage.getItem("physix_sb_challenges") || "{}");
-        if (sbSaved.thrust?.completed) localCandidates.push("sandbox.thrust");
-        if (sbSaved.kick?.completed) localCandidates.push("sandbox.kick");
-        if (sbSaved.zerog?.completed) localCandidates.push("sandbox.zerog");
-      } catch (e) {}
-
-      activeAuthoritativeCompletedChallenges = localCandidates;
-      hydrateAllExperimentChallenges(localCandidates);
-      await processUserDailyStreak(user);
-      updateAuthStateRestrictions();
-      loadUserProfile();
+      // Re-render challenges across all experiments
       renderChallenges();
-      return;
+
+      const challengesCardExp2 = document.querySelector("#exp-optical-section .challenges-card");
+      const challengesCardExp3 = document.querySelector("#exp-colour-sensor-section .challenges-card");
+      const challengesCardExp4 = document.querySelector("#exp-hall-effect-section .challenges-card");
+      const challengesCardExp5 = document.querySelector("#exp-diffraction-section .challenges-card");
+      const challengesCardExp6 = document.querySelector("#exp-diode-section .challenges-card");
+      if (isAuth) {
+        challengesCardExp2?.classList.remove("challenges-locked");
+        challengesCardExp3?.classList.remove("challenges-locked");
+        challengesCardExp4?.classList.remove("challenges-locked");
+        challengesCardExp5?.classList.remove("challenges-locked");
+        challengesCardExp6?.classList.remove("challenges-locked");
+      } else {
+        challengesCardExp2?.classList.add("challenges-locked");
+        challengesCardExp3?.classList.add("challenges-locked");
+        challengesCardExp4?.classList.add("challenges-locked");
+        challengesCardExp5?.classList.add("challenges-locked");
+        challengesCardExp6?.classList.add("challenges-locked");
+      }
+
+      if (opticalExperimentInstance) {
+        opticalExperimentInstance.renderAll();
+        if (opticalExperimentInstance.renderChallengesDom) {
+          opticalExperimentInstance.renderChallengesDom();
+        }
+      }
+      if (colourSensorExperimentInstance) {
+        colourSensorExperimentInstance.renderAll();
+        if (colourSensorExperimentInstance.updateChallengeCounters) {
+          colourSensorExperimentInstance.updateChallengeCounters();
+        }
+      }
+      if (hallEffectExperimentInstance) {
+        hallEffectExperimentInstance.renderAll();
+        if (hallEffectExperimentInstance.updateChallengeCounters) {
+          hallEffectExperimentInstance.updateChallengeCounters();
+        }
+      }
+      if (physicsSandboxExperimentInstance) {
+        physicsSandboxExperimentInstance.renderAll();
+        if (physicsSandboxExperimentInstance.renderChallengesDom) {
+          physicsSandboxExperimentInstance.renderChallengesDom();
+        }
+      }
+      if (diffractionExperimentInstance) {
+        diffractionExperimentInstance.renderAll();
+        if (diffractionExperimentInstance.renderChallengesDom) {
+          diffractionExperimentInstance.renderChallengesDom();
+        }
+      }
+      if (diodeExperimentInstance) {
+        diodeExperimentInstance.renderAll();
+        if (diodeExperimentInstance.renderChallengesDom) {
+          diodeExperimentInstance.renderChallengesDom();
+        }
+      }
+
+      // Update Vectra AI copilot header badge
+      updateAiServerStatus();
     }
 
-    await processUserDailyStreak(user);
-
-    // 1. Authoritative Firestore fetch: populate user progress, XP, and unlocked badges from Firestore
-    let cloudBadges = [];
-    let cloudExpCount = 0;
-    let cloudXp = null;
-    let cloudQuizScore = 0;
-    let cloudChallenges = [];
-
-    try {
-      const cloudData = await fetchFullUserDataFromFirestore(user.uid);
-      if (cloudData && cloudData.user) {
-        const cUser = cloudData.user;
-        cloudBadges = Array.isArray(cUser.badges) ? cUser.badges : [];
-        cloudExpCount = Number(cUser.experimentsPerformed || 0);
-        cloudQuizScore = Number(cUser.bestQuizScore || 0);
-        cloudChallenges = Array.isArray(cUser.completedChallenges) ? cUser.completedChallenges : [];
-
-        if (typeof cUser.totalXP === "number") {
-          cloudXp = cUser.totalXP;
-        } else if (typeof cUser.xp === "number") {
-          cloudXp = cUser.xp;
-        }
-
-        if (cUser.tutorialsCompleted) {
-          syncTutorialsWithCloud(user.uid, cUser.tutorialsCompleted);
-        }
-
-        // Sync authoritative cloud badges to user-scoped local storage
-        const localBadges = getStoredBadges(user.uid);
-        const mergedBadges = Array.from(new Set([...cloudBadges, ...localBadges]));
-        saveStoredBadges(mergedBadges, user.uid);
-
-        // Keep local telemetry counts aligned without downgrading
-        const stats = getStoredTelemetry();
-        if (cloudExpCount > (stats.totalLaunches || 0)) {
-          stats.totalLaunches = cloudExpCount;
-          saveStoredTelemetry(stats);
-        }
-
-        // Align high score if cloud has higher
-        if (cloudQuizScore > 0) {
-          const currentHigh = Number(localStorage.getItem("physix_quiz_highscore") || 0);
-          if (cloudQuizScore > currentHigh) {
-            localStorage.setItem("physix_quiz_highscore", String(cloudQuizScore));
-          }
-        }
-
-        // Sync student profile information from Firestore into local storage
-        const currentProfile = getStoredUserProfile();
-        const cloudCollege = (cUser.college || cUser.occ || cUser.extra?.college || cUser.extra?.occ || "").trim();
-        const cloudName = (cUser.name || cUser.displayName || user.displayName || "").trim();
-        const updatedProfile = {
-          ...currentProfile,
-          name: cloudName || currentProfile.name || "",
-          college: cloudCollege || currentProfile.college || currentProfile.occ || "",
-          occ: cloudCollege || currentProfile.occ || currentProfile.college || "",
-          handle: cUser.handle || cUser.extra?.handle || currentProfile.handle || "",
-          avatar: cUser.avatar || cUser.extra?.avatar || currentProfile.avatar || "quantum",
-          edu: cUser.edu || cUser.extra?.edu || currentProfile.edu || "",
-          bio: cUser.bio || cUser.extra?.bio || currentProfile.bio || "",
-          interests: cUser.interests || cUser.extra?.interests || currentProfile.interests || ""
-        };
-        try {
-          localStorage.setItem("physix_user_profile", JSON.stringify(updatedProfile));
-        } catch (e) {}
-      }
-    } catch (err) {
-      console.warn("[Firestore] fetchFullUserDataFromFirestore sync notice:", err);
-    }
-
-    // 2. Authoritative Completed Challenges Resolution & Safe One-Way Migration:
-    // Gather any legacy local completions and safely merge into cloud authoritative set.
-    const localCandidates = [];
-    try {
-      const p = getStoredChallenges();
-      if (p.target?.completed) localCandidates.push("projectile.target");
-      if (p.complementary?.completed) localCandidates.push("projectile.complementary");
-      if (p.apex?.completed) localCandidates.push("projectile.apex");
-
-      const ofSaved = JSON.parse(localStorage.getItem("physix_of_challenges") || "{}");
-      if (ofSaved.spotMatch?.completed) localCandidates.push("optical.spotMatch");
-      if (ofSaved.rapidCalib?.completed) localCandidates.push("optical.rapidCalib");
-      if (ofSaved.multiSweep?.completed) localCandidates.push("optical.multiSweep");
-
-      const csSaved = JSON.parse(localStorage.getItem("physix_cs_challenges") || "{}");
-      if (csSaved.primaryCalib?.completed) localCandidates.push("colour-sensor.primaryCalib");
-      if (csSaved.mysteryDetective?.completed) localCandidates.push("colour-sensor.mysteryDetective");
-      if (csSaved.distanceSweep?.completed) localCandidates.push("colour-sensor.distanceSweep");
-
-      const hallSaved = JSON.parse(localStorage.getItem("physix_hall_challenges") || "{}");
-      if (hallSaved.zeroOffsetCalib?.completed) localCandidates.push("hall-effect.zeroOffsetCalib");
-      if (hallSaved.carrierIdentification?.completed) localCandidates.push("hall-effect.carrierIdentification");
-      if (hallSaved.mobilityExtraction?.completed) localCandidates.push("hall-effect.mobilityExtraction");
-
-      const sbSaved = JSON.parse(localStorage.getItem("physix_sb_challenges") || "{}");
-      if (sbSaved.thrust?.completed) localCandidates.push("sandbox.thrust");
-      if (sbSaved.kick?.completed) localCandidates.push("sandbox.kick");
-      if (sbSaved.zerog?.completed) localCandidates.push("sandbox.zerog");
-    } catch (e) {}
-
-    const mergedChallenges = Array.from(new Set([...cloudChallenges, ...localCandidates]));
-    activeAuthoritativeCompletedChallenges = mergedChallenges;
-    hydrateAllExperimentChallenges(mergedChallenges);
-
-    // 3. Authoritative XP Resolution:
-    // Firestore is the SINGLE SOURCE OF TRUTH for progression.
-    let authoritativeXp = 0;
-    if (cloudXp !== null && cloudXp >= 0) {
-      authoritativeXp = cloudXp;
-    } else {
-      // First-time migration check: only if Firestore has no record yet
-      const stats = getStoredTelemetry();
-      const badges = getStoredBadges(user.uid);
-      const quizHigh = Number(localStorage.getItem("physix_quiz_highscore") || 0);
-      const targetScore = simState.targetScore || 0;
-      const legacyLocalXp = calculateLegacyLocalXp(stats, quizHigh, targetScore, badges.length);
-      const cachedXp = Number(localStorage.getItem(`physix_xp_${user.uid}`) || 0);
-      authoritativeXp = Math.max(legacyLocalXp, cachedXp);
-      console.log(`[Firestore] Initializing new cloud progression with ${authoritativeXp} XP for users/${user.uid}`);
-    }
-
-    setAuthoritativeUserXp(user.uid, authoritativeXp);
-
-    // 4. Sync user profile metadata & challenges to Firestore users/{uid} safely preserving cloud progression
-    try {
-      const profile = getStoredUserProfile();
-      const stats = getStoredTelemetry();
-      const badges = getStoredBadges(user.uid);
-      const quizHigh = Number(localStorage.getItem("physix_quiz_highscore") || 0);
-      const rankInfo = calculateRankFromXp(authoritativeXp);
-      const streak = getStoredUserStreak(user.uid);
-
-      await syncUserToFirestore(user, {
-        name: (user && user.displayName) || profile.name || (user.email ? user.email.split("@")[0] : "PhysiX Scholar"),
-        email: user.email,
-        photoURL: user.photoURL || null,
-        totalXP: authoritativeXp,
-        level: rankInfo.level,
-        streak: streak.currentStreak || 1,
-        highestStreak: streak.highestStreak || streak.currentStreak || 1,
-        lastLoginDate: streak.lastLoginDate,
-        experimentsPerformed: Math.max(cloudExpCount, stats.totalLaunches || 0),
-        badges: badges,
-        completedChallenges: mergedChallenges,
-        bestQuizScore: Math.max(cloudQuizScore, quizHigh)
-      });
-    } catch (e) {
-      console.warn("[Firestore] User sync notice:", e);
-    }
-
-    // 5. Real-time Multi-Device Synchronization:
-    // When another laptop or device completes challenges or awards XP, this listener automatically synchronizes state.
-    if (userDocUnsubscribe) {
-      userDocUnsubscribe();
-      userDocUnsubscribe = null;
-    }
-
-    userDocUnsubscribe = subscribeToUserDoc(user.uid, (cloudUser) => {
-      if (!cloudUser) return;
-      const remoteXp = typeof cloudUser.totalXP === "number" ? cloudUser.totalXP : (typeof cloudUser.xp === "number" ? cloudUser.xp : null);
-      if (remoteXp !== null && remoteXp !== activeAuthoritativeXp) {
-        console.log(`%c[Firestore Realtime] Multi-device XP synchronized: ${activeAuthoritativeXp} -> ${remoteXp}`, "color: #10b981; font-weight: bold;");
-        setAuthoritativeUserXp(user.uid, remoteXp);
-        loadUserProfile();
-        renderChallenges();
-      }
-
-      // Synchronize streak updates across multiple devices in real-time
-      if (typeof cloudUser.streak === "number" || typeof cloudUser.highestStreak === "number") {
-        const localStreak = getStoredUserStreak(user.uid);
-        const remoteStreak = Number(cloudUser.streak) || 0;
-        const remoteHighest = Number(cloudUser.highestStreak) || remoteStreak;
-        const remoteLogin = cloudUser.lastLoginDate ? normalizeToLocalDateString(cloudUser.lastLoginDate) : null;
-
-        let shouldSync = false;
-        if (remoteStreak > localStreak.currentStreak || remoteHighest > localStreak.highestStreak) {
-          shouldSync = true;
-        } else if (remoteLogin && localStreak.lastLoginDate) {
-          const diff = getDayDifference(localStreak.lastLoginDate, remoteLogin);
-          if (diff > 0 && remoteStreak >= localStreak.currentStreak) {
-            shouldSync = true;
-          }
-        }
-
-        if (shouldSync) {
-          console.log(`%c[Firestore Realtime] Multi-device streak synchronized: ${localStreak.currentStreak} -> ${remoteStreak} (best: ${remoteHighest})`, "color: #10b981; font-weight: bold;");
-          saveStoredUserStreak(user.uid, {
-            ...localStreak,
-            currentStreak: Math.max(localStreak.currentStreak, remoteStreak),
-            highestStreak: Math.max(localStreak.highestStreak, remoteHighest),
-            lastLoginDate: remoteLogin || localStreak.lastLoginDate,
-            pendingSync: false
-          });
-          loadUserProfile();
-        }
-      }
-
-      if (cloudUser.tutorialsCompleted) {
-        syncTutorialsWithCloud(user.uid, cloudUser.tutorialsCompleted);
-      }
-
-      if (Array.isArray(cloudUser.completedChallenges)) {
-        const hasDiff = cloudUser.completedChallenges.length !== activeAuthoritativeCompletedChallenges.length ||
-          cloudUser.completedChallenges.some(id => !activeAuthoritativeCompletedChallenges.includes(id));
-        if (hasDiff) {
-          console.log(`%c[Firestore Realtime] Multi-device challenges synchronized:`, "color: #10b981; font-weight: bold;", cloudUser.completedChallenges);
-          activeAuthoritativeCompletedChallenges = cloudUser.completedChallenges;
-          hydrateAllExperimentChallenges(cloudUser.completedChallenges);
-        }
-      }
-
-      if (Array.isArray(cloudUser.badges)) {
-        const localBadges = getStoredBadges(user.uid);
-        const hasNewBadge = cloudUser.badges.some(b => !localBadges.includes(b));
-        if (hasNewBadge || cloudUser.badges.length !== localBadges.length) {
-          saveStoredBadges(cloudUser.badges, user.uid);
-          loadUserProfile();
-        }
-      }
-
-      if (typeof cloudUser.experimentsPerformed === "number") {
-        const curStats = getStoredTelemetry();
-        if (cloudUser.experimentsPerformed > (curStats.totalLaunches || 0)) {
-          curStats.totalLaunches = cloudUser.experimentsPerformed;
-          saveStoredTelemetry(curStats);
-          loadUserProfile();
-        }
+    // Intercept clicks on locked challenges across all experiments
+    document.addEventListener("click", (e) => {
+      const lockedCard = e.target.closest(".challenges-card.challenges-locked");
+      if (lockedCard && !isUserAuthenticated()) {
+        openLoginModal("Please sign in to unlock laboratory challenges and earn student XP!");
       }
     });
 
-  } finally {
-    isInitializingUser = false;
-  }
+    let isInitializingUser = false;
 
-  updateAuthStateRestrictions();
-  loadUserProfile();
-  renderChallenges();
-}
+    async function completeVerifiedUserInitialization(user) {
+      if (!user || isEmailVerificationRequired(user)) return;
+      if (isInitializingUser) return;
+      isInitializingUser = true;
 
-// Listen to Firebase Auth state transitions
-onAuthStateChanged(auth, async (user) => {
-  if (resolveAuthReady) {
-    resolveAuthReady(user);
-  }
-  if (user) {
-    if (isEmailVerificationRequired(user)) {
-      // Unverified email/password user: block access and do not initialize/sync Firestore data
-      showVerificationOverlay(user);
+      try {
+        if (!canPerformCloudOperation()) {
+          console.log("[Auth] Offline mode detected during user initialization. Loading cached profile/progression in read-only mode.");
+          const cachedXp = Number(localStorage.getItem(`physix_xp_${user.uid}`) || 0);
+          setAuthoritativeUserXp(user.uid, cachedXp, false);
+
+          const localCandidates = [];
+          try {
+            const p = getStoredChallenges();
+            if (p.target?.completed) localCandidates.push("projectile.target");
+            if (p.complementary?.completed) localCandidates.push("projectile.complementary");
+            if (p.apex?.completed) localCandidates.push("projectile.apex");
+
+            const ofSaved = JSON.parse(localStorage.getItem("physix_of_challenges") || "{}");
+            if (ofSaved.spotMatch?.completed) localCandidates.push("optical.spotMatch");
+            if (ofSaved.rapidCalib?.completed) localCandidates.push("optical.rapidCalib");
+            if (ofSaved.multiSweep?.completed) localCandidates.push("optical.multiSweep");
+
+            const csSaved = JSON.parse(localStorage.getItem("physix_cs_challenges") || "{}");
+            if (csSaved.primaryCalib?.completed) localCandidates.push("colour-sensor.primaryCalib");
+            if (csSaved.mysteryDetective?.completed) localCandidates.push("colour-sensor.mysteryDetective");
+            if (csSaved.distanceSweep?.completed) localCandidates.push("colour-sensor.distanceSweep");
+
+            const hallSaved = JSON.parse(localStorage.getItem("physix_hall_challenges") || "{}");
+            if (hallSaved.zeroOffsetCalib?.completed) localCandidates.push("hall-effect.zeroOffsetCalib");
+            if (hallSaved.carrierIdentification?.completed) localCandidates.push("hall-effect.carrierIdentification");
+            if (hallSaved.mobilityExtraction?.completed) localCandidates.push("hall-effect.mobilityExtraction");
+
+            const sbSaved = JSON.parse(localStorage.getItem("physix_sb_challenges") || "{}");
+            if (sbSaved.thrust?.completed) localCandidates.push("sandbox.thrust");
+            if (sbSaved.kick?.completed) localCandidates.push("sandbox.kick");
+            if (sbSaved.zerog?.completed) localCandidates.push("sandbox.zerog");
+          } catch (e) { }
+
+          activeAuthoritativeCompletedChallenges = localCandidates;
+          hydrateAllExperimentChallenges(localCandidates);
+          await processUserDailyStreak(user);
+          updateAuthStateRestrictions();
+          loadUserProfile();
+          renderChallenges();
+          return;
+        }
+
+        await processUserDailyStreak(user);
+
+        // 1. Authoritative Firestore fetch: populate user progress, XP, and unlocked badges from Firestore
+        let cloudBadges = [];
+        let cloudExpCount = 0;
+        let cloudXp = null;
+        let cloudQuizScore = 0;
+        let cloudChallenges = [];
+
+        try {
+          const cloudData = await fetchFullUserDataFromFirestore(user.uid);
+          if (cloudData && cloudData.user) {
+            const cUser = cloudData.user;
+            cloudBadges = Array.isArray(cUser.badges) ? cUser.badges : [];
+            cloudExpCount = Number(cUser.experimentsPerformed || 0);
+            cloudQuizScore = Number(cUser.bestQuizScore || 0);
+            cloudChallenges = Array.isArray(cUser.completedChallenges) ? cUser.completedChallenges : [];
+
+            if (typeof cUser.totalXP === "number") {
+              cloudXp = cUser.totalXP;
+            } else if (typeof cUser.xp === "number") {
+              cloudXp = cUser.xp;
+            }
+
+            if (cUser.tutorialsCompleted) {
+              syncTutorialsWithCloud(user.uid, cUser.tutorialsCompleted);
+            }
+
+            // Sync authoritative cloud badges to user-scoped local storage
+            const localBadges = getStoredBadges(user.uid);
+            const mergedBadges = Array.from(new Set([...cloudBadges, ...localBadges]));
+            saveStoredBadges(mergedBadges, user.uid);
+
+            // Hydrate one-time reward flags from cloud (never downgrade local progress)
+            if (cUser.oneTimeRewards && typeof cUser.oneTimeRewards === "object") {
+              const cloudRewards = cUser.oneTimeRewards;
+              const localRewards = getStoredOneTimeRewards(user.uid);
+              const mergedRewards = { ...cloudRewards, ...localRewards };
+              saveStoredOneTimeRewards(mergedRewards, user.uid);
+            }
+            if (Array.isArray(cUser.completedExperiments)) {
+              saveStoredCompletedExperiments([...getStoredCompletedExperiments(user.uid), ...cUser.completedExperiments], user.uid);
+            }
+
+
+            // Keep local telemetry counts aligned without downgrading
+            const stats = getStoredTelemetry();
+            if (cloudExpCount > (stats.totalLaunches || 0)) {
+              stats.totalLaunches = cloudExpCount;
+              saveStoredTelemetry(stats);
+            }
+
+            // Align high score if cloud has higher
+            if (cloudQuizScore > 0) {
+              const currentHigh = Number(localStorage.getItem("physix_quiz_highscore") || 0);
+              if (cloudQuizScore > currentHigh) {
+                localStorage.setItem("physix_quiz_highscore", String(cloudQuizScore));
+              }
+            }
+
+            // Sync student profile information from Firestore into local storage
+            const currentProfile = getStoredUserProfile();
+            const cloudCollege = (cUser.college || cUser.occ || cUser.extra?.college || cUser.extra?.occ || "").trim();
+            const cloudName = (cUser.name || cUser.displayName || user.displayName || "").trim();
+            const updatedProfile = {
+              ...currentProfile,
+              name: cloudName || currentProfile.name || "",
+              college: cloudCollege || currentProfile.college || currentProfile.occ || "",
+              occ: cloudCollege || currentProfile.occ || currentProfile.college || "",
+              handle: cUser.handle || cUser.extra?.handle || currentProfile.handle || "",
+              avatar: cUser.avatar || cUser.extra?.avatar || currentProfile.avatar || "quantum",
+              edu: cUser.edu || cUser.extra?.edu || currentProfile.edu || "",
+              bio: cUser.bio || cUser.extra?.bio || currentProfile.bio || "",
+              interests: cUser.interests || cUser.extra?.interests || currentProfile.interests || ""
+            };
+            try {
+              localStorage.setItem("physix_user_profile", JSON.stringify(updatedProfile));
+            } catch (e) { }
+          }
+        } catch (err) {
+          console.warn("[Firestore] fetchFullUserDataFromFirestore sync notice:", err);
+        }
+
+        // 2. Authoritative Completed Challenges Resolution & Safe One-Way Migration:
+        // Gather any legacy local completions and safely merge into cloud authoritative set.
+        const localCandidates = [];
+        try {
+          const p = getStoredChallenges();
+          if (p.target?.completed) localCandidates.push("projectile.target");
+          if (p.complementary?.completed) localCandidates.push("projectile.complementary");
+          if (p.apex?.completed) localCandidates.push("projectile.apex");
+
+          const ofSaved = JSON.parse(localStorage.getItem("physix_of_challenges") || "{}");
+          if (ofSaved.spotMatch?.completed) localCandidates.push("optical.spotMatch");
+          if (ofSaved.rapidCalib?.completed) localCandidates.push("optical.rapidCalib");
+          if (ofSaved.multiSweep?.completed) localCandidates.push("optical.multiSweep");
+
+          const csSaved = JSON.parse(localStorage.getItem("physix_cs_challenges") || "{}");
+          if (csSaved.primaryCalib?.completed) localCandidates.push("colour-sensor.primaryCalib");
+          if (csSaved.mysteryDetective?.completed) localCandidates.push("colour-sensor.mysteryDetective");
+          if (csSaved.distanceSweep?.completed) localCandidates.push("colour-sensor.distanceSweep");
+
+          const hallSaved = JSON.parse(localStorage.getItem("physix_hall_challenges") || "{}");
+          if (hallSaved.zeroOffsetCalib?.completed) localCandidates.push("hall-effect.zeroOffsetCalib");
+          if (hallSaved.carrierIdentification?.completed) localCandidates.push("hall-effect.carrierIdentification");
+          if (hallSaved.mobilityExtraction?.completed) localCandidates.push("hall-effect.mobilityExtraction");
+
+          const sbSaved = JSON.parse(localStorage.getItem("physix_sb_challenges") || "{}");
+          if (sbSaved.thrust?.completed) localCandidates.push("sandbox.thrust");
+          if (sbSaved.kick?.completed) localCandidates.push("sandbox.kick");
+          if (sbSaved.zerog?.completed) localCandidates.push("sandbox.zerog");
+        } catch (e) { }
+
+        const mergedChallenges = Array.from(new Set([...cloudChallenges, ...localCandidates]));
+        activeAuthoritativeCompletedChallenges = mergedChallenges;
+        hydrateAllExperimentChallenges(mergedChallenges);
+
+        // 3. Authoritative XP Resolution:
+        // Firestore is the SINGLE SOURCE OF TRUTH for progression.
+        let authoritativeXp = 0;
+        if (cloudXp !== null && cloudXp >= 0) {
+          authoritativeXp = cloudXp;
+        } else {
+          // First-time migration check: only if Firestore has no record yet
+          const stats = getStoredTelemetry();
+          const badges = getStoredBadges(user.uid);
+          const quizHigh = Number(localStorage.getItem("physix_quiz_highscore") || 0);
+          const targetScore = simState.targetScore || 0;
+          const legacyLocalXp = calculateLegacyLocalXp(stats, quizHigh, targetScore, badges.length);
+          const cachedXp = Number(localStorage.getItem(`physix_xp_${user.uid}`) || 0);
+          authoritativeXp = Math.max(legacyLocalXp, cachedXp);
+          console.log(`[Firestore] Initializing new cloud progression with ${authoritativeXp} XP for users/${user.uid}`);
+        }
+
+        setAuthoritativeUserXp(user.uid, authoritativeXp);
+
+        // 4. Sync user profile metadata & challenges to Firestore users/{uid} safely preserving cloud progression
+        try {
+          const profile = getStoredUserProfile();
+          const stats = getStoredTelemetry();
+          const badges = getStoredBadges(user.uid);
+          const quizHigh = Number(localStorage.getItem("physix_quiz_highscore") || 0);
+          const rankInfo = calculateRankFromXp(authoritativeXp);
+          const streak = getStoredUserStreak(user.uid);
+
+          await syncUserToFirestore(user, {
+            name: (user && user.displayName) || profile.name || (user.email ? user.email.split("@")[0] : "PhysiX Scholar"),
+            email: user.email,
+            photoURL: user.photoURL || null,
+            totalXP: authoritativeXp,
+            level: rankInfo.level,
+            streak: streak.currentStreak || 1,
+            highestStreak: streak.highestStreak || streak.currentStreak || 1,
+            lastLoginDate: streak.lastLoginDate,
+            experimentsPerformed: Math.max(cloudExpCount, stats.totalLaunches || 0),
+            badges: badges,
+            completedChallenges: mergedChallenges,
+            bestQuizScore: Math.max(cloudQuizScore, quizHigh)
+          });
+
+          flushPendingLeaderboardSyncs().then(() => {
+            syncLeaderboardProfile({
+              displayName: (user && user.displayName) || profile.name || (user.email ? user.email.split("@")[0] : "PhysiX Scholar"),
+              photoURL: user.photoURL || null
+            });
+          }).catch(() => {});
+        } catch (e) {
+          console.warn("[Firestore] User sync notice:", e);
+        }
+
+        // 5. Real-time Multi-Device Synchronization:
+        // When another laptop or device completes challenges or awards XP, this listener automatically synchronizes state.
+        if (userDocUnsubscribe) {
+          userDocUnsubscribe();
+          userDocUnsubscribe = null;
+        }
+
+        userDocUnsubscribe = subscribeToUserDoc(user.uid, (cloudUser) => {
+          if (!cloudUser) return;
+          const remoteXp = typeof cloudUser.totalXP === "number" ? cloudUser.totalXP : (typeof cloudUser.xp === "number" ? cloudUser.xp : null);
+          if (remoteXp !== null && remoteXp !== activeAuthoritativeXp) {
+            console.log(`%c[Firestore Realtime] Multi-device XP synchronized: ${activeAuthoritativeXp} -> ${remoteXp}`, "color: #10b981; font-weight: bold;");
+            setAuthoritativeUserXp(user.uid, remoteXp);
+            loadUserProfile();
+            renderChallenges();
+          }
+
+          // Synchronize streak updates across multiple devices in real-time
+          if (typeof cloudUser.streak === "number" || typeof cloudUser.highestStreak === "number") {
+            const localStreak = getStoredUserStreak(user.uid);
+            const remoteStreak = Number(cloudUser.streak) || 0;
+            const remoteHighest = Number(cloudUser.highestStreak) || remoteStreak;
+            const remoteLogin = cloudUser.lastLoginDate ? normalizeToLocalDateString(cloudUser.lastLoginDate) : null;
+
+            let shouldSync = false;
+            if (remoteStreak > localStreak.currentStreak || remoteHighest > localStreak.highestStreak) {
+              shouldSync = true;
+            } else if (remoteLogin && localStreak.lastLoginDate) {
+              const diff = getDayDifference(localStreak.lastLoginDate, remoteLogin);
+              if (diff > 0 && remoteStreak >= localStreak.currentStreak) {
+                shouldSync = true;
+              }
+            }
+
+            if (shouldSync) {
+              console.log(`%c[Firestore Realtime] Multi-device streak synchronized: ${localStreak.currentStreak} -> ${remoteStreak} (best: ${remoteHighest})`, "color: #10b981; font-weight: bold;");
+              saveStoredUserStreak(user.uid, {
+                ...localStreak,
+                currentStreak: Math.max(localStreak.currentStreak, remoteStreak),
+                highestStreak: Math.max(localStreak.highestStreak, remoteHighest),
+                lastLoginDate: remoteLogin || localStreak.lastLoginDate,
+                pendingSync: false
+              });
+              loadUserProfile();
+            }
+          }
+
+          if (cloudUser.tutorialsCompleted) {
+            syncTutorialsWithCloud(user.uid, cloudUser.tutorialsCompleted);
+          }
+
+          if (Array.isArray(cloudUser.completedChallenges)) {
+            const hasDiff = cloudUser.completedChallenges.length !== activeAuthoritativeCompletedChallenges.length ||
+              cloudUser.completedChallenges.some(id => !activeAuthoritativeCompletedChallenges.includes(id));
+            if (hasDiff) {
+              console.log(`%c[Firestore Realtime] Multi-device challenges synchronized:`, "color: #10b981; font-weight: bold;", cloudUser.completedChallenges);
+              activeAuthoritativeCompletedChallenges = cloudUser.completedChallenges;
+              hydrateAllExperimentChallenges(cloudUser.completedChallenges);
+            }
+          }
+
+          if (Array.isArray(cloudUser.badges)) {
+            const localBadges = getStoredBadges(user.uid);
+            const hasNewBadge = cloudUser.badges.some(b => !localBadges.includes(b));
+            if (hasNewBadge || cloudUser.badges.length !== localBadges.length) {
+              saveStoredBadges(cloudUser.badges, user.uid);
+              loadUserProfile();
+            }
+          }
+
+          if (typeof cloudUser.experimentsPerformed === "number") {
+            const curStats = getStoredTelemetry();
+            if (cloudUser.experimentsPerformed > (curStats.totalLaunches || 0)) {
+              curStats.totalLaunches = cloudUser.experimentsPerformed;
+              saveStoredTelemetry(curStats);
+              loadUserProfile();
+            }
+          }
+        });
+
+      } finally {
+        isInitializingUser = false;
+      }
+
       updateAuthStateRestrictions();
       loadUserProfile();
-      return;
+      renderChallenges();
     }
-    // Verified user (or Google user): dismiss overlay and complete initialization
-    hideVerificationOverlay();
-    await completeVerifiedUserInitialization(user);
-  } else {
-    // User signed out: cleanup subscriptions and reset progression to guest mode
-    if (userDocUnsubscribe) {
-      userDocUnsubscribe();
-      userDocUnsubscribe = null;
-    }
-    activeAuthoritativeXp = null;
-    activeAuthoritativeCompletedChallenges = [];
-    hydrateAllExperimentChallenges([]);
-    hideVerificationOverlay();
-    updateAuthStateRestrictions();
-    await processUserDailyStreak(null);
-    loadUserProfile();
-    renderChallenges();
-  }
-});
 
-// Refresh daily streak when returning to tab (e.g. across midnight boundary)
-document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState === "visible") {
-    try {
-      const currentUser = auth?.currentUser || null;
-      await processUserDailyStreak(currentUser);
-      loadUserProfile();
-    } catch (e) {}
-  }
-});
+    // Listen to Firebase Auth state transitions
+    onAuthStateChanged(auth, async (user) => {
+      if (resolveAuthReady) {
+        resolveAuthReady(user);
+      }
+      if (user) {
+        if (isEmailVerificationRequired(user)) {
+          // Unverified email/password user: block access and do not initialize/sync Firestore data
+          showVerificationOverlay(user);
+          updateAuthStateRestrictions();
+          loadUserProfile();
+          return;
+        }
+        // Verified user (or Google user): dismiss overlay and complete initialization
+        hideVerificationOverlay();
+        await completeVerifiedUserInitialization(user);
+      } else {
+        // User signed out: cleanup subscriptions and reset progression to guest mode
+        if (userDocUnsubscribe) {
+          userDocUnsubscribe();
+          userDocUnsubscribe = null;
+        }
+        activeAuthoritativeXp = null;
+        activeAuthoritativeCompletedChallenges = [];
+        hydrateAllExperimentChallenges([]);
+        hideVerificationOverlay();
+        updateAuthStateRestrictions();
+        await processUserDailyStreak(null);
+        loadUserProfile();
+        renderChallenges();
+      }
+    });
 
-// ==========================================
-// HOMEPAGE, STANDALONE ROUTING & EXPERIMENT DETAILS CONTROLLER
-// ==========================================
-let isExperimentsPageInitialized = false;
-let currentActiveDetailExpId = "projectile";
+    // Refresh daily streak when returning to tab (e.g. across midnight boundary)
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState === "visible") {
+        try {
+          const currentUser = auth?.currentUser || null;
+          await processUserDailyStreak(currentUser);
+          loadUserProfile();
+        } catch (e) { }
+      }
+    });
 
-/**
- * Shared, reusable References renderer.
- * Renders a "References & Further Reading" subsection using the project-wide
- * ref-card component so it works in both dark and light themes.
- * @param {Array<{title, source, url, description}>} books
- */
-export function renderReferencesHtml(books) {
-  const safeBooks = Array.isArray(books) ? books : [];
-  if (safeBooks.length === 0) {
-    return `<div class="refs-empty">No reference resources are listed for this experiment yet.</div>`;
-  }
-  const validBooks = safeBooks.filter(b => b && b.title && b.url);
-  if (validBooks.length === 0) {
-    return `<div class="refs-empty">No verified reference resources are listed for this experiment yet.</div>`;
-  }
-  return `
+    // ==========================================
+    // HOMEPAGE, STANDALONE ROUTING & EXPERIMENT DETAILS CONTROLLER
+    // ==========================================
+    let isExperimentsPageInitialized = false;
+    let currentActiveDetailExpId = "projectile";
+
+    /**
+     * Shared, reusable References renderer.
+     * Renders a "References & Further Reading" subsection using the project-wide
+     * ref-card component so it works in both dark and light themes.
+     * @param {Array<{title, source, url, description}>} books
+     */
+    export function renderReferencesHtml(books) {
+      const safeBooks = Array.isArray(books) ? books : [];
+      if (safeBooks.length === 0) {
+        return `<div class="refs-empty">No reference resources are listed for this experiment yet.</div>`;
+      }
+      const validBooks = safeBooks.filter(b => b && b.title && b.url);
+      if (validBooks.length === 0) {
+        return `<div class="refs-empty">No verified reference resources are listed for this experiment yet.</div>`;
+      }
+      return `
     <h3 style="margin-bottom:16px; color:var(--accent-cyan, #00f0ff); font-size:1.08rem; letter-spacing:0.5px;">References & Further Reading</h3>
     <div class="refs-grid">
       ${validBooks.map(b => `
@@ -6342,636 +7124,959 @@ export function renderReferencesHtml(books) {
       `).join("")}
     </div>
   `;
-}
-
-export function openExperimentDetailsPage(expId) {
-  tutorialManager.destroyTour();
-  let normalizedId = "projectile";
-  if (expId === "rtd-sensor" || expId === "rtd" || expId === "rtd-sensors" || expId === "pt100") {
-    normalizedId = "rtd-sensor";
-  } else if (expId === "newtons-rings" || expId === "newton" || expId === "newtons-ring" || expId === "newton-rings") {
-    normalizedId = "newtons-rings";
-  } else if (expId === "wedge-film" || expId === "wedge" || expId === "wedge-shaped-film" || expId === "thin-film-wedge") {
-    normalizedId = "wedge-film";
-  } else if (expId === "ultrasonic-sensor" || expId === "ultrasonic" || expId === "udm" || expId === "ultrasonic-distance") {
-    normalizedId = "ultrasonic-sensor";
-  } else if (expId === "laser-divergence" || expId === "laser" || expId === "laser-beam-divergence") {
-    normalizedId = "laser-divergence";
-  } else if (expId === "pof-attenuation" || expId === "optical-attenuation" || expId === "pof") {
-    normalizedId = "pof-attenuation";
-  } else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant") {
-    normalizedId = "planck";
-  } else if (expId === "diffraction-grating") {
-    normalizedId = "diffraction";
-  } else if (expId === "diode-vi") {
-    normalizedId = "diode";
-  } else if (["sandbox", "hall-effect", "colour-sensor", "optical", "projectile", "diffraction", "diode"].includes(expId)) {
-    normalizedId = expId;
-  }
-
-  const data = EXPERIMENT_DETAILS[normalizedId] || EXPERIMENT_DETAILS["projectile"];
-  currentActiveDetailExpId = normalizedId;
-
-  const detailPage = document.getElementById("physix-experiment-detail-page");
-  if (!detailPage) return;
-
-  // Header content
-  const categoryBadge = document.getElementById("exp-detail-category-badge");
-  const titleEl = document.getElementById("exp-detail-title");
-  const descEl = document.getElementById("exp-detail-desc");
-  const difficultyEl = document.getElementById("exp-meta-difficulty");
-  const durationEl = document.getElementById("exp-meta-duration");
-  const engineEl = document.getElementById("exp-meta-engine");
-
-  if (categoryBadge) categoryBadge.textContent = data.category || "PHYSICS EXPERIMENT";
-  if (titleEl) titleEl.textContent = data.title;
-  if (descEl) descEl.textContent = data.shortDescription;
-  if (difficultyEl) difficultyEl.textContent = data.difficulty || "Undergraduate Practical";
-  if (durationEl) durationEl.textContent = data.duration || "45 Minutes";
-  if (engineEl) engineEl.textContent = data.engine || "Wave Optics Engine";
-
-  // Set the 7 sections in exact required order
-  const aimContent = document.getElementById("manual-content-aim");
-  const theoryContent = document.getElementById("manual-content-theory");
-  const howToContent = document.getElementById("manual-content-how-to");
-  const procContent = document.getElementById("manual-content-procedure");
-  const formulasContent = document.getElementById("manual-content-formulas");
-  const obsContent = document.getElementById("manual-content-observations");
-  const resultContent = document.getElementById("manual-content-result");
-
-  if (aimContent) aimContent.innerHTML = data.aim || "";
-  if (theoryContent) theoryContent.innerHTML = data.theory || "";
-  if (howToContent) howToContent.innerHTML = data.howToPerform || "";
-  if (procContent) procContent.innerHTML = data.procedure || "";
-  if (formulasContent) formulasContent.innerHTML = data.formulas || "";
-  if (obsContent) obsContent.innerHTML = data.observations || "";
-  if (resultContent) resultContent.innerHTML = data.result || "";
-
-  // Render Reference Books & Learning Resources using the shared ref-card component
-  const refsContent = document.getElementById("manual-content-references");
-  if (refsContent) {
-    refsContent.innerHTML = renderReferencesHtml(data.referenceBooks || []);
-  }
-  renderMathInDOM(detailPage);
-
-  renderMathInElement(detailPage);
-
-  // Hide other pages & modals
-  document.body.classList.remove("on-homepage");
-  document.body.classList.add("on-standalone-page");
-  physixHome?.classList.add("hidden");
-  document.getElementById("physix-terms-page")?.classList.add("hidden");
-  document.getElementById("physix-privacy-page")?.classList.add("hidden");
-  document.getElementById("physix-experiments-page")?.classList.add("hidden");
-  explorerModal?.classList.add("hidden");
-
-  // Show details page
-  detailPage.classList.remove("hidden");
-  window.scrollTo({ top: 0, behavior: "instant" });
-}
-
-export function startSimulatorFromDetails(expId) {
-  window.startSimulatorFromDetails = startSimulatorFromDetails;
-  const targetId = expId || currentActiveDetailExpId || "projectile";
-
-  // Hide standalone pages & leave standalone mode
-  document.body.classList.remove("on-standalone-page");
-  document.body.classList.remove("on-homepage");
-
-  const detailPage = document.getElementById("physix-experiment-detail-page");
-  const expPage = document.getElementById("physix-experiments-page");
-  detailPage?.classList.add("hidden");
-  expPage?.classList.add("hidden");
-  physixHome?.classList.add("hidden");
-
-  // Close modals
-  [explorerModal, theoryModal, profileModal, quizModal, editProfileModal, aiCopilotModal, legalModal].forEach(m => m?.classList.add("hidden"));
-
-  // Launch existing simulator without breaking existing functionality
-  switchExperiment(targetId, true);
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-window.startSimulatorFromDetails = startSimulatorFromDetails;
-
-function initExperimentsPage() {
-  const pageGrid = document.getElementById("exp-page-labs-grid");
-  const modalGrid = explorerModal?.querySelector(".labs-grid");
-  const searchInput = document.getElementById("exp-page-search-input");
-  const catPills = document.querySelectorAll("#exp-page-cat-pills .exp-cat-pill");
-
-  if (!pageGrid || !modalGrid) return;
-
-  // Populate cards using Originals reference card architecture
-  if (pageGrid.children.length === 0) {
-    renderOriginalsCards(pageGrid, experimentsData);
-    applyDefaultCursorAttributes();
-  }
-
-  // Sync bookmark states with current bookmarkedSet
-  const savedBookmarks = JSON.parse(localStorage.getItem("physix_bookmarked_labs") || "[]");
-  const bSet = new Set(savedBookmarks);
-  pageGrid.querySelectorAll(".card-bookmark-btn").forEach(btn => {
-    const card = btn.closest(".lab-card");
-    const labName = card?.getAttribute("data-name") || "";
-    if (bSet.has(labName)) {
-      btn.classList.add("bookmarked");
-    } else {
-      btn.classList.remove("bookmarked");
     }
-  });
 
-  // Initialize Pinned Horizontal Scrolling Gallery & 3D Tilt (Originals & fx.tsx)
-  const horizontalGallery = initHorizontalGallery();
-  initCard3DTilt(pageGrid);
-
-  if (isExperimentsPageInitialized) {
-    refreshContainerCards(pageGrid);
-    horizontalGallery.recalculate();
-    return;
-  }
-  isExperimentsPageInitialized = true;
-
-  // Handle clicking on cards in the dedicated page grid
-  pageGrid.addEventListener("click", (e) => {
-    // If bookmark button clicked
-    const bookmarkBtn = e.target.closest(".card-bookmark-btn");
-    if (bookmarkBtn) {
-      e.stopPropagation();
-      const card = bookmarkBtn.closest(".lab-card");
-      const labName = card?.getAttribute("data-name") || "lab";
-      const isNowBookmarked = bookmarkBtn.classList.toggle("bookmarked");
-
-      const curBookmarks = new Set(JSON.parse(localStorage.getItem("physix_bookmarked_labs") || "[]"));
-      if (isNowBookmarked) {
-        curBookmarks.add(labName);
-        showToast(`Bookmarked: ${labName}`);
-      } else {
-        curBookmarks.delete(labName);
-        showToast(`Removed bookmark: ${labName}`);
+    export function openExperimentDetailsPage(expId) {
+      tutorialManager.destroyTour();
+      let normalizedId = "projectile";
+      if (expId === "rtd-sensor" || expId === "rtd" || expId === "rtd-sensors" || expId === "pt100") {
+        normalizedId = "rtd-sensor";
+      } else if (expId === "newtons-rings" || expId === "newton" || expId === "newtons-ring" || expId === "newton-rings") {
+        normalizedId = "newtons-rings";
+      } else if (expId === "wedge-film" || expId === "wedge" || expId === "wedge-shaped-film" || expId === "thin-film-wedge") {
+        normalizedId = "wedge-film";
+      } else if (expId === "ultrasonic-sensor" || expId === "ultrasonic" || expId === "udm" || expId === "ultrasonic-distance") {
+        normalizedId = "ultrasonic-sensor";
+      } else if (expId === "laser-divergence" || expId === "laser" || expId === "laser-beam-divergence") {
+        normalizedId = "laser-divergence";
+      } else if (expId === "pof-attenuation" || expId === "optical-attenuation" || expId === "pof") {
+        normalizedId = "pof-attenuation";
+      } else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant") {
+        normalizedId = "planck";
+      } else if (expId === "diffraction-grating") {
+        normalizedId = "diffraction";
+      } else if (expId === "diode-vi") {
+        normalizedId = "diode";
+      } else if (["sandbox", "hall-effect", "colour-sensor", "optical", "projectile", "diffraction", "diode"].includes(expId)) {
+        normalizedId = expId;
       }
-      localStorage.setItem("physix_bookmarked_labs", JSON.stringify([...curBookmarks]));
 
-      // Synchronize in explorer modal as well
-      modalGrid.querySelectorAll(".lab-card").forEach(mc => {
-        if (mc.getAttribute("data-name") === labName) {
-          const mb = mc.querySelector(".card-bookmark-btn");
-          if (mb) {
-            if (isNowBookmarked) mb.classList.add("bookmarked");
-            else mb.classList.remove("bookmarked");
-          }
+      const data = EXPERIMENT_DETAILS[normalizedId] || EXPERIMENT_DETAILS["projectile"];
+      currentActiveDetailExpId = normalizedId;
+
+      const detailPage = document.getElementById("physix-experiment-detail-page");
+      if (!detailPage) return;
+
+      // Header content
+      const categoryBadge = document.getElementById("exp-detail-category-badge");
+      const titleEl = document.getElementById("exp-detail-title");
+      const descEl = document.getElementById("exp-detail-desc");
+      const difficultyEl = document.getElementById("exp-meta-difficulty");
+      const durationEl = document.getElementById("exp-meta-duration");
+      const engineEl = document.getElementById("exp-meta-engine");
+
+      if (categoryBadge) categoryBadge.textContent = data.category || "PHYSICS EXPERIMENT";
+      if (titleEl) titleEl.textContent = data.title;
+      if (descEl) descEl.textContent = data.shortDescription;
+      if (difficultyEl) difficultyEl.textContent = data.difficulty || "Undergraduate Practical";
+      if (durationEl) durationEl.textContent = data.duration || "45 Minutes";
+      if (engineEl) engineEl.textContent = data.engine || "Wave Optics Engine";
+
+      // Set the 7 sections in exact required order
+      const aimContent = document.getElementById("manual-content-aim");
+      const theoryContent = document.getElementById("manual-content-theory");
+      const howToContent = document.getElementById("manual-content-how-to");
+      const procContent = document.getElementById("manual-content-procedure");
+      const formulasContent = document.getElementById("manual-content-formulas");
+      const obsContent = document.getElementById("manual-content-observations");
+      const resultContent = document.getElementById("manual-content-result");
+
+      if (aimContent) aimContent.innerHTML = data.aim || "";
+      if (theoryContent) theoryContent.innerHTML = data.theory || "";
+      if (howToContent) howToContent.innerHTML = data.howToPerform || "";
+      if (procContent) procContent.innerHTML = data.procedure || "";
+      if (formulasContent) formulasContent.innerHTML = data.formulas || "";
+      if (obsContent) obsContent.innerHTML = data.observations || "";
+      if (resultContent) resultContent.innerHTML = data.result || "";
+
+      // Render Reference Books & Learning Resources using the shared ref-card component
+      const refsContent = document.getElementById("manual-content-references");
+      if (refsContent) {
+        refsContent.innerHTML = renderReferencesHtml(data.referenceBooks || []);
+      }
+      renderMathInDOM(detailPage);
+
+      renderMathInElement(detailPage);
+
+      // Hide other pages & modals
+      document.body.classList.remove("on-homepage");
+      document.body.classList.add("on-standalone-page");
+      physixHome?.classList.add("hidden");
+      document.getElementById("physix-terms-page")?.classList.add("hidden");
+      document.getElementById("physix-privacy-page")?.classList.add("hidden");
+      document.getElementById("physix-experiments-page")?.classList.add("hidden");
+      explorerModal?.classList.add("hidden");
+
+      // Show details page
+      detailPage.classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    export function startSimulatorFromDetails(expId) {
+      window.startSimulatorFromDetails = startSimulatorFromDetails;
+      const targetId = expId || currentActiveDetailExpId || "projectile";
+
+      // Hide standalone pages & leave standalone mode
+      document.body.classList.remove("on-standalone-page");
+      document.body.classList.remove("on-homepage");
+
+      const detailPage = document.getElementById("physix-experiment-detail-page");
+      const expPage = document.getElementById("physix-experiments-page");
+      const quizPage = document.getElementById("physix-quiz-page");
+      const lbPage = document.getElementById("physix-leaderboard-page");
+      detailPage?.classList.add("hidden");
+      expPage?.classList.add("hidden");
+      quizPage?.classList.add("hidden");
+      lbPage?.classList.add("hidden");
+      physixHome?.classList.add("hidden");
+
+      // Close modals
+      [explorerModal, theoryModal, profileModal, quizModal, editProfileModal, aiCopilotModal, legalModal].forEach(m => m?.classList.add("hidden"));
+
+      // Launch existing simulator without breaking existing functionality
+      switchExperiment(targetId, true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    window.startSimulatorFromDetails = startSimulatorFromDetails;
+
+    function initExperimentsPage() {
+      const pageGrid = document.getElementById("exp-page-labs-grid");
+      const modalGrid = explorerModal?.querySelector(".labs-grid");
+      const searchInput = document.getElementById("exp-page-search-input");
+      const catPills = document.querySelectorAll("#exp-page-cat-pills .exp-cat-pill");
+
+      if (!pageGrid || !modalGrid) return;
+
+      // Populate cards using clean educational card architecture
+      if (pageGrid.children.length === 0) {
+        renderOriginalsCards(pageGrid, experimentsData);
+      }
+
+      // Sync bookmark states with current bookmarkedSet
+      const savedBookmarks = JSON.parse(localStorage.getItem("physix_bookmarked_labs") || "[]");
+      const bSet = new Set(savedBookmarks);
+      pageGrid.querySelectorAll(".edu-card-bookmark, .card-bookmark-btn").forEach(btn => {
+        const card = btn.closest(".edu-catalog-card, .lab-card");
+        const labName = card?.getAttribute("data-name") || "";
+        if (bSet.has(labName)) {
+          btn.classList.add("bookmarked");
+        } else {
+          btn.classList.remove("bookmarked");
         }
       });
-      return;
-    }
 
-    function resolveExperimentKey(target, name) {
-      if (!target && !name) return null;
-      const t = (target || "").toLowerCase();
-      const n = (name || "").toLowerCase();
-      if (t === "rtd-sensor" || t === "rtd" || t === "rtd-sensors" || t === "pt100" || n.includes("rtd")) return "rtd-sensor";
-      if (t === "newtons-rings" || t === "newton" || t === "newtons-ring" || t === "newton-rings" || n.includes("newton")) return "newtons-rings";
-      if (t === "wedge-film" || t === "wedge" || t === "wedge-shaped-film" || t === "thin-film-wedge" || n.includes("wedge")) return "wedge-film";
-      if (t === "ultrasonic-sensor" || t === "ultrasonic" || t === "udm" || n.includes("ultrasonic")) return "ultrasonic-sensor";
-      if (t === "laser-divergence" || t === "laser" || n.includes("laser divergence") || n.includes("divergence of a laser")) return "laser-divergence";
-      if (t === "planck" || t === "plancks-constant" || n.includes("planck")) return "planck";
-      if (t === "pof-attenuation" || t === "pof" || n.includes("attenuation") || n.includes("plastic optical fiber")) return "pof-attenuation";
-      if (t === "diode" || t === "diode-vi" || n.includes("diode") || n.includes("p-n junction")) return "diode";
-      if (t === "diffraction" || t === "diffraction-grating" || n.includes("diffraction")) return "diffraction-grating";
-      if (t === "hall-effect" || n.includes("hall effect")) return "hall-effect";
-      if (t === "sandbox" || n.includes("sandbox")) return "sandbox";
-      if (t === "colour-sensor" || n.includes("colour sensor")) return "colour-sensor";
-      if (t === "optical" || n.includes("optical fibre")) return "optical";
-      if (t === "projectile" || n.includes("projectile")) return "projectile";
-      return target || null;
-    }
-
-    // If Theory button clicked -> Open that aim theory section
-    const theoryBtn = e.target.closest(".btn-theory-link, .btn-secondary, [data-action='theory']");
-    if (theoryBtn) {
-      e.stopPropagation();
-      e.preventDefault();
-      const card = theoryBtn.closest(".lab-card");
-      const target = theoryBtn.getAttribute("data-id") || card?.getAttribute("data-exp-target") || card?.getAttribute("data-id") || "";
-      const name = card?.getAttribute("data-name") || "";
-      const expId = resolveExperimentKey(target, name);
-      if (expId) {
-        navigateTo(`/experiment/${expId}`);
-        setTimeout(() => {
-          const aimSec = document.getElementById("manual-sec-aim") || document.getElementById("manual-sec-theory");
-          if (aimSec) {
-            aimSec.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        }, 150);
-      }
-      return;
-    }
-
-    // If Launch Sim button clicked -> Directly launch the simulator!
-    const performBtn = e.target.closest(".lab-card-btn, .btn-primary, .btn-perform, [data-action='launch']");
-    if (performBtn) {
-      e.stopPropagation();
-      e.preventDefault();
-      const card = performBtn.closest(".lab-card");
-      const target = performBtn.getAttribute("data-id") || card?.getAttribute("data-exp-target") || card?.getAttribute("data-id") || "";
-      const name = card?.getAttribute("data-name") || "";
-      const expId = resolveExperimentKey(target, name);
-      if (expId) {
-        startSimulatorFromDetails(expId);
-      } else {
-        showToast(`${name || "This experiment"} is currently in calibration. Full module coming soon!`);
-      }
-      return;
-    }
-
-    const card = e.target.closest(".lab-card");
-    if (!card) return;
-
-    const target = card.getAttribute("data-exp-target") || card.getAttribute("data-id");
-    const name = card.getAttribute("data-name") || "";
-    const expId = resolveExperimentKey(target, name);
-
-    // Card surface clicked -> Open detailed Project Modal (Reference UX)
-    const project = experimentsData.find(p => p.id === expId || p.id === target || p.title.toLowerCase() === name.toLowerCase());
-    if (project) {
-      openProjectModal(project);
-    } else if (expId) {
-      navigateTo(`/experiment/${expId}`);
-    } else {
-      showToast(`${name || "This experiment"} is currently in calibration. Full module coming soon!`);
-    }
-  });
-
-  // Filtering functionality for search query (all categories always displayed)
-  const currentCategory = "all";
-  let currentSearchQuery = "";
-
-  function filterCards() {
-    const cards = pageGrid.querySelectorAll(".lab-card");
-    const q = currentSearchQuery.trim().toLowerCase();
-
-    cards.forEach(card => {
-      const cardName = (card.getAttribute("data-name") || "").toLowerCase();
-      const cardDesc = (card.querySelector(".card-desc")?.textContent || "").toLowerCase();
-      const cardCategory = (card.querySelector(".card-category")?.textContent || "").toLowerCase();
-      const shell = card.closest(".card-perspective-shell");
-
-      const matchesSearch = !q || cardName.includes(q) || cardDesc.includes(q) || cardCategory.includes(q);
-
-      if (matchesSearch) {
-        card.style.display = "";
-        if (shell) shell.style.display = "";
-      } else {
-        card.style.display = "none";
-        if (shell) shell.style.display = "none";
-      }
-    });
-
-    // Refresh alternating sideways entrance & stagger for visible cards
-    refreshContainerCards(pageGrid);
-    horizontalGallery.recalculate();
-  }
-
-  catPills.forEach(pill => {
-    pill.addEventListener("click", () => {
-      catPills.forEach(p => p.classList.remove("active"));
-      pill.classList.add("active");
-      filterCards();
-    });
-  });
-
-  searchInput?.addEventListener("input", (e) => {
-    currentSearchQuery = e.target.value;
-    filterCards();
-  });
-}
-
-export function handleRoute(path = window.location.pathname, hash = window.location.hash) {
-  const cleanPath = (path || "/").toLowerCase();
-  const cleanHash = (hash || "").toLowerCase();
-
-  // Close any open modals and tours
-  [explorerModal, theoryModal, profileModal, quizModal, editProfileModal, aiCopilotModal, legalModal].forEach(m => m?.classList.add("hidden"));
-  tutorialManager.destroyTour();
-
-  const termsPage = document.getElementById("physix-terms-page");
-  const privacyPage = document.getElementById("physix-privacy-page");
-  const expPage = document.getElementById("physix-experiments-page");
-  const detailPage = document.getElementById("physix-experiment-detail-page");
-
-  termsPage?.classList.add("hidden");
-  privacyPage?.classList.add("hidden");
-  expPage?.classList.add("hidden");
-  detailPage?.classList.add("hidden");
-
-  if (cleanPath.startsWith("/experiment/")) {
-    const parts = cleanPath.split("/").filter(Boolean);
-    const expId = parts[1] || "projectile";
-    if (expId.includes("nanotech")) {
-      showToast("The Nanotechnology Simulation experiment is no longer available.");
-      navigateTo("/experiments", true);
-      return;
-    }
-    openExperimentDetailsPage(expId);
-  } else if (cleanPath.startsWith("/simulations/") || cleanPath.startsWith("/simulation/")) {
-    const parts = cleanPath.split("/").filter(Boolean);
-    const expId = parts[1] || "projectile";
-    if (expId.includes("nanotech")) {
-      showToast("The Nanotechnology Simulation experiment is no longer available.");
-      navigateTo("/experiments", true);
-      return;
-    }
-    document.body.classList.remove("on-homepage");
-    document.body.classList.remove("on-standalone-page");
-    physixHome?.classList.add("hidden");
-    let mappedId = expId;
-    if (expId === "rtd-sensor" || expId === "rtd" || expId === "rtd-sensors" || expId === "pt100") mappedId = "rtd-sensor";
-    else if (expId === "newtons-rings" || expId === "newton" || expId === "newtons-ring" || expId === "newton-rings") mappedId = "newtons-rings";
-    else if (expId === "wedge-film" || expId === "wedge" || expId === "wedge-shaped-film" || expId === "thin-film-wedge") mappedId = "wedge-film";
-    else if (expId === "ultrasonic-sensor" || expId === "ultrasonic" || expId === "udm" || expId === "ultrasonic-distance") mappedId = "ultrasonic-sensor";
-    else if (expId === "laser-divergence" || expId === "laser" || expId === "laser-beam-divergence") mappedId = "laser-divergence";
-    else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant") mappedId = "planck";
-    else if (expId === "pof-attenuation" || expId === "optical-attenuation" || expId === "pof") mappedId = "pof-attenuation";
-    else if (expId === "diode" || expId === "diode-vi" || expId === "pn-junction") mappedId = "diode";
-    else if (expId === "diffraction-grating" || expId === "diffraction") mappedId = "diffraction";
-    else if (expId === "optical-fibre" || expId === "optical") mappedId = "optical";
-    else if (expId === "colour-sensor") mappedId = "colour-sensor";
-    else if (expId === "sandbox" || expId === "physics-sandbox") mappedId = "sandbox";
-    else mappedId = "projectile";
-    switchExperiment(mappedId, false);
-  } else if (cleanPath.endsWith("/terms")) {
-    document.body.classList.remove("on-homepage");
-    document.body.classList.add("on-standalone-page");
-    physixHome?.classList.add("hidden");
-    termsPage?.classList.remove("hidden");
-    window.scrollTo({ top: 0, behavior: "instant" });
-  } else if (cleanPath.endsWith("/privacy")) {
-    document.body.classList.remove("on-homepage");
-    document.body.classList.add("on-standalone-page");
-    physixHome?.classList.add("hidden");
-    privacyPage?.classList.remove("hidden");
-    window.scrollTo({ top: 0, behavior: "instant" });
-  } else if (cleanPath.endsWith("/experiments") || cleanPath.endsWith("/simulations") || cleanHash === "#simulations" || cleanHash === "#experiments") {
-    document.body.classList.remove("on-homepage");
-    document.body.classList.add("on-standalone-page");
-    physixHome?.classList.add("hidden");
-    expPage?.classList.remove("hidden");
-    initExperimentsPage();
-    window.scrollTo({ top: 0, behavior: "instant" });
-  } else if (cleanHash === "#rtd" || cleanHash === "#rtd-sensor" || cleanHash === "#rtd-sensors" || cleanHash === "#newton" || cleanHash === "#newtons-rings" || cleanHash === "#newtons-ring" || cleanHash === "#wedge" || cleanHash === "#wedge-film" || cleanHash === "#wedge-shaped-film" || cleanHash === "#ultrasonic" || cleanHash === "#ultrasonic-sensor" || cleanHash === "#udm" || cleanHash === "#laser" || cleanHash === "#laser-divergence" || cleanHash === "#planck" || cleanHash === "#plancks-constant" || cleanHash === "#diffraction" || cleanHash === "#diffraction-grating" || cleanHash === "#hall-effect" || cleanHash === "#sandbox" || cleanHash === "#pof-attenuation" || cleanHash === "#optical" || cleanHash === "#colour-sensor" || cleanHash === "#projectile") {
-    // Direct link to simulation
-    document.body.classList.remove("on-homepage");
-    document.body.classList.remove("on-standalone-page");
-    physixHome?.classList.add("hidden");
-    let mapped = cleanHash.replace("#", "");
-    if (mapped === "rtd" || mapped === "rtd-sensor" || mapped === "rtd-sensors") mapped = "rtd-sensor";
-    else if (mapped === "newton" || mapped === "newtons-ring" || mapped === "newton-rings") mapped = "newtons-rings";
-    else if (mapped === "wedge" || mapped === "wedge-shaped-film" || mapped === "thin-film-wedge") mapped = "wedge-film";
-    else if (mapped === "diode-vi" || mapped === "pn-junction") mapped = "diode";
-    else if (mapped === "diffraction-grating") mapped = "diffraction";
-    else if (mapped === "plancks-constant" || mapped === "planck-constant") mapped = "planck";
-    else if (mapped === "laser" || mapped === "laser-beam-divergence") mapped = "laser-divergence";
-    else if (mapped === "ultrasonic" || mapped === "udm" || mapped === "ultrasonic-distance") mapped = "ultrasonic-sensor";
-    switchExperiment(mapped, false);
-  } else if (cleanPath.endsWith("/profile") || cleanHash === "#profile") {
-    document.body.classList.remove("on-standalone-page");
-    if (!physixHome || physixHome.classList.contains("hidden")) {
-      // Keep simulator active underneath
-    } else {
-      showHomePage();
-    }
-    openProfileModal("overview");
-  } else {
-    // Default to Homepage
-    document.body.classList.remove("on-standalone-page");
-    showHomePage();
-  }
-}
-
-export function navigateTo(path, pushState = true) {
-  if (pushState && window.location.pathname !== path) {
-    window.history.pushState({}, "", path);
-  }
-  handleRoute(path);
-}
-
-// Global listener for [data-route] and profile triggers
-document.addEventListener("click", (e) => {
-  const routeTrigger = e.target.closest("[data-route]");
-  if (routeTrigger) {
-    const route = routeTrigger.getAttribute("data-route");
-    if (route) {
-      e.preventDefault();
-      if (route === "/profile" || route.endsWith("/profile")) {
-        openProfileModal("overview");
+      if (isExperimentsPageInitialized) {
         return;
       }
-      navigateTo(route);
+      isExperimentsPageInitialized = true;
+
+      document.getElementById("exp-page-nav-quiz")?.addEventListener("click", () => navigateTo("/quiz"));
+      document.getElementById("exp-page-nav-leaderboard")?.addEventListener("click", () => navigateTo("/leaderboard"));
+
+      // Handle clicking on cards in the dedicated page grid
+      pageGrid.addEventListener("click", (e) => {
+        // If bookmark button clicked
+        const bookmarkBtn = e.target.closest(".edu-card-bookmark, .card-bookmark-btn");
+        if (bookmarkBtn) {
+          e.stopPropagation();
+          const card = bookmarkBtn.closest(".edu-catalog-card, .lab-card");
+          const labName = card?.getAttribute("data-name") || "lab";
+          const isNowBookmarked = bookmarkBtn.classList.toggle("bookmarked");
+
+          const curBookmarks = new Set(JSON.parse(localStorage.getItem("physix_bookmarked_labs") || "[]"));
+          if (isNowBookmarked) {
+            curBookmarks.add(labName);
+            showToast(`Bookmarked: ${labName}`);
+          } else {
+            curBookmarks.delete(labName);
+            showToast(`Removed bookmark: ${labName}`);
+          }
+          localStorage.setItem("physix_bookmarked_labs", JSON.stringify([...curBookmarks]));
+
+          // Synchronize in explorer modal as well
+          modalGrid.querySelectorAll(".edu-catalog-card, .lab-card").forEach(mc => {
+            if (mc.getAttribute("data-name") === labName) {
+              const mb = mc.querySelector(".edu-card-bookmark, .card-bookmark-btn");
+              if (mb) {
+                if (isNowBookmarked) mb.classList.add("bookmarked");
+                else mb.classList.remove("bookmarked");
+              }
+            }
+          });
+          return;
+        }
+
+        function resolveExperimentKey(target, name) {
+          if (!target && !name) return null;
+          const t = (target || "").toLowerCase();
+          const n = (name || "").toLowerCase();
+          if (t === "rtd-sensor" || t === "rtd" || t === "rtd-sensors" || t === "pt100" || n.includes("rtd")) return "rtd-sensor";
+          if (t === "newtons-rings" || t === "newton" || t === "newtons-ring" || t === "newton-rings" || n.includes("newton")) return "newtons-rings";
+          if (t === "wedge-film" || t === "wedge" || t === "wedge-shaped-film" || t === "thin-film-wedge" || n.includes("wedge")) return "wedge-film";
+          if (t === "ultrasonic-sensor" || t === "ultrasonic" || t === "udm" || n.includes("ultrasonic")) return "ultrasonic-sensor";
+          if (t === "laser-divergence" || t === "laser" || n.includes("laser divergence") || n.includes("divergence of a laser")) return "laser-divergence";
+          if (t === "planck" || t === "plancks-constant" || n.includes("planck")) return "planck";
+          if (t === "pof-attenuation" || t === "pof" || n.includes("attenuation") || n.includes("plastic optical fiber")) return "pof-attenuation";
+          if (t === "diode" || t === "diode-vi" || n.includes("diode") || n.includes("p-n junction")) return "diode";
+          if (t === "diffraction" || t === "diffraction-grating" || n.includes("diffraction")) return "diffraction-grating";
+          if (t === "hall-effect" || n.includes("hall effect")) return "hall-effect";
+          if (t === "sandbox" || n.includes("sandbox")) return "sandbox";
+          if (t === "colour-sensor" || n.includes("colour sensor")) return "colour-sensor";
+          if (t === "optical" || n.includes("optical fibre")) return "optical";
+          if (t === "projectile" || n.includes("projectile")) return "projectile";
+          return target || null;
+        }
+
+        // If Theory button clicked -> Open Aim, Theory & Apparatus manual page
+        const theoryBtn = e.target.closest(".btn-theory-link, .edu-btn-card-theory, [data-action='theory']");
+        if (theoryBtn) {
+          e.stopPropagation();
+          e.preventDefault();
+          const card = theoryBtn.closest(".edu-catalog-card, .lab-card");
+          const target = theoryBtn.getAttribute("data-id") || card?.getAttribute("data-exp-target") || card?.getAttribute("data-id") || "";
+          const name = card?.getAttribute("data-name") || "";
+          const expId = resolveExperimentKey(target, name);
+          if (expId) {
+            navigateTo(`/experiment/${expId}`);
+            setTimeout(() => {
+              const aimSec = document.getElementById("manual-sec-aim") || document.getElementById("manual-sec-theory");
+              if (aimSec) {
+                aimSec.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }, 150);
+          }
+          return;
+        }
+
+        // If Start Simulation button clicked -> Directly launch the simulator!
+        const performBtn = e.target.closest("[data-action='launch'], .edu-btn-card, .lab-card-btn, .btn-perform");
+        if (performBtn) {
+          e.stopPropagation();
+          e.preventDefault();
+          const card = performBtn.closest(".edu-catalog-card, .lab-card");
+          const target = performBtn.getAttribute("data-id") || card?.getAttribute("data-exp-target") || card?.getAttribute("data-id") || "";
+          const name = card?.getAttribute("data-name") || "";
+          const expId = resolveExperimentKey(target, name);
+          if (expId) {
+            startSimulatorFromDetails(expId);
+          } else {
+            showToast(`${name || "This experiment"} is currently in calibration. Full module coming soon!`);
+          }
+          return;
+        }
+
+        const card = e.target.closest(".edu-catalog-card, .lab-card");
+        if (!card) return;
+
+        const target = card.getAttribute("data-exp-target") || card.getAttribute("data-id");
+        const name = card.getAttribute("data-name") || "";
+        const expId = resolveExperimentKey(target, name);
+
+        // Card surface clicked -> Open detailed Project Modal (Reference UX)
+        const project = experimentsData.find(p => p.id === expId || p.id === target || p.title.toLowerCase() === name.toLowerCase());
+        if (project) {
+          openProjectModal(project);
+        } else if (expId) {
+          navigateTo(`/experiment/${expId}`);
+        } else {
+          showToast(`${name || "This experiment"} is currently in calibration. Full module coming soon!`);
+        }
+      });
+
+      // Filtering functionality for category pills & search query
+      let currentCategory = "all";
+      let currentSearchQuery = "";
+      const visibleCountPill = document.getElementById("exp-page-visible-count");
+      const expPageEmptyState = document.getElementById("exp-page-empty-state");
+      const expPageResetBtn = document.getElementById("exp-page-reset-btn");
+
+      function filterCards() {
+        const cards = pageGrid.querySelectorAll(".edu-catalog-card, .lab-card");
+        const q = currentSearchQuery.trim().toLowerCase();
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+          const cardName = (card.getAttribute("data-name") || "").toLowerCase();
+          const cardCatKey = (card.getAttribute("data-category") || "").toLowerCase();
+          const cardDesc = (card.querySelector(".edu-exp-card-desc, .card-desc")?.textContent || "").toLowerCase();
+          const cardCategory = (card.querySelector(".edu-exp-badge, .card-category")?.textContent || "").toLowerCase();
+          const shell = card.closest(".edu-catalog-shell, .card-perspective-shell");
+
+          const matchesCat = currentCategory === "all" || cardCatKey === currentCategory;
+          const matchesSearch = !q || cardName.includes(q) || cardDesc.includes(q) || cardCategory.includes(q) || cardCatKey.includes(q);
+
+          if (matchesCat && matchesSearch) {
+            visibleCount++;
+            card.style.display = "";
+            if (shell) shell.style.display = "";
+          } else {
+            card.style.display = "none";
+            if (shell) shell.style.display = "none";
+          }
+        });
+
+        if (visibleCountPill) {
+          visibleCountPill.textContent = visibleCount === 1 ? "1 Experiment" : `${visibleCount} Experiments`;
+        }
+        expPageEmptyState?.classList.toggle("hidden", visibleCount > 0);
+      }
+
+      catPills.forEach(pill => {
+        pill.addEventListener("click", () => {
+          catPills.forEach(p => p.classList.remove("active"));
+          pill.classList.add("active");
+          currentCategory = pill.getAttribute("data-filter") || "all";
+          filterCards();
+        });
+      });
+
+      searchInput?.addEventListener("input", (e) => {
+        currentSearchQuery = e.target.value;
+        filterCards();
+      });
+
+      expPageResetBtn?.addEventListener("click", () => {
+        currentCategory = "all";
+        currentSearchQuery = "";
+        if (searchInput) searchInput.value = "";
+        catPills.forEach(p => p.classList.toggle("active", p.getAttribute("data-filter") === "all"));
+        filterCards();
+      });
     }
-  }
-  const profileTrigger = e.target.closest("[data-action='open-profile']");
-  if (profileTrigger) {
-    e.preventDefault();
-    openProfileModal("overview");
-  }
-});
 
-// Start Simulator button bindings on experiment details page
-document.getElementById("btn-start-simulator")?.addEventListener("click", () => {
-  startSimulatorFromDetails(currentActiveDetailExpId);
-});
-document.querySelector(".btn-start-simulator-bottom")?.addEventListener("click", () => {
-  startSimulatorFromDetails(currentActiveDetailExpId);
-});
+    const ALL_14_QUIZ_IDS = [
+      "projectile",
+      "optical",
+      "colour-sensor",
+      "newtons-rings",
+      "wedge-film",
+      "hall-effect",
+      "diffraction",
+      "sandbox",
+      "planck",
+      "pof-attenuation",
+      "diode",
+      "laser-divergence",
+      "ultrasonic-sensor",
+      "rtd-sensor"
+    ];
+    let isQuizPageInitialized = false;
 
-window.addEventListener("popstate", () => {
-  handleRoute(window.location.pathname, window.location.hash);
-});
+    function getStoredBestScoreForQuiz(expId) {
+      const bank = getQuizBank(expId);
+      const bankId = bank?.experimentId || expId;
+      const val = Number(localStorage.getItem(`physix_quiz_highscore_${bankId}`) || 0);
+      return Number.isFinite(val) ? val : 0;
+    }
 
-export function showHomePage() {
-  tutorialManager.destroyTour();
-  document.body.classList.add("on-homepage");
-  if (physixHome) {
-    physixHome.classList.remove("hidden");
-  }
-  // Close any open modals
-  [explorerModal, theoryModal, profileModal, quizModal, editProfileModal, aiCopilotModal, legalModal].forEach(m => m?.classList.add("hidden"));
+    function refreshQuizCatalogScores() {
+      const grid = document.getElementById("quiz-page-grid");
+      if (!grid) return;
+      grid.querySelectorAll(".edu-quiz-card").forEach(card => {
+        const expId = card.getAttribute("data-quiz-exp");
+        const badgeEl = card.querySelector(".edu-quiz-score-pill");
+        if (!badgeEl || !expId) return;
+        const best = getStoredBestScoreForQuiz(expId);
+        badgeEl.textContent = best > 0 ? `Best: ${best} / 10` : "10Q Randomized";
+        badgeEl.classList.toggle("has-score", best > 0);
+      });
+    }
 
-  if (!homepageInstance) {
-    homepageInstance = initHomepage({
-      onExplore: () => {
-        navigateTo("/experiments");
-      },
-      onOpenTerms: () => {
-        navigateTo("/terms");
-      },
-      onOpenPrivacy: () => {
-        navigateTo("/privacy");
+    function renderQuizPageCards(grid) {
+      if (!grid) return;
+      grid.innerHTML = ALL_14_QUIZ_IDS.map((expId) => {
+        const visualId = expId === "diffraction" ? "diffraction-grating" : expId;
+        const visual = getExperimentCardVisual(visualId);
+        const meta = getExperimentQuizMeta(expId, visual.title);
+        const bank = getQuizBank(expId);
+        const totalBankQ = Array.isArray(bank?.questions) ? bank.questions.length : 50;
+        const best = getStoredBestScoreForQuiz(expId);
+        const scoreLabel = best > 0 ? `Best: ${best} / 10` : "10Q Randomized";
+        return `
+          <div class="edu-catalog-shell" data-category="${visual.filterKey}">
+            <article class="edu-catalog-card edu-quiz-card" data-quiz-exp="${expId}" data-category="${visual.filterKey}" data-name="${visual.title} ${meta.title}">
+              <div class="edu-exp-banner">
+                <span class="edu-exp-badge">
+                  <span class="edu-exp-badge-ico" aria-hidden="true">${visual.badgeIcon}</span>
+                  <span>${visual.badge}</span>
+                </span>
+                <span class="edu-quiz-score-pill ${best > 0 ? "has-score" : ""}">${scoreLabel}</span>
+                <div class="edu-exp-artwork" aria-hidden="true">
+                  ${visual.svg}
+                </div>
+              </div>
+
+              <div class="edu-exp-body">
+                <h3 class="edu-exp-card-title">${visual.title} Quiz</h3>
+                <p class="edu-exp-card-desc">10 randomized questions from the ${totalBankQ}-question ${visual.title} bank.</p>
+              </div>
+
+              <div class="edu-exp-card-footer edu-catalog-footer">
+                <button type="button" class="edu-btn edu-btn-primary edu-btn-pill edu-btn-card" data-quiz-launch="${expId}">
+                  <span>Start Quiz</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </button>
+              </div>
+            </article>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function initQuizPage() {
+      const quizGrid = document.getElementById("quiz-page-grid");
+      const searchInput = document.getElementById("quiz-page-search-input");
+      const catPills = document.querySelectorAll("#quiz-page-cat-pills .exp-cat-pill");
+      const visibleCountPill = document.getElementById("quiz-page-visible-count");
+      const emptyState = document.getElementById("quiz-page-empty-state");
+      const resetBtn = document.getElementById("quiz-page-reset-btn");
+
+      if (!quizGrid) return;
+
+      if (quizGrid.children.length === 0) {
+        renderQuizPageCards(quizGrid);
+      } else {
+        refreshQuizCatalogScores();
+      }
+
+      if (isQuizPageInitialized) return;
+      isQuizPageInitialized = true;
+
+      document.getElementById("quiz-page-nav-leaderboard")?.addEventListener("click", () => navigateTo("/leaderboard"));
+
+      quizGrid.addEventListener("click", (e) => {
+        const launchBtn = e.target.closest("[data-quiz-launch]");
+        const card = e.target.closest(".edu-quiz-card");
+        const targetExp = launchBtn?.getAttribute("data-quiz-launch") || card?.getAttribute("data-quiz-exp");
+        if (targetExp) {
+          openQuizForExperiment(targetExp);
+        }
+      });
+
+      let curCat = "all";
+      let curSearch = "";
+
+      function filterQuizCards() {
+        const cards = quizGrid.querySelectorAll(".edu-quiz-card");
+        const q = curSearch.trim().toLowerCase();
+        let count = 0;
+
+        cards.forEach((card) => {
+          const name = (card.getAttribute("data-name") || "").toLowerCase();
+          const catKey = (card.getAttribute("data-category") || "").toLowerCase();
+          const desc = (card.querySelector(".edu-exp-card-desc")?.textContent || "").toLowerCase();
+          const shell = card.closest(".edu-catalog-shell");
+
+          const okCat = curCat === "all" || catKey === curCat;
+          const okSearch = !q || name.includes(q) || desc.includes(q) || catKey.includes(q);
+          if (okCat && okSearch) {
+            count++;
+            card.style.display = "";
+            if (shell) shell.style.display = "";
+          } else {
+            card.style.display = "none";
+            if (shell) shell.style.display = "none";
+          }
+        });
+
+        if (visibleCountPill) {
+          visibleCountPill.textContent = count === 1 ? "1 Quiz" : `${count} Quizzes`;
+        }
+        emptyState?.classList.toggle("hidden", count > 0);
+      }
+
+      catPills.forEach((pill) => {
+        pill.addEventListener("click", () => {
+          catPills.forEach((p) => p.classList.remove("active"));
+          pill.classList.add("active");
+          curCat = pill.getAttribute("data-filter") || "all";
+          filterQuizCards();
+        });
+      });
+
+      searchInput?.addEventListener("input", (e) => {
+        curSearch = e.target.value;
+        filterQuizCards();
+      });
+
+      resetBtn?.addEventListener("click", () => {
+        curCat = "all";
+        curSearch = "";
+        if (searchInput) searchInput.value = "";
+        catPills.forEach((p) => p.classList.toggle("active", p.getAttribute("data-filter") === "all"));
+        filterQuizCards();
+      });
+    }
+
+    let leaderboardPageController = null;
+    function getLeaderboardPageController() {
+      if (!leaderboardPageController) {
+        leaderboardPageController = createLeaderboardPageController({
+          containerEl: document.getElementById("physix-leaderboard-page-root"),
+          onOpenProfile: (tab = "overview") => openProfileModal(tab),
+          onOpenLogin: () => openProfileModal("overview"),
+          getLocalFallbackStats: (uid) => {
+            const profile = getStoredUserProfile();
+            const totalXP = getAuthoritativeUserXp(uid || getActiveUserId());
+            const rankInfo = calculateRankFromXp(totalXP);
+            const badges = getStoredBadges(uid || getActiveUserId());
+            return {
+              name: auth?.currentUser?.displayName || profile.name || "PhysiX Scholar",
+              totalXP,
+              level: rankInfo.level,
+              badgesCount: badges.length
+            };
+          }
+        });
+      }
+      return leaderboardPageController;
+    }
+
+    window.addEventListener("online", () => {
+      flushPendingLeaderboardSyncs().catch(() => {});
+    });
+
+    function openLeaderboardModal() {
+      navigateTo("/leaderboard");
+    }
+
+    document.getElementById("btn-close-leaderboard")?.addEventListener("click", () => {
+      leaderboardModal?.classList.add("hidden");
+    });
+    document.getElementById("btn-leaderboard-ok")?.addEventListener("click", () => {
+      leaderboardModal?.classList.add("hidden");
+    });
+    document.getElementById("btn-leaderboard-go-quiz")?.addEventListener("click", () => {
+      leaderboardModal?.classList.add("hidden");
+      navigateTo("/quiz");
+    });
+    leaderboardModal?.addEventListener("click", (e) => {
+      if (e.target === leaderboardModal) {
+        leaderboardModal.classList.add("hidden");
       }
     });
-  } else {
-    homepageInstance.resume?.();
-  }
-}
 
-export function leaveHomePageAndExplore() {
-  navigateTo("/experiments");
-}
+    export function handleRoute(path = window.location.pathname, hash = window.location.hash) {
+      const cleanPath = (path || "/").toLowerCase();
+      const cleanHash = (hash || "").toLowerCase();
 
-export function openLegalModal(tab = "terms") {
-  if (tab === "terms") {
-    navigateTo("/terms");
-  } else {
-    navigateTo("/privacy");
-  }
-}
+      // Close any open modals and tours
+      quizMonitorState.active = false;
+      [explorerModal, theoryModal, profileModal, quizModal, leaderboardModal, editProfileModal, aiCopilotModal, legalModal].forEach(m => m?.classList.add("hidden"));
+      tutorialManager.destroyTour();
 
-btnCloseLegal?.addEventListener("click", () => {
-  legalModal?.classList.add("hidden");
-});
+      const termsPage = document.getElementById("physix-terms-page");
+      const privacyPage = document.getElementById("physix-privacy-page");
+      const expPage = document.getElementById("physix-experiments-page");
+      const quizPage = document.getElementById("physix-quiz-page");
+      const lbPage = document.getElementById("physix-leaderboard-page");
+      const detailPage = document.getElementById("physix-experiment-detail-page");
 
-btnLegalTabTerms?.addEventListener("click", () => openLegalModal("terms"));
-btnLegalTabPrivacy?.addEventListener("click", () => openLegalModal("privacy"));
+      termsPage?.classList.add("hidden");
+      privacyPage?.classList.add("hidden");
+      expPage?.classList.add("hidden");
+      quizPage?.classList.add("hidden");
+      lbPage?.classList.add("hidden");
+      detailPage?.classList.add("hidden");
 
-if (navLogo) {
-  navLogo.style.cursor = "pointer";
-  navLogo.setAttribute("title", "Return to PhysiX Homepage");
-  navLogo.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (window.location.hash || window.location.pathname !== "/") {
-      window.history.pushState({}, "", "/");
-    }
-    handleRoute("/", "");
-  });
-}
-
-// ==========================================
-// INITIAL SETUP & RUN
-// ==========================================
-initContentProtection();
-initCelebrations();
-
-// Initialize Tutorial / Guided Onboarding System
-tutorialManager.init({
-  getActiveUserId,
-  showToast
-});
-
-const btnReplayTutorial = document.getElementById("btn-replay-tutorial");
-btnReplayTutorial?.addEventListener("click", () => {
-  tutorialManager.startTutorial(activeExperimentId, true);
-});
-
-document.querySelectorAll("[data-tour-exp]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const targetExp = btn.getAttribute("data-tour-exp");
-    helpModal?.classList.add("hidden");
-    if (targetExp && targetExp !== activeExperimentId) {
-      switchExperiment(targetExp, true);
-    }
-    setTimeout(() => {
-      tutorialManager.startTutorial(targetExp || activeExperimentId, true);
-    }, 250);
-  });
-});
-
-// Initialize PWA / Offline System
-initPwaSystem().then(() => {
-  // Connect offline-manager's accurate network status to user-data-service
-  setNetworkStatusOverride(() => canPerformCloudOperation());
-}).catch(err => console.warn("[PWA] Initialization error:", err));
-
-// Initialize Deployment Update Manager (Version detection & notification modal)
-updateManager.init();
-
-// Listen for network changes to handle transitions
-onNetworkChange((isOnline, quality) => {
-  if (isOnline) {
-    console.log("[Network] Back online - restoring authoritative cloud state...");
-    updateAiServerStatus();
-    if (aiChatInput) aiChatInput.placeholder = "Ask Vectra AI about physics, formulas, or experiments...";
-    if (auth.currentUser && isUserAuthenticated()) {
-      completeVerifiedUserInitialization(auth.currentUser);
-    }
-  } else {
-    console.log("[Network] Gone offline - pausing cloud operations");
-    updateAiServerStatus();
-    if (aiChatInput) aiChatInput.placeholder = "Vectra AI is unavailable while offline";
-    // Clear any pending Firestore listeners to prevent errors
-    if (userDocUnsubscribe) {
-      userDocUnsubscribe();
-      userDocUnsubscribe = null;
-    }
-  }
-});
-
-// Start on appropriate page based on current URL path and hash
-const initialPath = window.location.pathname.toLowerCase();
-const initialHash = (window.location.hash || "").toLowerCase();
-
-if (initialPath.startsWith("/experiment/") || initialPath.startsWith("/simulations/") || initialPath.startsWith("/simulation/") || initialPath.endsWith("/terms") || initialPath.endsWith("/privacy") || initialPath.endsWith("/experiments") || initialPath.endsWith("/simulations")) {
-  document.body.classList.remove("on-homepage");
-  if (!initialPath.startsWith("/simulations/") && !initialPath.startsWith("/simulation/")) {
-    document.body.classList.add("on-standalone-page");
-  }
-  physixHome?.classList.add("hidden");
-  handleRoute(initialPath, initialHash);
-  initSplashScreen(() => {
-    handleRoute(initialPath, initialHash);
-  });
-} else if (initialHash === "#planck" || initialHash === "#plancks-constant" || initialHash === "#diffraction" || initialHash === "#diffraction-grating" || initialHash === "#hall-effect" || initialHash === "#sandbox" || initialHash === "#optical" || initialHash === "#colour-sensor" || initialHash === "#projectile") {
-  document.body.classList.remove("on-homepage");
-  physixHome?.classList.add("hidden");
-  initSplashScreen(() => {
-    let target = initialHash.replace("#", "");
-    if (target === "diffraction-grating") target = "diffraction";
-    else if (target === "plancks-constant" || target === "planck-constant") target = "planck";
-    switchExperiment(target, false);
-  });
-} else {
-  document.body.classList.add("on-homepage");
-  initSplashScreen(() => {
-    handleRoute(initialPath, initialHash);
-  });
-}
-initPhysixLogoAnimation();
-initMathRenderer();
-initTheme();
-initCustomCursor();
-loadUserProfile();
-
-// Asynchronously hydrate profile from Express API if available and local profile is incomplete
-(async () => {
-  try {
-    const activeUid = getActiveUserId();
-    const serverProf = await api.getProfile(activeUid);
-    if (serverProf && (serverProf.name || serverProf.college || serverProf.occ)) {
-      const cur = getStoredUserProfile();
-      const sCollege = (serverProf.college || serverProf.occ || "").trim();
-      const sName = (serverProf.name || "").trim();
-      if ((!cur.name && sName) || (!cur.college && sCollege)) {
-        const merged = {
-          ...cur,
-          name: cur.name || sName,
-          college: cur.college || sCollege,
-          occ: cur.occ || sCollege,
-          handle: cur.handle || serverProf.handle || "",
-          avatar: cur.avatar || serverProf.avatar || "quantum",
-          edu: cur.edu || serverProf.edu || "",
-          bio: cur.bio || serverProf.bio || "",
-          interests: cur.interests || serverProf.interests || ""
-        };
-        localStorage.setItem("physix_user_profile", JSON.stringify(merged));
-        loadUserProfile();
+      if (cleanPath.startsWith("/experiment/")) {
+        const parts = cleanPath.split("/").filter(Boolean);
+        const expId = parts[1] || "projectile";
+        if (expId.includes("nanotech")) {
+          showToast("The Nanotechnology Simulation experiment is no longer available.");
+          navigateTo("/experiments", true);
+          return;
+        }
+        openExperimentDetailsPage(expId);
+      } else if (cleanPath.startsWith("/simulations/") || cleanPath.startsWith("/simulation/")) {
+        const parts = cleanPath.split("/").filter(Boolean);
+        const expId = parts[1] || "projectile";
+        if (expId.includes("nanotech")) {
+          showToast("The Nanotechnology Simulation experiment is no longer available.");
+          navigateTo("/experiments", true);
+          return;
+        }
+        document.body.classList.remove("on-homepage");
+        document.body.classList.remove("on-standalone-page");
+        physixHome?.classList.add("hidden");
+        let mappedId = expId;
+        if (expId === "rtd-sensor" || expId === "rtd" || expId === "rtd-sensors" || expId === "pt100") mappedId = "rtd-sensor";
+        else if (expId === "newtons-rings" || expId === "newton" || expId === "newtons-ring" || expId === "newton-rings") mappedId = "newtons-rings";
+        else if (expId === "wedge-film" || expId === "wedge" || expId === "wedge-shaped-film" || expId === "thin-film-wedge") mappedId = "wedge-film";
+        else if (expId === "ultrasonic-sensor" || expId === "ultrasonic" || expId === "udm" || expId === "ultrasonic-distance") mappedId = "ultrasonic-sensor";
+        else if (expId === "laser-divergence" || expId === "laser" || expId === "laser-beam-divergence") mappedId = "laser-divergence";
+        else if (expId === "planck" || expId === "plancks-constant" || expId === "planck-constant") mappedId = "planck";
+        else if (expId === "pof-attenuation" || expId === "optical-attenuation" || expId === "pof") mappedId = "pof-attenuation";
+        else if (expId === "diode" || expId === "diode-vi" || expId === "pn-junction") mappedId = "diode";
+        else if (expId === "diffraction-grating" || expId === "diffraction") mappedId = "diffraction";
+        else if (expId === "optical-fibre" || expId === "optical") mappedId = "optical";
+        else if (expId === "colour-sensor" || expId === "color-sensor") mappedId = "colour-sensor";
+        else if (expId === "hall-effect" || expId === "hall") mappedId = "hall-effect";
+        else if (expId === "sandbox" || expId === "physics-sandbox") mappedId = "sandbox";
+        else mappedId = "projectile";
+        switchExperiment(mappedId, false);
+      } else if (cleanPath.endsWith("/terms")) {
+        document.body.classList.remove("on-homepage");
+        document.body.classList.add("on-standalone-page");
+        physixHome?.classList.add("hidden");
+        termsPage?.classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "instant" });
+      } else if (cleanPath.endsWith("/privacy")) {
+        document.body.classList.remove("on-homepage");
+        document.body.classList.add("on-standalone-page");
+        physixHome?.classList.add("hidden");
+        privacyPage?.classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "instant" });
+      } else if (cleanPath.endsWith("/experiments") || cleanPath.endsWith("/simulations") || cleanHash === "#simulations" || cleanHash === "#experiments") {
+        document.body.classList.remove("on-homepage");
+        document.body.classList.add("on-standalone-page");
+        physixHome?.classList.add("hidden");
+        expPage?.classList.remove("hidden");
+        initExperimentsPage();
+        window.scrollTo({ top: 0, behavior: "instant" });
+      } else if (cleanPath.endsWith("/quiz") || cleanPath.endsWith("/quizzes") || cleanHash === "#quiz" || cleanHash === "#quizzes") {
+        document.body.classList.remove("on-homepage");
+        document.body.classList.add("on-standalone-page");
+        physixHome?.classList.add("hidden");
+        quizPage?.classList.remove("hidden");
+        initQuizPage();
+        window.scrollTo({ top: 0, behavior: "instant" });
+      } else if (cleanPath.endsWith("/leaderboard") || cleanHash === "#leaderboard") {
+        document.body.classList.remove("on-homepage");
+        document.body.classList.add("on-standalone-page");
+        physixHome?.classList.add("hidden");
+        lbPage?.classList.remove("hidden");
+        getLeaderboardPageController().open();
+        window.scrollTo({ top: 0, behavior: "instant" });
+      } else if (cleanHash === "#rtd" || cleanHash === "#rtd-sensor" || cleanHash === "#rtd-sensors" || cleanHash === "#newton" || cleanHash === "#newtons-rings" || cleanHash === "#newtons-ring" || cleanHash === "#wedge" || cleanHash === "#wedge-film" || cleanHash === "#wedge-shaped-film" || cleanHash === "#ultrasonic" || cleanHash === "#ultrasonic-sensor" || cleanHash === "#udm" || cleanHash === "#laser" || cleanHash === "#laser-divergence" || cleanHash === "#planck" || cleanHash === "#plancks-constant" || cleanHash === "#diffraction" || cleanHash === "#diffraction-grating" || cleanHash === "#hall-effect" || cleanHash === "#sandbox" || cleanHash === "#pof-attenuation" || cleanHash === "#optical" || cleanHash === "#colour-sensor" || cleanHash === "#projectile") {
+        // Direct link to simulation
+        document.body.classList.remove("on-homepage");
+        document.body.classList.remove("on-standalone-page");
+        physixHome?.classList.add("hidden");
+        let mapped = cleanHash.replace("#", "");
+        if (mapped === "rtd" || mapped === "rtd-sensor" || mapped === "rtd-sensors") mapped = "rtd-sensor";
+        else if (mapped === "newton" || mapped === "newtons-ring" || mapped === "newton-rings") mapped = "newtons-rings";
+        else if (mapped === "wedge" || mapped === "wedge-shaped-film" || mapped === "thin-film-wedge") mapped = "wedge-film";
+        else if (mapped === "diode-vi" || mapped === "pn-junction") mapped = "diode";
+        else if (mapped === "diffraction-grating") mapped = "diffraction";
+        else if (mapped === "plancks-constant" || mapped === "planck-constant") mapped = "planck";
+        else if (mapped === "laser" || mapped === "laser-beam-divergence") mapped = "laser-divergence";
+        else if (mapped === "ultrasonic" || mapped === "udm" || mapped === "ultrasonic-distance") mapped = "ultrasonic-sensor";
+        switchExperiment(mapped, false);
+      } else if (cleanPath.endsWith("/profile") || cleanHash === "#profile") {
+        document.body.classList.remove("on-standalone-page");
+        if (!physixHome || physixHome.classList.contains("hidden")) {
+          // Keep simulator active underneath
+        } else {
+          showHomePage();
+        }
+        openProfileModal("overview");
+      } else {
+        // Default to Homepage
+        document.body.classList.remove("on-standalone-page");
+        showHomePage();
       }
     }
-  } catch (e) {}
-})();
-renderObservationsTable();
-renderChallenges();
-updateLauncher(DEFAULT_ANGLE, DEFAULT_HEIGHT);
-calculateTheoreticalResults();
 
-const runner = Runner.create();
-Runner.run(runner, engine);
-Render.run(render);
+    export function navigateTo(path, pushState = true) {
+      if (pushState && window.location.pathname !== path) {
+        window.history.pushState({}, "", path);
+      }
+      handleRoute(path);
+    }
+
+    // Global listener for [data-route] and profile triggers
+    document.addEventListener("click", (e) => {
+      const routeTrigger = e.target.closest("[data-route]");
+      if (routeTrigger) {
+        const route = routeTrigger.getAttribute("data-route");
+        if (route) {
+          e.preventDefault();
+          if (route === "/profile" || route.endsWith("/profile")) {
+            openProfileModal("overview");
+            return;
+          }
+          navigateTo(route);
+        }
+      }
+      const profileTrigger = e.target.closest("[data-action='open-profile']");
+      if (profileTrigger) {
+        e.preventDefault();
+        openProfileModal("overview");
+      }
+    });
+
+    // Start Simulator button bindings on experiment details page
+    document.getElementById("btn-start-simulator")?.addEventListener("click", () => {
+      startSimulatorFromDetails(currentActiveDetailExpId);
+    });
+    document.querySelector(".btn-start-simulator-bottom")?.addEventListener("click", () => {
+      startSimulatorFromDetails(currentActiveDetailExpId);
+    });
+
+    window.addEventListener("popstate", () => {
+      handleRoute(window.location.pathname, window.location.hash);
+    });
+
+    export function showHomePage() {
+      tutorialManager.destroyTour();
+      document.body.classList.add("on-homepage");
+      if (physixHome) {
+        physixHome.classList.remove("hidden");
+      }
+      // Close any open modals
+      [explorerModal, theoryModal, profileModal, quizModal, editProfileModal, aiCopilotModal, legalModal].forEach(m => m?.classList.add("hidden"));
+
+      if (!homepageInstance) {
+        homepageInstance = initHomepage({
+          onExplore: () => {
+            navigateTo("/experiments");
+          },
+          onStartLearning: () => {
+            startSimulatorFromDetails("projectile");
+          },
+          onOpenExperiment: (expId) => {
+            navigateTo(`/experiment/${expId}`);
+          },
+          onOpenSandbox: () => {
+            startSimulatorFromDetails("sandbox");
+          },
+          onOpenVectraAi: () => {
+            openAiCopilot();
+          },
+          onOpenTests: () => {
+            navigateTo("/quiz");
+          },
+          onOpenProfile: () => {
+            openProfileModal("overview");
+          },
+          onOpenLeaderboard: () => {
+            navigateTo("/leaderboard");
+          },
+          onOpenHelp: () => {
+            btnOpenHelp?.click();
+          },
+          onOpenTerms: () => {
+            navigateTo("/terms");
+          },
+          onOpenPrivacy: () => {
+            navigateTo("/privacy");
+          }
+        });
+      } else {
+        homepageInstance.resume?.();
+      }
+    }
+
+    export function leaveHomePageAndExplore() {
+      navigateTo("/experiments");
+    }
+
+    export function openLegalModal(tab = "terms") {
+      if (tab === "terms") {
+        navigateTo("/terms");
+      } else {
+        navigateTo("/privacy");
+      }
+    }
+
+    btnCloseLegal?.addEventListener("click", () => {
+      legalModal?.classList.add("hidden");
+    });
+
+    btnLegalTabTerms?.addEventListener("click", () => openLegalModal("terms"));
+    btnLegalTabPrivacy?.addEventListener("click", () => openLegalModal("privacy"));
+
+    if (navLogo) {
+      navLogo.style.cursor = "pointer";
+      navLogo.setAttribute("title", "Return to PhysiX Homepage");
+      navLogo.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (window.location.hash || window.location.pathname !== "/") {
+          window.history.pushState({}, "", "/");
+        }
+        handleRoute("/", "");
+      });
+    }
+
+    // ==========================================
+    // INITIAL SETUP & RUN
+    // ==========================================
+    initContentProtection();
+    initCelebrations();
+
+    // Initialize Tutorial / Guided Onboarding System
+    tutorialManager.init({
+      getActiveUserId,
+      showToast
+    });
+
+    // Guided tour first-time reward: 100 XP only the first time a tour is completed
+    window.addEventListener("physix:tutorial-completed", (e) => {
+      const detail = e && e.detail ? e.detail : {};
+      awardOneTimeXp("guidedTour", 100, `Guided Tour Completed: ${detail.expName || detail.expId || "Laboratory"}`).catch(() => { });
+    });
+
+    // CSV export first-time reward across all experiments: 100 XP once
+    window.addEventListener("physix:csv-exported", () => {
+      awardOneTimeXp("csvExport", 100, "CSV Export (First Time)").catch(() => { });
+    });
+
+    // PDF export first-time reward across all experiments: 100 XP once
+    window.addEventListener("physix:pdf-exported", () => {
+      awardOneTimeXp("pdfExport", 100, "PDF Export (First Time)").catch(() => { });
+    });
+
+    // Weekly Champion or external backend XP sync notification
+    window.addEventListener("physix:xp-synced", (e) => {
+      const d = e?.detail || {};
+      if (d.uid && typeof d.totalXP === "number") {
+        setAuthoritativeUserXp(d.uid, d.totalXP);
+        loadUserProfile();
+        if (d.awarded > 0) {
+          showChallengeGraffiti(d.reason || "Weekly Champion Reward", d.awarded);
+          showToast(`+${d.awarded} XP Earned: ${d.reason || "Weekly Champion"}!`);
+        }
+      }
+    });
+
+    const btnReplayTutorial = document.getElementById("btn-replay-tutorial");
+    btnReplayTutorial?.addEventListener("click", () => {
+      tutorialManager.startTutorial(activeExperimentId, true);
+    });
+
+    document.querySelectorAll("[data-tour-exp]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const targetExp = btn.getAttribute("data-tour-exp");
+        helpModal?.classList.add("hidden");
+        if (targetExp && targetExp !== activeExperimentId) {
+          switchExperiment(targetExp, true);
+        }
+        setTimeout(() => {
+          tutorialManager.startTutorial(targetExp || activeExperimentId, true);
+        }, 250);
+      });
+    });
+
+    // Initialize PWA / Offline System
+    initPwaSystem().then(() => {
+      // Connect offline-manager's accurate network status to user-data-service
+      setNetworkStatusOverride(() => canPerformCloudOperation());
+    }).catch(err => console.warn("[PWA] Initialization error:", err));
+
+    // Initialize Deployment Update Manager (Version detection & notification modal)
+    updateManager.init();
+
+    // Listen for network changes to handle transitions
+    onNetworkChange((isOnline, quality) => {
+      if (isOnline) {
+        console.log("[Network] Back online - restoring authoritative cloud state...");
+        updateAiServerStatus();
+        if (aiChatInput) aiChatInput.placeholder = "Ask Vectra AI about physics, formulas, or experiments...";
+        if (auth.currentUser && isUserAuthenticated()) {
+          completeVerifiedUserInitialization(auth.currentUser);
+        }
+      } else {
+        console.log("[Network] Gone offline - pausing cloud operations");
+        updateAiServerStatus();
+        if (aiChatInput) aiChatInput.placeholder = "Vectra AI is unavailable while offline";
+        // Clear any pending Firestore listeners to prevent errors
+        if (userDocUnsubscribe) {
+          userDocUnsubscribe();
+          userDocUnsubscribe = null;
+        }
+      }
+    });
+
+    // Start on appropriate page based on current URL path and hash
+    document.body.classList.add("physix-loaded");
+    const initialPath = window.location.pathname.toLowerCase();
+    const initialHash = (window.location.hash || "").toLowerCase();
+
+    if (initialPath.startsWith("/experiment/") || initialPath.startsWith("/simulations/") || initialPath.startsWith("/simulation/") || initialPath.endsWith("/terms") || initialPath.endsWith("/privacy") || initialPath.endsWith("/experiments") || initialPath.endsWith("/simulations") || initialPath.endsWith("/quiz") || initialPath.endsWith("/quizzes") || initialPath.endsWith("/leaderboard")) {
+      document.body.classList.remove("on-homepage");
+      if (!initialPath.startsWith("/simulations/") && !initialPath.startsWith("/simulation/")) {
+        document.body.classList.add("on-standalone-page");
+      }
+      physixHome?.classList.add("hidden");
+      initSplashScreen(() => {
+        handleRoute(initialPath, initialHash);
+      });
+    } else if (
+      initialHash &&
+      initialHash !== "#" &&
+      initialHash !== "#experiments" &&
+      initialHash !== "#simulations" &&
+      initialHash !== "#quiz" &&
+      initialHash !== "#quizzes" &&
+      initialHash !== "#profile" &&
+      initialHash !== "#terms" &&
+      initialHash !== "#privacy"
+    ) {
+      document.body.classList.remove("on-homepage");
+      document.body.classList.remove("on-standalone-page");
+      physixHome?.classList.add("hidden");
+      initSplashScreen(() => {
+        handleRoute(initialPath, initialHash);
+      });
+    } else {
+      document.body.classList.add("on-homepage");
+      initSplashScreen(() => {
+        handleRoute(initialPath, initialHash);
+      });
+    }
+    initMathRenderer();
+    initTheme();
+
+    // Mobile hamburger menu for Lab Workspace Header
+    const labMobileMenuBtn = document.getElementById("lab-mobile-menu-btn");
+    const labHeaderNavLinks = document.querySelector(".header .nav-links");
+    labMobileMenuBtn?.addEventListener("click", () => {
+      if (!labHeaderNavLinks) return;
+      const isOpen = labHeaderNavLinks.classList.toggle("is-mobile-open");
+      labMobileMenuBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+    labHeaderNavLinks?.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        labHeaderNavLinks.classList.remove("is-mobile-open");
+        labMobileMenuBtn?.setAttribute("aria-expanded", "false");
+      });
+    });
+
+    // Asynchronously hydrate profile from Express API if available and local profile is incomplete
+    (async () => {
+      try {
+        const activeUid = getActiveUserId();
+        const serverProf = await api.getProfile(activeUid);
+        if (serverProf && (serverProf.name || serverProf.college || serverProf.occ)) {
+          const cur = getStoredUserProfile();
+          const sCollege = (serverProf.college || serverProf.occ || "").trim();
+          const sName = (serverProf.name || "").trim();
+          if ((!cur.name && sName) || (!cur.college && sCollege)) {
+            const merged = {
+              ...cur,
+              name: cur.name || sName,
+              college: cur.college || sCollege,
+              occ: cur.occ || sCollege,
+              handle: cur.handle || serverProf.handle || "",
+              avatar: cur.avatar || serverProf.avatar || "quantum",
+              edu: cur.edu || serverProf.edu || "",
+              bio: cur.bio || serverProf.bio || "",
+              interests: cur.interests || serverProf.interests || ""
+            };
+            localStorage.setItem("physix_user_profile", JSON.stringify(merged));
+            loadUserProfile();
+          }
+        }
+      } catch (e) { }
+    })();
+  renderObservationsTable();
+  renderChallenges();
+  updateLauncher(DEFAULT_ANGLE, DEFAULT_HEIGHT);
+  calculateTheoreticalResults();
+
+  const runner = Runner.create();
+  Runner.run(runner, engine);
+  Render.run(render);
+

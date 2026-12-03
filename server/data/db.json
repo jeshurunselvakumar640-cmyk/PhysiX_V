@@ -14,10 +14,10 @@
         "updatedAt": "2026-09-01T13:27:28.653Z"
       },
       "telemetry": {
-        "totalLaunches": 2,
+        "totalLaunches": 4,
         "maxRange": 0,
         "maxHeight": 0,
-        "maxVelocity": 25,
+        "maxVelocity": 32,
         "totalAirtime": 0,
         "targetHits": 0,
         "planetsUsed": {
@@ -46,7 +46,8 @@
         "badge-high-velocity",
         "badge-optimal-angle",
         "badge-lab-veteran",
-        "badge-semiconductor-specialist"
+        "badge-semiconductor-specialist",
+        "badge-high-platform"
       ],
       "quizHighScore": 10,
       "observations": [
@@ -532,33 +533,60 @@
         "interests": "",
         "bio": "",
         "createdAt": "2026-09-21T16:15:28.210Z",
-        "updatedAt": "2026-10-19T16:12:25.841Z",
+        "updatedAt": "2026-12-02T15:23:23.181Z",
         "email": "jeshurunselvakumar640@gmail.com",
-        "streak": 4,
-        "highestStreak": 4,
-        "lastLoginDate": "2026-10-19"
+        "streak": 2,
+        "highestStreak": 10,
+        "lastLoginDate": "2026-12-02"
       },
       "telemetry": {
-        "totalLaunches": 0,
-        "maxRange": 0,
-        "maxHeight": 0,
-        "maxVelocity": 0,
-        "totalAirtime": 0,
+        "totalLaunches": 3,
+        "maxRange": 40.816326530612244,
+        "maxHeight": 10.20408163265306,
+        "maxVelocity": 25.5,
+        "totalAirtime": 2.8861501272920305,
         "targetHits": 0,
         "planetsUsed": {
-          "Earth": 0,
+          "Earth": 1,
           "Moon": 0,
           "Mars": 0,
           "Jupiter": 0
         }
       },
-      "flightLogs": [],
-      "observations": [],
+      "flightLogs": [
+        {
+          "id": 1,
+          "createdAt": "2026-12-02T12:04:53.796Z",
+          "time": "17:34:53",
+          "angle": 45,
+          "v0": 20,
+          "h0": 0,
+          "g": 9.8,
+          "range": 40.816326530612244,
+          "apex": 10.20408163265306,
+          "airtime": 2.8861501272920305
+        }
+      ],
+      "observations": [
+        {
+          "id": 1796215848407,
+          "createdAt": "2026-12-02T12:50:48.413Z",
+          "experiment": "Optical Fibre NA",
+          "reading": 1,
+          "L": 3.1,
+          "W": 3.12,
+          "na": 0.4498,
+          "theta": 26.7,
+          "wavelength": 650,
+          "time": "18:20:48"
+        }
+      ],
       "challenges": {},
-      "bonusXp": 2275,
+      "bonusXp": 2415,
       "badges": [
         "badge-profile-saved",
-        "badge-lab-veteran"
+        "badge-lab-veteran",
+        "badge-optimal-angle"
       ],
       "quizHighScore": 0
     },

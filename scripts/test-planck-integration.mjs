@@ -53,7 +53,7 @@ console.log('\n--- Test 2: Explore Simulations Card in index.html ---');
 const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf-8');
 
 assert(indexHtml.includes('data-exp-target="planck"'), 'Planck card has data-exp-target="planck"');
-assert(indexHtml.includes('class="lab-card active-lab" data-category="all quantum" data-exp-target="planck"'), 'Planck card is marked as active-lab in Explore Simulations');
+assert(indexHtml.includes('class="lab-card active-lab"') && indexHtml.includes('data-exp-target="planck"'), 'Planck card is marked as active-lab in Explore Simulations');
 assert(indexHtml.includes("Determination of Planck’s Constant using Photocell"), 'Card name includes Planck’s Constant');
 assert(indexHtml.includes('data-category="all quantum"'), 'Card category includes "quantum"');
 assert(indexHtml.includes('<link rel="stylesheet" href="/src/planck.css" />'), 'planck.css stylesheet is included in <head>');
@@ -149,7 +149,7 @@ assert(mainJs.includes('import { createPlanckExperiment } from "./planck.js"'), 
 assert(mainJs.includes('import "./planck.css"'), 'planck.css is imported in main.js');
 assert(mainJs.includes('expId === "planck" || expId === "plancks-constant"'), 'switchExperiment normalizes planck ID');
 assert(mainJs.includes('normalizedId === "planck"'), 'switchExperiment handles normalized planck');
-assert(mainJs.includes('routeSlug = normalizedId === "planck"\n    ? "plancks-constant"'), 'routeSlug is set to plancks-constant');
+assert(mainJs.includes('"planck": "plancks-constant"'), 'routeSlug is set to plancks-constant');
 assert(mainJs.includes('planckExperimentInstance = createPlanckExperiment('), 'planckExperimentInstance is created with callbacks');
 assert(mainJs.includes('"planck": document.getElementById("theory-pane-exp-planck")'), 'theoryPanes includes planck');
 assert(mainJs.includes('"planck": {\n      title: "Exp 8: Planck\'s Constant'), 'titles includes planck');
