@@ -1,86 +1,86 @@
 /**
- * PhysiX • Experiment 3: Study of Colour Sensor
- * High-precision, gamified, interactive virtual laboratory.
- * TCS3200 / TCS230 Optoelectronic light-to-frequency conversion model,
- * silicon photodiode array spectral response, tristimulus colorimetry,
- * real-time digital oscilloscope pulse generator, and inverse-square distance optics.
- * 100% Zero Emojis compliant.
+ * PhysiX • Experiment 3: TCS3200 Colour Sensor Virtual Laboratory
+ *
+ * Interactive hardware controller connecting:
+ *  - Pure scientific physics & colorimetry model (src/colour-sensor-physics.js)
+ *  - High-DPI TCS3200 PCB + 8x8 photodiode array + cm optical bench visualization
+ *  - Scientific square-wave oscilloscope canvas (Time vs Voltage, T = 1/f)
+ *  - Sequential SCAN RGB multiplexing (R -> G -> B -> Clear)
+ *  - Calibration, RGB interpretation, observation table, CSV/PDF export, and mastery missions
  */
 
-import { api } from "./api.js";
 import { generateLabReportPdf } from "./pdf-export.js";
-import { awardOneTimeXp } from "./main.js";
-
-// Preloaded TCS3200 colour sensor chip module image for Experiment 3
-let tcs3200ChipImage = null;
-if (typeof Image !== "undefined") {
-  tcs3200ChipImage = new Image();
-  tcs3200ChipImage.src = "/tcs3200-chip.png";
-}
+import {
+  PRESET_SWATCHES,
+  MYSTERY_SPECIMENS,
+  SCALING_TABLE,
+  FILTER_PIN_TABLE,
+  MODEL_PARAMS,
+  hexToRgb,
+  getFactoryWhiteReference100Hz,
+  simulateSensorChannelFrequencies,
+  reconstructRgbFromMeasuredFrequencies,
+  formatFrequencyHz,
+  formatPeriodUs
+} from "./colour-sensor-physics.js";
 
 export function createColourSensorExperiment(callbacks = {}) {
-  const { onXpAwarded, onExperimentRecorded, showToast, getActiveUserId, loadUserProfile, getStoredUserProfile, unlockBadge, isUserAuthenticated, openLoginModal, onChallengeCompleted } = callbacks;
+  const {
+    onXpAwarded,
+    onExperimentRecorded,
+    showToast,
+    getActiveUserId,
+    getStoredUserProfile,
+    unlockBadge,
+    isUserAuthenticated,
+    openLoginModal,
+    onChallengeCompleted
+  } = callbacks;
 
-  // Preset Calibrated Swatches
-  const PRESET_SWATCHES = {
-    red: { id: "red", name: "Crimson Red", hex: "#ef4444", r: 239, g: 68, b: 68, rRef: 0.94, gRef: 0.18, bRef: 0.18, domWl: 650 },
-    green: { id: "green", name: "Emerald Green", hex: "#10b981", r: 16, g: 185, b: 129, rRef: 0.12, gRef: 0.88, bRef: 0.35, domWl: 532 },
-    blue: { id: "blue", name: "Cobalt Blue", hex: "#3b82f6", r: 59, g: 130, b: 246, rRef: 0.15, gRef: 0.32, bRef: 0.95, domWl: 470 },
-    yellow: { id: "yellow", name: "Cadmium Yellow", hex: "#eab308", r: 234, g: 179, b: 8, rRef: 0.92, gRef: 0.86, bRef: 0.12, domWl: 580 },
-    cyan: { id: "cyan", name: "Cyan Aqua", hex: "#06b6d4", r: 6, g: 182, b: 212, rRef: 0.10, gRef: 0.82, bRef: 0.92, domWl: 495 },
-    magenta: { id: "magenta", name: "Magenta Violet", hex: "#d946ef", r: 217, g: 70, b: 239, rRef: 0.88, gRef: 0.15, bRef: 0.90, domWl: 420 },
-    orange: { id: "orange", name: "Amber Orange", hex: "#f97316", r: 249, g: 115, b: 22, rRef: 0.95, gRef: 0.55, bRef: 0.10, domWl: 605 },
-    violet: { id: "violet", name: "Deep Violet", hex: "#8b5cf6", r: 139, g: 92, b: 246, rRef: 0.50, gRef: 0.20, bRef: 0.92, domWl: 430 },
-    white: { id: "white", name: "White Calibration Card", hex: "#f8fafc", r: 248, g: 250, b: 252, rRef: 0.98, gRef: 0.98, bRef: 0.98, domWl: 550 },
-    black: { id: "black", name: "Matte Black Card", hex: "#1e293b", r: 30, g: 41, b: 59, rRef: 0.05, gRef: 0.05, bRef: 0.06, domWl: 0 }
-  };
-
-  // Mystery Specimen Database for Detective Challenge
-  const MYSTERY_SPECIMENS = {
-    m1: { id: "m1", name: "Specimen A", chemicalName: "Chlorophyll-A Extract", hex: "#15803d", rRef: 0.14, gRef: 0.75, bRef: 0.22, domWl: 545, clue: "Photosynthetic organic pigment with strong green reflection." },
-    m2: { id: "m2", name: "Specimen B", chemicalName: "Copper(II) Sulfate Hydrate", hex: "#0284c7", rRef: 0.08, gRef: 0.45, bRef: 0.92, domWl: 480, clue: "Inorganic transition metal salt with intense cyan-blue absorption spectrum." },
-    m3: { id: "m3", name: "Specimen C", chemicalName: "Potassium Permanganate", hex: "#7e22ce", rRef: 0.65, gRef: 0.12, bRef: 0.85, domWl: 415, clue: "Potent crystalline oxidizer exhibiting deep royal magenta-purple hue." },
-    m4: { id: "m4", name: "Specimen D", chemicalName: "Curcumin Bio-Extract", hex: "#f59e0b", rRef: 0.95, gRef: 0.72, bRef: 0.08, domWl: 585, clue: "Natural polyphenol dye exhibiting vivid golden-amber spectral peaks." }
-  };
-
-  // Scientific Model State
   const state = {
-    // Hardware Switches & Pins
     powerSupplyOn: false,
-    ledArrayActive: false,
-    scaling: "20%", // "0%", "2%", "20%", "100%"
-    filterChannel: "clear", // "red", "green", "blue", "clear"
-    distanceMm: 12.0, // Standoff distance in mm (5.0 to 30.0 mm, optimal ~ 10-14 mm)
+    measurementActive: false,
+    supplyVoltageV: 5.0,
+    ledArrayActive: true,
+    scaling: "20%",          // "2%", "20%", "100%", "0%"
+    filterChannel: "clear",  // "red", "green", "blue", "clear"
+    distanceCm: 2.0,         // 1.0 to 10.0 cm
+    ambientPct: 10,          // 0 to 100%
 
-    // Active Swatch State
+    // Object selection
     currentSwatchId: "red",
     isCustomMode: false,
     customColorHex: "#f59e0b",
     isMysteryMode: false,
     mysteryId: "m1",
 
-    // Calibration Reference (White Card at 12mm with 20% scaling)
-    whiteRefFreqs: { red: 82.5, green: 89.0, blue: 94.2, clear: 118.5 },
+    // Calibration (normalized to 100% scaling equivalent Hz)
+    whiteRef100Hz: getFactoryWhiteReference100Hz(),
+    isUserCalibrated: false,
+    calibDescription: "Factory (2.0 cm, 5V, LED ON)",
 
-    // Real-time calculated frequencies (kHz)
-    freqRed: 0,
-    freqGreen: 0,
-    freqBlue: 0,
-    freqClear: 0,
-    currentOutputFrequency: 0, // kHz for active S2/S3 channel
+    // Sequential scan & single-channel measured values (in Hz)
+    isScanning: false,
+    measuredChannels: {
+      red: { hz: 0, status: "IDLE" },
+      green: { hz: 0, status: "IDLE" },
+      blue: { hz: 0, status: "IDLE" },
+      clear: { hz: 0, status: "IDLE" }
+    },
+    lastSim: null,
+    lastRecon: {
+      r: 0,
+      g: 0,
+      b: 0,
+      hex: "#000000",
+      detectedColor: "OFFLINE",
+      status: "OFFLINE",
+      warning: null,
+      signalQualityPct: 0
+    },
 
-    // Normalized color reconstruction (0 - 255)
-    reconR: 0,
-    reconG: 0,
-    reconB: 0,
-    reconHex: "#000000",
-    matchFidelityPct: 0,
-    dominantWavelengthNm: 0,
-
-    // Observations
     observations: [],
 
-    // Mastery Challenges
     challenges: {
       primaryCalib: {
         completed: false,
@@ -100,202 +100,217 @@ export function createColourSensorExperiment(callbacks = {}) {
     }
   };
 
-  // Canvas contexts
   let benchCanvas = null;
   let benchCtx = null;
   let oscCanvas = null;
   let oscCtx = null;
 
-  const BENCH_LOGICAL_W = 800;
-  const BENCH_LOGICAL_H = 380;
-  const OSC_LOGICAL_W = 380;
-  const OSC_LOGICAL_H = 300;
+  const BENCH_LOGICAL_W = 820;
+  const BENCH_LOGICAL_H = 400;
+  const OSC_LOGICAL_W = 640;
+  const OSC_LOGICAL_H = 280;
 
-  // Animation frame loop
   let animationFrameId = null;
+  let scanTimerId = null;
   let oscPhase = 0;
   let photonTick = 0;
+  let eventsBound = false;
 
-  // Clickable interactive bounding boxes on bench canvas
   const clickRegions = {
-    powerSwitch: { x: 45, y: 250, w: 45, h: 45 },
-    ledSwitch: { x: 105, y: 250, w: 45, h: 45 },
-    sensorArray: { x: 260, y: 130, w: 90, h: 90 },
-    specimenStage: { x: 480, y: 110, w: 100, h: 140 }
+    powerBtn: { x: 48, y: 274, w: 66, h: 28 },
+    ledBtn: { x: 124, y: 274, w: 66, h: 28 },
+    specimenStage: { x: 400, y: 80, w: 72, h: 170 }
   };
 
-  function isApparatusOperable() {
-    return state.powerSupplyOn && state.scaling !== "0%";
+  // Optional crisp hardware click audio (safe if Web Audio unavailable)
+  let audioCtx = null;
+  function playUiTone(type = "click") {
+    try {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+      if (!audioCtx) audioCtx = new AudioCtor();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = type === "power-on" ? 660 : type === "power-off" ? 320 : 520;
+      gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.065);
+    } catch (_) {}
   }
 
-  function hexToRgb(hex) {
-    const clean = hex.replace("#", "");
-    const bigint = parseInt(clean, 16);
-    return {
-      r: (bigint >> 16) & 255,
-      g: (bigint >> 8) & 255,
-      b: bigint & 255
-    };
-  }
-
-  function getActiveSampleReflectance() {
+  function getActiveSample() {
     if (state.isMysteryMode) {
-      const myst = MYSTERY_SPECIMENS[state.mysteryId] || MYSTERY_SPECIMENS.m1;
+      const m = MYSTERY_SPECIMENS[state.mysteryId] || MYSTERY_SPECIMENS.m1;
       return {
-        name: myst.name,
-        hex: myst.hex,
-        rRef: myst.rRef,
-        gRef: myst.gRef,
-        bRef: myst.bRef,
-        domWl: myst.domWl,
+        id: m.id,
+        name: m.name,
+        label: m.name,
+        hex: m.hex,
+        rRef: m.rRef,
+        gRef: m.gRef,
+        bRef: m.bRef,
+        domWl: m.domWl,
         isMystery: true
       };
     }
 
     if (state.isCustomMode) {
       const rgb = hexToRgb(state.customColorHex);
-      const rRef = Math.max(0.04, rgb.r / 255);
-      const gRef = Math.max(0.04, rgb.g / 255);
-      const bRef = Math.max(0.04, rgb.b / 255);
-      let domWl = 550;
-      if (rRef > gRef && rRef > bRef) domWl = 630;
-      else if (gRef > rRef && gRef > bRef) domWl = 530;
-      else if (bRef > rRef && bRef > gRef) domWl = 465;
       return {
-        name: `Custom (${state.customColorHex})`,
+        id: "custom",
+        name: `Custom (${state.customColorHex.toUpperCase()})`,
+        label: `Custom (${state.customColorHex.toUpperCase()})`,
         hex: state.customColorHex,
-        rRef,
-        gRef,
-        bRef,
-        domWl,
+        rRef: rgb.r / 255,
+        gRef: rgb.g / 255,
+        bRef: rgb.b / 255,
+        domWl: 550,
         isMystery: false
       };
     }
 
-    const preset = PRESET_SWATCHES[state.currentSwatchId] || PRESET_SWATCHES.red;
-    return {
-      name: preset.name,
-      hex: preset.hex,
-      rRef: preset.rRef,
-      gRef: preset.gRef,
-      bRef: preset.bRef,
-      domWl: preset.domWl,
-      isMystery: false
-    };
+    const p = PRESET_SWATCHES[state.currentSwatchId] || PRESET_SWATCHES.red;
+    return { ...p, isMystery: false };
   }
 
-  // ==========================================
-  // SCIENTIFIC OPTOELECTRONICS CALCULATIONS
-  // ==========================================
-  function calculateSensorPhysics() {
+  function cancelScanSequence() {
+    if (scanTimerId) {
+      clearTimeout(scanTimerId);
+      scanTimerId = null;
+    }
+    state.isScanning = false;
+  }
+
+  function markOtherChannelsStale(activeChannel) {
+    ["red", "green", "blue", "clear"].forEach((ch) => {
+      if (ch === activeChannel) return;
+      if (state.measuredChannels[ch].status === "ACTIVE" || state.measuredChannels[ch].status === "MEASURED") {
+        state.measuredChannels[ch].status = "STALE";
+      }
+    });
+  }
+
+  function recomputeSensorModel({ parameterChanged = false } = {}) {
+    const sample = getActiveSample();
+    const sim = simulateSensorChannelFrequencies({
+      powerOn: state.powerSupplyOn && state.measurementActive,
+      supplyVoltageV: state.supplyVoltageV,
+      ledOn: state.ledArrayActive,
+      scaling: state.scaling,
+      filterChannel: state.filterChannel,
+      distanceCm: state.distanceCm,
+      ambientPct: state.ambientPct,
+      sample
+    });
+    state.lastSim = sim;
+
     if (!state.powerSupplyOn || state.scaling === "0%") {
-      state.freqRed = 0;
-      state.freqGreen = 0;
-      state.freqBlue = 0;
-      state.freqClear = 0;
-      state.currentOutputFrequency = 0;
-      state.reconR = 0;
-      state.reconG = 0;
-      state.reconB = 0;
-      state.reconHex = "#000000";
-      state.matchFidelityPct = 0;
-      state.dominantWavelengthNm = 0;
-      return;
-    }
-
-    // Scaling multiplier
-    let scaleMult = 0.2; // default 20%
-    if (state.scaling === "2%") scaleMult = 0.02;
-    else if (state.scaling === "100%") scaleMult = 1.0;
-
-    // Illumination Factor
-    const illFactor = state.ledArrayActive ? 1.0 : 0.08; // Ambient dark response if LEDs are OFF
-
-    // Inverse Square Distance Attenuation Model with optimal focal distance d0 = 12mm
-    // At d < 7mm, shadow vignette reduces efficiency; at d > 15mm, 1/d^2 light dropoff dominates
-    const d = state.distanceMm;
-    const d0 = 12.0;
-    let distanceEfficiency = 1.0;
-    if (d < d0) {
-      // Slight mechanical shading under 8mm
-      distanceEfficiency = Math.max(0.65, 1.0 - Math.pow((d0 - d) / d0, 1.6) * 0.45);
+      ["red", "green", "blue", "clear"].forEach((ch) => {
+        state.measuredChannels[ch] = { hz: 0, status: "OFF" };
+      });
+    } else if (!state.measurementActive) {
+      ["red", "green", "blue", "clear"].forEach((ch) => {
+        if (state.measuredChannels[ch].status === "ACTIVE") {
+          state.measuredChannels[ch].status = "PAUSED";
+        }
+      });
     } else {
-      // Inverse square dropoff
-      distanceEfficiency = Math.pow(d0 / d, 1.75);
+      if (parameterChanged) {
+        markOtherChannelsStale(state.filterChannel);
+      }
+      state.measuredChannels[state.filterChannel] = {
+        hz: sim.activeFrequencyHz,
+        status: "ACTIVE"
+      };
     }
 
-    const sample = getActiveSampleReflectance();
-    const baseFreq = 500.0 * scaleMult * illFactor * distanceEfficiency; // Max base scale kHz
-
-    // Silicon Photodiode Matrix Cross-Talk Responsivity Matrix (TCS3200 empirical model)
-    // Red Channel: peak red + slight blue/IR leak
-    state.freqRed = Math.max(0.2, baseFreq * (0.86 * sample.rRef + 0.08 * sample.gRef + 0.06 * sample.bRef));
-    // Green Channel: peak green + slight red/blue overlap
-    state.freqGreen = Math.max(0.2, baseFreq * (0.10 * sample.rRef + 0.82 * sample.gRef + 0.08 * sample.bRef));
-    // Blue Channel: peak blue + slight green overlap
-    state.freqBlue = Math.max(0.2, baseFreq * (0.08 * sample.rRef + 0.14 * sample.gRef + 0.84 * sample.bRef));
-    // Clear Channel: broadband unfiltered summation
-    state.freqClear = Math.max(0.4, baseFreq * (0.33 * sample.rRef + 0.38 * sample.gRef + 0.29 * sample.bRef) * 1.35);
-
-    // Active Channel Output Frequency
-    switch (state.filterChannel) {
-      case "red":
-        state.currentOutputFrequency = state.freqRed;
-        break;
-      case "green":
-        state.currentOutputFrequency = state.freqGreen;
-        break;
-      case "blue":
-        state.currentOutputFrequency = state.freqBlue;
-        break;
-      case "clear":
-      default:
-        state.currentOutputFrequency = state.freqClear;
-        break;
-    }
-
-    // Normalized Chromaticity & RGB Reconstruction via White Balance Reference
-    const refScale = (500.0 * scaleMult * illFactor * distanceEfficiency) / (500.0 * 0.2 * 1.0 * 1.0);
-    const expectedWhiteR = Math.max(1, state.whiteRefFreqs.red * refScale);
-    const expectedWhiteG = Math.max(1, state.whiteRefFreqs.green * refScale);
-    const expectedWhiteB = Math.max(1, state.whiteRefFreqs.blue * refScale);
-
-    let rawR = Math.min(255, Math.max(0, Math.round((state.freqRed / expectedWhiteR) * 255)));
-    let rawG = Math.min(255, Math.max(0, Math.round((state.freqGreen / expectedWhiteG) * 255)));
-    let rawB = Math.min(255, Math.max(0, Math.round((state.freqBlue / expectedWhiteB) * 255)));
-
-    if (!state.ledArrayActive) {
-      rawR = Math.round(rawR * 0.2);
-      rawG = Math.round(rawG * 0.2);
-      rawB = Math.round(rawB * 0.2);
-    }
-
-    state.reconR = rawR;
-    state.reconG = rawG;
-    state.reconB = rawB;
-
-    const toHex = (c) => {
-      const h = c.toString(16);
-      return h.length === 1 ? "0" + h : h;
+    const measuredHzObj = {
+      red: state.measuredChannels.red.hz,
+      green: state.measuredChannels.green.hz,
+      blue: state.measuredChannels.blue.hz,
+      clear: state.measuredChannels.clear.hz
     };
-    state.reconHex = `#${toHex(rawR)}${toHex(rawG)}${toHex(rawB)}`;
-    state.dominantWavelengthNm = sample.domWl;
 
-    // Calculate match fidelity % compared to sample target
-    const targetRgb = hexToRgb(sample.hex);
-    const distR = rawR - targetRgb.r;
-    const distG = rawG - targetRgb.g;
-    const distB = rawB - targetRgb.b;
-    const euclideanDist = Math.sqrt(distR * distR + distG * distG + distB * distB);
-    const maxDist = Math.sqrt(255 * 255 * 3);
-    state.matchFidelityPct = Math.max(0, Math.min(100, Math.round((1 - euclideanDist / maxDist) * 100)));
+    // Derive RGB & colour solely from measured channel frequencies
+    const recon = reconstructRgbFromMeasuredFrequencies({
+      frequenciesHz: measuredHzObj,
+      scaleFactor: sim.scaleFactor,
+      whiteRef100Hz: state.whiteRef100Hz,
+      powerOn: sim.operable,
+      saturated: sim.saturated
+    });
 
-    // Live evaluate active challenges
+    // Warn when RGB channels haven't been scanned together yet for current settings
+    const needsScan =
+      sim.operable &&
+      !state.isScanning &&
+      ["red", "green", "blue"].some((ch) => state.measuredChannels[ch].status === "IDLE" || state.measuredChannels[ch].status === "STALE");
+
+    if (sim.operable && needsScan && !recon.warning) {
+      recon.warning = "One or more RGB channels were not scanned under current settings. Click SCAN RGB to measure R, G, B, and Clear sequentially.";
+    }
+
+    state.lastRecon = recon;
     evaluateLiveChallenges();
   }
 
+  function runSequentialRgbScan({ onComplete } = {}) {
+    if (!state.powerSupplyOn) {
+      if (showToast) showToast("Turn ON Main Power before scanning RGB channels.");
+      return;
+    }
+    if (state.scaling === "0%") {
+      if (showToast) showToast("Select 2%, 20%, or 100% frequency scaling before scanning.");
+      return;
+    }
+
+    cancelScanSequence();
+    state.measurementActive = true;
+    state.isScanning = true;
+
+    const sequence = ["red", "green", "blue", "clear"];
+    let idx = 0;
+
+    function stepNext() {
+      if (!state.powerSupplyOn || state.scaling === "0%" || !state.measurementActive) {
+        cancelScanSequence();
+        updateDomHud();
+        return;
+      }
+
+      const ch = sequence[idx];
+      state.filterChannel = ch;
+      recomputeSensorModel({ parameterChanged: false });
+      if (idx > 0) {
+        const prevCh = sequence[idx - 1];
+        state.measuredChannels[prevCh].status = "MEASURED";
+      }
+      updateDomHud();
+
+      idx += 1;
+      if (idx < sequence.length) {
+        scanTimerId = setTimeout(stepNext, 220);
+      } else {
+        scanTimerId = setTimeout(() => {
+          state.isScanning = false;
+          scanTimerId = null;
+          recomputeSensorModel({ parameterChanged: false });
+          updateDomHud();
+          if (typeof onComplete === "function") onComplete();
+        }, 200);
+      }
+    }
+
+    stepNext();
+  }
+
   // ==========================================
-  // HIGH-DPI RETINA CANVAS RENDERING
+  // HIGH-DPI CANVAS DRAWING
   // ==========================================
   function prepareCanvasDpi(canvas, ctx, logicalW, logicalH) {
     const dpr = window.devicePixelRatio || 1;
@@ -306,10 +321,8 @@ export function createColourSensorExperiment(callbacks = {}) {
     ctx.resetTransform();
     ctx.scale(dpr, dpr);
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
   }
 
-  // 1. RENDER MAIN HARDWARE BENCH CANVAS
   function renderBenchCanvas() {
     if (!benchCtx || !benchCanvas) return;
     prepareCanvasDpi(benchCanvas, benchCtx, BENCH_LOGICAL_W, BENCH_LOGICAL_H);
@@ -317,764 +330,369 @@ export function createColourSensorExperiment(callbacks = {}) {
     const ctx = benchCtx;
     const width = BENCH_LOGICAL_W;
     const height = BENCH_LOGICAL_H;
-    const isLight = document.documentElement.getAttribute("data-theme") === "light";
-    const sample = getActiveSampleReflectance();
+    const sample = getActiveSample();
+    const sim = state.lastSim || {};
+    const operable = Boolean(sim.operable);
+    const isLedOn = operable && state.ledArrayActive;
+    const ambFrac = state.ambientPct / 100;
 
     ctx.clearRect(0, 0, width, height);
 
-    // Workbench Background
-    ctx.fillStyle = isLight ? "#f0f9ff" : "#0a0f1d";
+    // Subtle workbench brightness reflects ambient illumination level (0-100%)
+    const bgShade = Math.round(234 + ambFrac * 20);
+    ctx.fillStyle = `rgb(${bgShade - 4}, ${bgShade - 6}, ${Math.min(255, bgShade + 4)})`;
     ctx.fillRect(0, 0, width, height);
 
-    // Fine grid
-    ctx.strokeStyle = isLight ? "rgba(186, 230, 253, 0.75)" : "rgba(30, 41, 59, 0.45)";
+    // Engineering grid
+    ctx.strokeStyle = "rgba(109, 40, 217, 0.08)";
     ctx.lineWidth = 1;
-    for (let x = 0; x < width; x += 25) {
+    for (let x = 0; x < width; x += 24) {
       ctx.beginPath();
       ctx.moveTo(x + 0.5, 0);
       ctx.lineTo(x + 0.5, height);
       ctx.stroke();
     }
-    for (let y = 0; y < height; y += 25) {
+    for (let y = 0; y < height; y += 24) {
       ctx.beginPath();
       ctx.moveTo(0, y + 0.5);
       ctx.lineTo(width, y + 0.5);
       ctx.stroke();
     }
 
-    // Laboratory Bench Top Plate
-    const benchY = 230;
-    const gradBench = ctx.createLinearGradient(0, benchY, 0, height);
-    gradBench.addColorStop(0, isLight ? "#e2e8f0" : "#131b2e");
-    gradBench.addColorStop(1, isLight ? "#cbd5e1" : "#0d1322");
-    ctx.fillStyle = gradBench;
-    ctx.fillRect(30, benchY, width - 60, height - benchY - 20);
-    ctx.strokeStyle = isLight ? "#94a3b8" : "#23314e";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(30, benchY, width - 60, height - benchY - 20);
+    // Lab Bench Surface
+    const benchY = 262;
+    ctx.fillStyle = "#e7e2f8";
+    ctx.fillRect(24, benchY, width - 48, height - benchY - 18);
+    ctx.strokeStyle = "#c4b5fd";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(24, benchY, width - 48, height - benchY - 18);
 
-    // Precision Graduated Vernier Optical Rail (under stage)
-    const railX = 220;
-    const railW = 440;
-    const railY = benchY + 15;
-    const railH = 22;
+    // Quick Interactive On-Bench Switches (Power & White LEDs)
+    const pBtn = clickRegions.powerBtn;
+    ctx.fillStyle = state.powerSupplyOn ? "#10b981" : "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(pBtn.x, pBtn.y, pBtn.w, pBtn.h, 6);
+    ctx.fill();
+    ctx.strokeStyle = state.powerSupplyOn ? "#047857" : "#94a3b8";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = state.powerSupplyOn ? "#ffffff" : "#0f172a";
+    ctx.font = "700 10px 'Inter', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(state.powerSupplyOn ? "PWR: ON" : "PWR: OFF", pBtn.x + pBtn.w / 2, pBtn.y + 18);
 
-    ctx.fillStyle = isLight ? "#cbd5e1" : "#1e293b";
+    const lBtn = clickRegions.ledBtn;
+    ctx.fillStyle = isLedOn ? "#f59e0b" : "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(lBtn.x, lBtn.y, lBtn.w, lBtn.h, 6);
+    ctx.fill();
+    ctx.strokeStyle = isLedOn ? "#b45309" : "#94a3b8";
+    ctx.stroke();
+    ctx.fillStyle = isLedOn ? "#ffffff" : "#0f172a";
+    ctx.fillText(state.ledArrayActive ? "LED: ON" : "LED: OFF", lBtn.x + lBtn.w / 2, lBtn.y + 18);
+
+    // Centimeter Optical Rail (1.0 cm to 10.0 cm)
+    const railX = 240;
+    const railW = 510;
+    const railY = benchY + 14;
+    const railH = 24;
+    ctx.fillStyle = "#f8fafc";
     ctx.fillRect(railX, railY, railW, railH);
-    ctx.strokeStyle = isLight ? "#64748b" : "#475569";
+    ctx.strokeStyle = "#64748b";
     ctx.lineWidth = 1.5;
     ctx.strokeRect(railX, railY, railW, railH);
 
-    // Rail Millimeter Tick Marks
-    ctx.fillStyle = isLight ? "#475569" : "#94a3b8";
-    ctx.font = "8px 'JetBrains Mono', monospace";
+    // Cm Tick Marks (1 cm to 10 cm)
+    const cmStartX = railX + 46;
+    const pxPerCm = 46;
+    ctx.font = "700 9px 'JetBrains Mono', monospace";
     ctx.textAlign = "center";
-    for (let mm = 0; mm <= 35; mm += 1) {
-      const tx = railX + 20 + mm * 11;
-      if (tx > railX + railW - 10) break;
-      const isMajor = mm % 5 === 0;
-      const isCm = mm % 10 === 0;
-      const tLen = isCm ? 12 : isMajor ? 8 : 4;
+    for (let cm = 1; cm <= 10; cm++) {
+      const tx = cmStartX + (cm - 1) * pxPerCm;
       ctx.beginPath();
       ctx.moveTo(tx, railY + railH);
-      ctx.lineTo(tx, railY + railH - tLen);
-      ctx.strokeStyle = isCm ? (isLight ? "#0f172a" : "#38bdf8") : isLight ? "#64748b" : "#64748b";
-      ctx.lineWidth = isCm ? 1.5 : 0.8;
+      ctx.lineTo(tx, railY + railH - 10);
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.4;
       ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(`${cm}cm`, tx, railY + railH - 12);
 
-      if (isMajor && mm >= 5 && mm <= 30) {
-        ctx.fillText(`${mm}`, tx, railY + railH - tLen - 3);
+      if (cm < 10) {
+        const halfX = tx + pxPerCm / 2;
+        ctx.beginPath();
+        ctx.moveTo(halfX, railY + railH);
+        ctx.lineTo(halfX, railY + railH - 5);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
     }
 
-    // Rail scale caption
-    ctx.fillStyle = isLight ? "#64748b" : "#64748b";
-    ctx.font = "9px 'Inter', sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText("Optical Standoff Distance (mm)", railX + railW - 10, railY + railH + 18);
+    // 1. TCS3200 BREAKOUT SENSOR MODULE (LEFT-CENTER)
+    const sensX = 110;
+    const sensY = 74;
+    const sensW = 118;
+    const sensH = 152;
 
-    // ==========================================
-    // 1. PHOTOREALISTIC TCS3200 CONTROLLER ENCLOSURE (REFERENCE DESIGN)
-    // ==========================================
-    const unitX = 35;
-    const unitY = 55;
-    const unitW = 275;
-    const unitH = 225;
+    // Mounting Pedestal
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(sensX + sensW / 2 - 12, sensY + sensH, 24, benchY - (sensY + sensH) + 14);
 
-    // 3D Angled Bench Instrument Side Profile (Left Anodized Cheek)
-    ctx.save();
+    // PCB Board
+    ctx.fillStyle = "#1e293b";
     ctx.beginPath();
-    ctx.moveTo(unitX, unitY + 12);
-    ctx.lineTo(unitX - 16, unitY + 36);
-    ctx.lineTo(unitX - 16, unitY + unitH);
-    ctx.lineTo(unitX, unitY + unitH);
-    ctx.closePath();
-    const gradCheek = ctx.createLinearGradient(unitX - 16, unitY, unitX, unitY + unitH);
-    gradCheek.addColorStop(0, "#2a151b");
-    gradCheek.addColorStop(0.5, "#181a24");
-    gradCheek.addColorStop(1, "#0f121a");
-    ctx.fillStyle = gradCheek;
+    ctx.roundRect(sensX, sensY, sensW, sensH, 8);
     ctx.fill();
-    ctx.strokeStyle = "#382026";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Side cheek screw fasteners
-    [unitY + 50, unitY + unitH - 25].forEach(sy => {
-      ctx.beginPath();
-      ctx.arc(unitX - 8, sy, 3, 0, Math.PI * 2);
-      ctx.fillStyle = "#64748b";
-      ctx.fill();
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    });
-
-    // Main Extruded Faceplate Body
-    const gradFace = ctx.createLinearGradient(unitX, unitY, unitX + unitW, unitY + unitH);
-    gradFace.addColorStop(0, "#1e2532");
-    gradFace.addColorStop(0.3, "#151b26");
-    gradFace.addColorStop(0.8, "#0d111a");
-    gradFace.addColorStop(1, "#090d15");
-    ctx.fillStyle = gradFace;
-    ctx.beginPath();
-    ctx.roundRect(unitX, unitY, unitW, unitH, 10);
-    ctx.fill();
-
-    // Outer Enclosure Machined Bevel
-    ctx.strokeStyle = "#334155";
+    ctx.strokeStyle = "#6d28d9";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Inner Recessed Control Deck Panel
-    const deckPad = 8;
-    const deckX = unitX + deckPad;
-    const deckY = unitY + deckPad;
-    const deckW = unitW - deckPad * 2;
-    const deckH = unitH - deckPad * 2;
-    ctx.fillStyle = "#0c1018";
-    ctx.beginPath();
-    ctx.roundRect(deckX, deckY, deckW, deckH, 6);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Silkscreen Header: TCS3200 CONTROLLER
-    ctx.fillStyle = "#f1f5f9";
-    ctx.font = "800 13px 'Outfit', 'Inter', sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText("TCS3200 CONTROLLER", deckX + 16, deckY + 22);
-
-    // Decorative Top Bevel Line
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(deckX + 16, deckY + 28);
-    ctx.lineTo(deckX + deckW - 16, deckY + 28);
-    ctx.stroke();
-
-    // ------------------------------------------
-    // CONCAVE BUTTON 1: POWER SWITCH (OFF / ON)
-    // ------------------------------------------
-    const pX = unitX + 50;
-    const pY = unitY + 115;
-    const btnRadius = 22;
-    clickRegions.powerSwitch = { x: pX - 26, y: pY - 35, w: 52, h: 72 };
-
-    // Label Top: POWER
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "800 9px 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("POWER", pX, pY - 26);
-
-    // Machined Metal Outer Bezel Ring (Concave Bezel)
-    ctx.beginPath();
-    ctx.arc(pX, pY, btnRadius, 0, Math.PI * 2);
-    const gradBezelP = ctx.createLinearGradient(pX - btnRadius, pY - btnRadius, pX + btnRadius, pY + btnRadius);
-    gradBezelP.addColorStop(0, "#475569");
-    gradBezelP.addColorStop(0.5, "#1e293b");
-    gradBezelP.addColorStop(1, "#0f172a");
-    ctx.fillStyle = gradBezelP;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 3;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Inset Concave Dish (Deep Inward Curved Depression)
-    ctx.beginPath();
-    ctx.arc(pX, pY, btnRadius - 3.5, 0, Math.PI * 2);
-    const gradDishP = ctx.createRadialGradient(pX, pY, 2, pX, pY, btnRadius - 3.5);
-    if (state.powerSupplyOn) {
-      gradDishP.addColorStop(0, "#2d080a");
-      gradDishP.addColorStop(0.65, "#4c0d12");
-      gradDishP.addColorStop(1, "#68131a");
-    } else {
-      gradDishP.addColorStop(0, "#060911");
-      gradDishP.addColorStop(0.6, "#101624");
-      gradDishP.addColorStop(1, "#1c2536");
-    }
-    ctx.fillStyle = gradDishP;
-    ctx.fill();
-
-    // Concave Depression Inner Top Shadow
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(pX, pY, btnRadius - 4.5, Math.PI * 1.1, Math.PI * 1.9);
-    ctx.stroke();
-
-    // Concave Bottom Reflection Arc
-    ctx.strokeStyle = state.powerSupplyOn ? "rgba(239, 68, 68, 0.4)" : "rgba(255, 255, 255, 0.12)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(pX, pY, btnRadius - 4.5, Math.PI * 0.1, Math.PI * 0.9);
-    ctx.stroke();
-
-    // Power Indicator Ring / Icon inside dish
-    ctx.beginPath();
-    ctx.arc(pX, pY, 9, 0, Math.PI * 2);
-    if (state.powerSupplyOn) {
-      ctx.shadowColor = "#ef4444";
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Illuminated Power Center Dot
+    // Header Pins on left edge (VCC, GND, S0, S1, S2, S3, OUT, OE)
+    const pinLabels = [
+      { name: "VCC", high: state.powerSupplyOn },
+      { name: "GND", high: false },
+      { name: "S0", high: sim.s0Pin === "HIGH" },
+      { name: "S1", high: sim.s1Pin === "HIGH" },
+      { name: "S2", high: sim.s2Pin === "HIGH" },
+      { name: "S3", high: sim.s3Pin === "HIGH" },
+      { name: "OUT", high: operable && Math.sin(oscPhase) > 0 },
+      { name: "OE", high: false }
+    ];
+    pinLabels.forEach((pin, idx) => {
+      const py = sensY + 18 + idx * 16;
+      ctx.fillStyle = pin.high ? "#22c55e" : "#cbd5e1";
       ctx.beginPath();
-      ctx.arc(pX, pY, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.shadowColor = "#ef4444";
-      ctx.shadowBlur = 8;
+      ctx.arc(sensX + 9, py, 3.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
-    } else {
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    // Label Bottom: OFF/ON
-    ctx.fillStyle = state.powerSupplyOn ? "#ef4444" : "#64748b";
-    ctx.font = "800 8.5px 'JetBrains Mono', monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(state.powerSupplyOn ? "ON" : "OFF/ON", pX, pY + 34);
-
-    // ------------------------------------------
-    // CONCAVE BUTTON 2: WHITE LED SPOTLIGHT (DARK / ACTIVE)
-    // ------------------------------------------
-    const ledX = unitX + 112;
-    const ledY = unitY + 115;
-    clickRegions.ledSwitch = { x: ledX - 26, y: ledY - 35, w: 52, h: 72 };
-
-    // Label Top: WHITE LED
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "800 9px 'Outfit', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("WHITE LED", ledX, ledY - 26);
-
-    // Machined Metal Outer Bezel Ring
-    ctx.beginPath();
-    ctx.arc(ledX, ledY, btnRadius, 0, Math.PI * 2);
-    const gradBezelL = ctx.createLinearGradient(ledX - btnRadius, ledY - btnRadius, ledX + btnRadius, ledY + btnRadius);
-    gradBezelL.addColorStop(0, "#475569");
-    gradBezelL.addColorStop(0.5, "#1e293b");
-    gradBezelL.addColorStop(1, "#0f172a");
-    ctx.fillStyle = gradBezelL;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 3;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Inset Concave Dish
-    ctx.beginPath();
-    ctx.arc(ledX, ledY, btnRadius - 3.5, 0, Math.PI * 2);
-    const gradDishL = ctx.createRadialGradient(ledX, ledY, 2, ledX, ledY, btnRadius - 3.5);
-    const isLedOn = state.ledArrayActive && state.powerSupplyOn;
-    if (isLedOn) {
-      gradDishL.addColorStop(0, "#082f49");
-      gradDishL.addColorStop(0.65, "#0c4a6e");
-      gradDishL.addColorStop(1, "#075985");
-    } else {
-      gradDishL.addColorStop(0, "#060911");
-      gradDishL.addColorStop(0.6, "#101624");
-      gradDishL.addColorStop(1, "#1c2536");
-    }
-    ctx.fillStyle = gradDishL;
-    ctx.fill();
-
-    // Concave Inner Shadow
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(ledX, ledY, btnRadius - 4.5, Math.PI * 1.1, Math.PI * 1.9);
-    ctx.stroke();
-
-    // Concave Dish Illuminated Ring
-    ctx.beginPath();
-    ctx.arc(ledX, ledY, 9, 0, Math.PI * 2);
-    if (isLedOn) {
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 14;
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Bright Core Glow
-      ctx.beginPath();
-      ctx.arc(ledX, ledY, 4, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 8;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    } else {
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    // Label Bottom: DARK / ACTIVE
-    ctx.fillStyle = isLedOn ? "#38bdf8" : "#64748b";
-    ctx.font = "800 8.5px 'JetBrains Mono', monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(isLedOn ? "ACTIVE" : "DARK", ledX, ledY + 34);
-
-    // ------------------------------------------
-    // DIGITAL OLED DISPLAY SCREEN (CENTER-RIGHT)
-    // ------------------------------------------
-    const lcdX = unitX + 154;
-    const lcdY = unitY + 68;
-    const lcdW = 114;
-    const lcdH = 70;
-
-    // Recessed Bezel
-    ctx.fillStyle = "#020409";
-    ctx.beginPath();
-    ctx.roundRect(lcdX, lcdY, lcdW, lcdH, 4);
-    ctx.fill();
-    ctx.strokeStyle = "#1e3a5f";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // OLED Backlight Sheen
-    if (state.powerSupplyOn) {
-      const gradOled = ctx.createLinearGradient(lcdX, lcdY, lcdX, lcdY + lcdH);
-      gradOled.addColorStop(0, "rgba(56, 189, 248, 0.08)");
-      gradOled.addColorStop(1, "rgba(2, 6, 23, 0.4)");
-      ctx.fillStyle = gradOled;
-      ctx.fill();
-    }
-
-    // Line 1: Filter Channel Selection
-    ctx.fillStyle = state.powerSupplyOn ? "#38bdf8" : "#475569";
-    ctx.font = "7px 'JetBrains Mono', monospace";
-    ctx.textAlign = "left";
-    ctx.fillText(`FILTER: S2,S3=[${getFilterPinText()}]`, lcdX + 7, lcdY + 14);
-
-    // Line 2: Large Frequency Readout (f_out)
-    ctx.font = "800 14px 'JetBrains Mono', monospace";
-    ctx.fillStyle = state.powerSupplyOn ? "#38bdf8" : "#334155";
-    if (state.powerSupplyOn) {
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 6;
-    }
-    ctx.fillText(
-      state.powerSupplyOn ? `${state.currentOutputFrequency.toFixed(1)} kHz` : "---.- kHz",
-      lcdX + 7,
-      lcdY + 36
-    );
-    ctx.shadowBlur = 0;
-
-    // Line 3: System Status & Scale
-    ctx.font = "7.5px 'JetBrains Mono', monospace";
-    ctx.fillStyle = state.powerSupplyOn ? "#7dd3fc" : "#475569";
-    ctx.fillText(`STATUS: CALIBRATED ${state.scaling}`, lcdX + 7, lcdY + 54);
-
-    // ------------------------------------------
-    // I/O MULTI-PIN CONNECTOR & BRAIDED CABLE
-    // ------------------------------------------
-    const ioX = unitX + 160;
-    const ioY = unitY + 154;
-
-    // Silkscreen Pinout Legend
-    ctx.fillStyle = "#64748b";
-    ctx.font = "7px 'JetBrains Mono', monospace";
-    ctx.textAlign = "left";
-    ctx.fillText("I/O: VCC GND S0 S1 S2 S3 OUT", ioX - 6, ioY + 8);
-
-    // Black IDC Header Socket Receptacle
-    ctx.fillStyle = "#030712";
-    ctx.beginPath();
-    ctx.roundRect(ioX + 2, ioY + 14, 82, 18, 3);
-    ctx.fill();
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Internal Pin Terminals
-    for (let p = 0; p < 8; p++) {
-      ctx.fillStyle = "#94a3b8";
-      ctx.fillRect(ioX + 8 + p * 9.5, ioY + 19, 3.5, 4);
-    }
-
-    // Flexible Braided Multi-Conductor Ribbon Cable
-    // Loops gracefully out of the I/O socket across to the TCS3200 sensor module
-    const sensW = 108;
-    const sensH = Math.round(sensW * (576 / 768)); // 81
-    const sensX = 437 - sensW; // 329
-    const sensY = Math.round(152.5 - sensH / 2); // 112
-
-    const cableStartX = ioX + 44;
-    const cableStartY = ioY + 28;
-    const cableEndX = sensX + 4;
-    const cableEndY = sensY + sensH / 2;
-
-    ctx.save();
-    // Render 6 braided wire conductors with alternating tones
-    const wireColors = ["#475569", "#64748b", "#94a3b8", "#cbd5e1", "#64748b", "#475569"];
-    wireColors.forEach((wColor, idx) => {
-      const offset = (idx - 2.5) * 2.2;
-      ctx.beginPath();
-      ctx.moveTo(cableStartX + offset, cableStartY);
-      ctx.bezierCurveTo(
-        cableStartX + 20 + offset, cableStartY + 45,
-        unitX + unitW + 20 + offset, 260,
-        cableEndX + offset, cableEndY
-      );
-      ctx.strokeStyle = wColor;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "700 8px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(pin.name, sensX + 16, py + 3);
     });
-    ctx.restore();
 
-    // ==========================================
-    // 2. PHOTOREALISTIC TCS3200 SENSOR MODULE & CHIP
-    // ==========================================
-    clickRegions.sensorArray = { x: sensX, y: sensY, w: sensW, h: sensH };
+    // Silkscreen title
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 10px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("TCS3200", sensX + sensW * 0.62, sensY + 18);
 
-    // Metal Optical Rail Mounting Pedestal under Sensor
-    const postW = 32;
-    const postX = sensX + sensW / 2 - postW / 2;
-    const postY = sensY + sensH;
-    const postH = Math.max(0, benchY + 15 - postY);
+    // Power LED & Output LED indicators on PCB
+    ctx.fillStyle = state.powerSupplyOn ? "#22c55e" : "#475569";
+    ctx.beginPath();
+    ctx.arc(sensX + sensW - 14, sensY + 15, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "700 7px 'Inter', sans-serif";
+    ctx.fillText("PWR", sensX + sensW - 14, sensY + 26);
 
-    if (postH > 0) {
-      const gradPost = ctx.createLinearGradient(postX, postY, postX + postW, postY);
-      gradPost.addColorStop(0, "#334155");
-      gradPost.addColorStop(0.3, "#64748b");
-      gradPost.addColorStop(0.7, "#94a3b8");
-      gradPost.addColorStop(1, "#1e293b");
-      ctx.fillStyle = gradPost;
-      ctx.fillRect(postX, postY, postW, postH);
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(postX, postY, postW, postH);
+    const outPulseOn = operable && sim.activeFrequencyHz > 0 && Math.sin(oscPhase) >= 0;
+    ctx.fillStyle = outPulseOn ? "#a855f7" : "#475569";
+    ctx.beginPath();
+    ctx.arc(sensX + sensW - 14, sensY + sensH - 18, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("OUT", sensX + sensW - 14, sensY + sensH - 7);
 
-      // Knurled thumb screw on mount
-      ctx.fillStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.arc(postX + postW / 2, postY + 14, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#475569";
-      ctx.stroke();
-    }
-
-    const hasChipImage = tcs3200ChipImage && tcs3200ChipImage.complete && tcs3200ChipImage.naturalWidth > 0;
-
-    // LED Positions on the Board
-    const ledPositions = hasChipImage ? [
-      [sensX + sensW * 0.26, sensY + sensH * 0.18],
-      [sensX + sensW * 0.74, sensY + sensH * 0.18],
-      [sensX + sensW * 0.26, sensY + sensH * 0.82],
-      [sensX + sensW * 0.74, sensY + sensH * 0.82]
-    ] : [
-      [sensX + 16, sensY + 26],
-      [sensX + sensW - 16, sensY + 26],
-      [sensX + 16, sensY + sensH - 26],
-      [sensX + sensW - 16, sensY + sensH - 26]
+    // 4 Corner Illumination White LEDs
+    const ledPositions = [
+      [sensX + 46, sensY + 34],
+      [sensX + sensW - 16, sensY + 34],
+      [sensX + 46, sensY + sensH - 34],
+      [sensX + sensW - 16, sensY + sensH - 34]
     ];
 
-    if (hasChipImage) {
-      // Photorealistic TCS3200 Breakout Module & Chip from User Image
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
-      ctx.drawImage(tcs3200ChipImage, sensX, sensY, sensW, sensH);
-      ctx.restore();
-
-      // If White LEDs active, render radiant illumination bloom over the 4 LED domes
+    ledPositions.forEach(([lx, ly]) => {
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(lx - 5, ly - 5, 10, 10);
+      ctx.beginPath();
+      ctx.arc(lx, ly, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = isLedOn ? "#ffffff" : "#94a3b8";
+      ctx.fill();
       if (isLedOn) {
         ctx.save();
-        ledPositions.forEach(([lx, ly]) => {
-          ctx.beginPath();
-          ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.shadowColor = "#ffffff";
-          ctx.shadowBlur = 16;
-          ctx.fill();
-
-          ctx.beginPath();
-          ctx.arc(lx, ly, 9, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
-          ctx.shadowBlur = 24;
-          ctx.fill();
-        });
-        ctx.restore();
-      }
-
-      // If Power is ON, highlight active photodiode channel in center chip U1
-      if (state.powerSupplyOn) {
-        const icCx = sensX + sensW / 2;
-        const icCy = sensY + sensH / 2;
-        const filterColor = state.filterChannel === "red" ? "#ef4444"
-          : state.filterChannel === "green" ? "#10b981"
-          : state.filterChannel === "blue" ? "#38bdf8"
-          : "rgba(255, 255, 255, 0.9)";
-
-        ctx.save();
-        ctx.strokeStyle = filterColor;
-        ctx.lineWidth = 1.2;
-        ctx.shadowColor = filterColor;
-        ctx.shadowBlur = 8;
-        ctx.strokeRect(icCx - 5, icCy - 5, 10, 10);
-
-        ctx.fillStyle = filterColor;
-        ctx.globalAlpha = 0.35;
-        ctx.fillRect(icCx - 4, icCy - 4, 8, 8);
-        ctx.restore();
-      }
-    } else {
-      // Fallback: Sensor PCB Plate & IC
-      const gradPcb = ctx.createLinearGradient(sensX, sensY, sensX + sensW, sensY + sensH);
-      gradPcb.addColorStop(0, "#0c234b");
-      gradPcb.addColorStop(0.5, "#081b3a");
-      gradPcb.addColorStop(1, "#051126");
-      ctx.fillStyle = gradPcb;
-      ctx.beginPath();
-      ctx.roundRect(sensX, sensY, sensW, sensH, 6);
-      ctx.fill();
-      ctx.strokeStyle = "#1d4ed8";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ledPositions.forEach(([lx, ly]) => {
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(lx - 5, ly - 5, 10, 10);
         ctx.beginPath();
-        ctx.arc(lx, ly, 3.8, 0, Math.PI * 2);
-        ctx.fillStyle = isLedOn ? "#ffffff" : "#cbd5e1";
+        ctx.arc(lx, ly, 8, 0, Math.PI * 2);
+        ctx.fillStyle = state.supplyVoltageV === 3.3 ? "rgba(255, 251, 220, 0.35)" : "rgba(255, 255, 255, 0.65)";
         ctx.fill();
-      });
+        ctx.restore();
+      }
+    });
 
-      const icSize = 36;
-      const icX = sensX + sensW / 2 - icSize / 2;
-      const icY = sensY + sensH / 2 - icSize / 2;
-      ctx.fillStyle = "#111827";
-      ctx.beginPath();
-      ctx.roundRect(icX, icY, icSize, icSize, 3);
-      ctx.fill();
-      ctx.strokeStyle = "#4b5563";
-      ctx.stroke();
+    // Central TCS3200 IC Package & 8x8 Photodiode Array Window
+    const icW = 46;
+    const icH = 54;
+    const icX = sensX + 51;
+    const icY = sensY + sensH / 2 - icH / 2;
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.roundRect(icX, icY, icW, icH, 4);
+    ctx.fill();
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 8.5px 'JetBrains Mono', monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("TCS3200", sensX + sensW / 2, sensY + sensH - 6);
+    // 8x8 Photodiode Matrix inside lens
+    const gridX = icX + 7;
+    const gridY = icY + 11;
+    const cellSize = 4;
+    const cellColors = ["red", "green", "blue", "clear"];
+    const colorMap = {
+      red: "#ef4444",
+      green: "#10b981",
+      blue: "#3b82f6",
+      clear: "#f8fafc"
+    };
+
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const diodeType = cellColors[(r * 2 + c) % 4];
+        const isActiveGroup = operable && diodeType === state.filterChannel;
+        ctx.fillStyle = colorMap[diodeType];
+        ctx.globalAlpha = !operable ? 0.25 : isActiveGroup ? 1.0 : 0.22;
+        ctx.fillRect(gridX + c * cellSize, gridY + r * cellSize, cellSize - 0.8, cellSize - 0.8);
+      }
     }
+    ctx.globalAlpha = 1;
 
-    // ==========================================
-    // 3. TARGET SPECIMEN STAGE ON VERNIER RAIL (CENTER-RIGHT)
-    // ==========================================
-    // Position stage along rail according to standoff distance (5mm to 30mm)
-    const stageOffsetPx = (state.distanceMm - 5.0) * 11.5;
-    const stageX = sensX + sensW + 35 + stageOffsetPx;
-    const stageY = 75;
-    const stageW = 38;
-    const stageH = 160;
-
+    // 2. TARGET OBJECT STAGE ON CM RAIL (1.0 to 10.0 cm)
+    const stageCenterX = cmStartX + (state.distanceCm - 1.0) * pxPerCm;
+    const stageW = 46;
+    const stageX = stageCenterX - stageW / 2;
+    const stageY = 82;
+    const stageH = 166;
     clickRegions.specimenStage = { x: stageX - 10, y: stageY, w: stageW + 20, h: stageH };
 
-    // Stage Carrier Base on Optical Rail
-    const baseW = 56;
-    const baseH = 26;
-    const baseX = stageX + stageW / 2 - baseW / 2;
-    const baseY = benchY + 6;
-
-    ctx.fillStyle = isLight ? "#94a3b8" : "#334155";
+    // Carrier block on rail
+    ctx.fillStyle = "#475569";
     ctx.beginPath();
-    ctx.roundRect(baseX, baseY, baseW, baseH, 4);
+    ctx.roundRect(stageCenterX - 24, benchY + 4, 48, 20, 4);
     ctx.fill();
-    ctx.strokeStyle = isLight ? "#475569" : "#64748b";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Stage Vernier Index Hairline (aligns with millimeter rail)
-    ctx.strokeStyle = "#ef4444";
+    ctx.strokeStyle = "#dc2626";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(stageX + stageW / 2, baseY);
-    ctx.lineTo(stageX + stageW / 2, baseY + baseH);
+    ctx.moveTo(stageCenterX, benchY + 4);
+    ctx.lineTo(stageCenterX, benchY + 24);
     ctx.stroke();
 
-    // Standoff Readout Tag above Stage
-    ctx.fillStyle = isLight ? "#0f172a" : "#f8fafc";
-    ctx.font = "bold 10px 'JetBrains Mono', monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(`d = ${state.distanceMm.toFixed(1)} mm`, stageX + stageW / 2, stageY - 14);
-
-    // Knurled Thumbscrew Standoff Lock Knob on Stage
-    const knobX = stageX + stageW + 4;
-    const knobY = stageY + 55;
-    ctx.fillStyle = "#334155";
-    ctx.fillRect(stageX + stageW, knobY + 4, 4, 8);
-    const gradKnob = ctx.createLinearGradient(knobX, knobY, knobX + 11, knobY + 16);
-    gradKnob.addColorStop(0, "#94a3b8");
-    gradKnob.addColorStop(0.4, "#cbd5e1");
-    gradKnob.addColorStop(1, "#475569");
-    ctx.fillStyle = gradKnob;
-    ctx.beginPath();
-    ctx.roundRect(knobX, knobY, 11, 16, 2.5);
-    ctx.fill();
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    for (let k = knobY + 2.5; k < knobY + 15; k += 2.5) {
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.4)";
-      ctx.beginPath();
-      ctx.moveTo(knobX, k); ctx.lineTo(knobX + 11, k);
-      ctx.stroke();
-    }
-
-    // Stage Vertical Upright Holder
-    ctx.fillStyle = isLight ? "#cbd5e1" : "#1e293b";
+    // Holder upright & Coloured Target Sample Card
+    ctx.fillStyle = "#cbd5e1";
     ctx.fillRect(stageX, stageY, stageW, stageH);
-    ctx.strokeStyle = isLight ? "#64748b" : "#475569";
+    ctx.strokeStyle = "#64748b";
     ctx.lineWidth = 1.5;
     ctx.strokeRect(stageX, stageY, stageW, stageH);
 
-    // Color Swatch Target Face
-    const swatchPad = 4;
-    const swatchX = stageX + swatchPad;
-    const swatchY = stageY + 25;
-    const swatchW = stageW - swatchPad * 2;
-    const swatchH = 105;
-
+    const objX = stageX + 5;
+    const objY = stageY + 18;
+    const objW = stageW - 10;
+    const objH = 130;
     ctx.fillStyle = sample.hex;
     ctx.beginPath();
-    ctx.roundRect(swatchX, swatchY, swatchW, swatchH, 4);
+    ctx.roundRect(objX, objY, objW, objH, 5);
     ctx.fill();
-    ctx.strokeStyle = isLight ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.4)";
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Swatch Specular Sheen highlight
-    const gradSheen = ctx.createLinearGradient(swatchX, swatchY, swatchX + swatchW, swatchY + swatchH);
-    gradSheen.addColorStop(0, "rgba(255, 255, 255, 0.4)");
-    gradSheen.addColorStop(0.3, "rgba(255, 255, 255, 0.05)");
-    gradSheen.addColorStop(1, "rgba(0, 0, 0, 0.25)");
-    ctx.fillStyle = gradSheen;
-    ctx.beginPath();
-    ctx.roundRect(swatchX, swatchY, swatchW, swatchH, 4);
-    ctx.fill();
-
-    // Swatch Name / Mystery label
+    // Target label on specimen
     ctx.save();
-    ctx.translate(swatchX + swatchW / 2, swatchY + swatchH / 2);
+    ctx.translate(objX + objW / 2, objY + objH / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
-    ctx.shadowBlur = 4;
-    ctx.font = "bold 9.5px 'Inter', sans-serif";
+    ctx.fillStyle = sample.id === "white" ? "#0f172a" : "#ffffff";
+    ctx.font = "800 10.5px 'Inter', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(sample.isMystery ? "MYSTERY SAMPLE" : sample.name.toUpperCase(), 0, 3);
+    ctx.fillText(sample.isMystery ? "MYSTERY" : sample.name.toUpperCase(), 0, 4);
     ctx.restore();
 
-    // ==========================================
-    // 4. RAY OPTICS & LIGHT CONES (ILLUMINATION & REFLECTION)
-    // ==========================================
-    if (state.ledArrayActive && state.powerSupplyOn) {
-      // 4 Incident Light Cones from LEDs hitting Swatch
+    // 3. OPTICAL ILLUMINATION & REFLECTED RAYS
+    const sensorRightX = sensX + sensW;
+    const sensorOpticalCy = sensY + sensH / 2;
+
+    if (operable && (isLedOn || state.ambientPct > 0)) {
       ctx.save();
-      ledPositions.forEach(([lx, ly]) => {
-        const gradCone = ctx.createRadialGradient(lx, ly, 4, swatchX, ly, stageOffsetPx + 40);
-        gradCone.addColorStop(0, "rgba(255, 255, 255, 0.7)");
-        gradCone.addColorStop(0.5, "rgba(254, 240, 138, 0.25)");
-        gradCone.addColorStop(1, "rgba(255, 255, 255, 0.0)");
+      if (isLedOn) {
+        // Incident white beams from LEDs onto target object
+        const ledBeamAlpha = state.supplyVoltageV === 3.3 ? 0.32 : 0.48;
+        [sensY + 34, sensY + sensH - 34].forEach((ly) => {
+          const grad = ctx.createLinearGradient(sensorRightX, ly, objX, ly);
+          grad.addColorStop(0, `rgba(255, 255, 255, ${ledBeamAlpha})`);
+          grad.addColorStop(1, "rgba(254, 249, 195, 0.08)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(sensorRightX, ly - 3);
+          ctx.lineTo(objX, ly - 24);
+          ctx.lineTo(objX, ly + 24);
+          ctx.lineTo(sensorRightX, ly + 3);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
 
-        ctx.fillStyle = gradCone;
-        ctx.beginPath();
-        ctx.moveTo(lx, ly);
-        ctx.lineTo(swatchX, ly - 28);
-        ctx.lineTo(swatchX, ly + 28);
-        ctx.closePath();
-        ctx.fill();
-      });
-
-      // Reflected Colored Light returning into Photodiode Array
-      const refGrad = ctx.createRadialGradient(swatchX, sensY + sensH / 2, 5, sensX + sensW / 2, sensY + sensH / 2, stageOffsetPx + 50);
-      const targetRgb = hexToRgb(sample.hex);
-      const alphaVal = Math.min(0.65, Math.max(0.15, (25.0 / state.distanceMm) * 0.45));
-
-      refGrad.addColorStop(0, `rgba(${targetRgb.r}, ${targetRgb.g}, ${targetRgb.b}, ${alphaVal})`);
-      refGrad.addColorStop(0.6, `rgba(${targetRgb.r}, ${targetRgb.g}, ${targetRgb.b}, ${alphaVal * 0.5})`);
-      refGrad.addColorStop(1, "rgba(0, 0, 0, 0.0)");
-
+      // Reflected light cone returning into TCS3200 photodiode window
+      const rgb = hexToRgb(sample.hex);
+      const irr = Math.min(0.65, Math.max(0.08, (sim.irradianceFactor || 0.2) * 0.38));
+      const refGrad = ctx.createLinearGradient(objX, sensorOpticalCy, icX + icW, sensorOpticalCy);
+      refGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${irr})`);
+      refGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.05)`);
       ctx.fillStyle = refGrad;
       ctx.beginPath();
-      ctx.moveTo(swatchX, swatchY + 15);
-      ctx.lineTo(sensX + sensW / 2, sensY + sensH / 2 - 16);
-      ctx.lineTo(sensX + sensW / 2, sensY + sensH / 2 + 16);
-      ctx.lineTo(swatchX, swatchY + swatchH - 15);
+      ctx.moveTo(objX, objY + 14);
+      ctx.lineTo(icX + icW, sensorOpticalCy - 14);
+      ctx.lineTo(icX + icW, sensorOpticalCy + 14);
+      ctx.lineTo(objX, objY + objH - 14);
       ctx.closePath();
       ctx.fill();
 
-      // Photon flux particles moving along optical path
-      photonTick = (photonTick + 0.08) % 1.0;
-      for (let p = 0; p < 6; p++) {
-        const pFrac = (photonTick + p / 6) % 1.0;
-        const px = swatchX - pFrac * (swatchX - (sensX + sensW));
-        const py = sensY + sensH / 2 + Math.sin(pFrac * Math.PI * 2 + p) * 12;
-
+      // Subtle traveling reflected photon dots proportional to irradiance
+      photonTick = (photonTick + 0.015) % 1.0;
+      const count = isLedOn ? 5 : 2;
+      for (let i = 0; i < count; i++) {
+        const frac = (photonTick + i / count) % 1.0;
+        const px = objX - frac * (objX - (sensorRightX + 4));
+        const spreadY = ((i % 3) - 1) * 14 * (1 - frac * 0.6);
         ctx.beginPath();
-        ctx.arc(px, py, 2, 0, Math.PI * 2);
-        ctx.fillStyle = sample.hex;
-        ctx.shadowColor = sample.hex;
-        ctx.shadowBlur = 6;
+        ctx.arc(px, sensorOpticalCy + spreadY, 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = sample.id === "black" ? "#64748b" : sample.hex;
         ctx.fill();
-        ctx.shadowBlur = 0;
       }
       ctx.restore();
     }
 
-    // Distance Dimension Arrow Line
-    const dimY = 50;
-    ctx.strokeStyle = isLight ? "#0284c7" : "#38bdf8";
-    ctx.lineWidth = 1.5;
+    // Distance Dimension Arrow
+    const dimY = 48;
+    ctx.strokeStyle = "#6d28d9";
+    ctx.lineWidth = 1.6;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.moveTo(sensX + sensW, dimY);
-    ctx.lineTo(swatchX, dimY);
+    ctx.moveTo(sensorRightX, dimY);
+    ctx.lineTo(objX, dimY);
     ctx.stroke();
     ctx.setLineDash([]);
+    drawArrowHead(ctx, sensorRightX, dimY, "left", "#6d28d9");
+    drawArrowHead(ctx, objX, dimY, "right", "#6d28d9");
 
-    // Arrows
-    drawArrowHead(ctx, sensX + sensW, dimY, "left", isLight ? "#0284c7" : "#38bdf8");
-    drawArrowHead(ctx, swatchX, dimY, "right", isLight ? "#0284c7" : "#38bdf8");
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 11px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`d = ${state.distanceCm.toFixed(1)} cm`, (sensorRightX + objX) / 2, dimY - 8);
+
+    // Selected Filter Pill on Canvas
+    const activePin = FILTER_PIN_TABLE[state.filterChannel];
+    ctx.fillStyle = "#ede9fe";
+    ctx.beginPath();
+    ctx.roundRect(24, 18, 220, 24, 999);
+    ctx.fill();
+    ctx.strokeStyle = "#c4b5fd";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#5b21b6";
+    ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(
+      `FILTER: ${activePin.shortLabel} (S2=${activePin.S2}, S3=${activePin.S3})`,
+      36,
+      34
+    );
   }
 
   function drawArrowHead(ctx, x, y, dir, color) {
@@ -1082,18 +700,17 @@ export function createColourSensorExperiment(callbacks = {}) {
     ctx.beginPath();
     if (dir === "left") {
       ctx.moveTo(x, y);
-      ctx.lineTo(x + 6, y - 3.5);
-      ctx.lineTo(x + 6, y + 3.5);
+      ctx.lineTo(x + 6, y - 4);
+      ctx.lineTo(x + 6, y + 4);
     } else {
       ctx.moveTo(x, y);
-      ctx.lineTo(x - 6, y - 3.5);
-      ctx.lineTo(x - 6, y + 3.5);
+      ctx.lineTo(x - 6, y - 4);
+      ctx.lineTo(x - 6, y + 4);
     }
     ctx.closePath();
     ctx.fill();
   }
 
-  // 2. RENDER DIGITAL OSCILLOSCOPE & SPECTRAL DECOMPOSITION CANVAS
   function renderOscilloscopeCanvas() {
     if (!oscCtx || !oscCanvas) return;
     prepareCanvasDpi(oscCanvas, oscCtx, OSC_LOGICAL_W, OSC_LOGICAL_H);
@@ -1101,382 +718,533 @@ export function createColourSensorExperiment(callbacks = {}) {
     const ctx = oscCtx;
     const width = OSC_LOGICAL_W;
     const height = OSC_LOGICAL_H;
-    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const sim = state.lastSim || {};
 
     ctx.clearRect(0, 0, width, height);
 
-    // CRT Oscilloscope Screen Bezel & Grid
-    const scrX = 12;
-    const scrY = 12;
-    const scrW = width - 24;
-    const scrH = 150;
+    // Clean Instrument Graph Canvas (light lab styling with dark high-contrast grid lines)
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, width, height);
 
-    // Dark Phosphor Screen Background
-    ctx.fillStyle = "#040d1a";
-    ctx.fillRect(scrX, scrY, scrW, scrH);
-    ctx.strokeStyle = isLight ? "#0284c7" : "#1e3a5f";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(scrX, scrY, scrW, scrH);
+    const padL = 56;
+    const padR = 20;
+    const padT = 32;
+    const padB = 42;
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
 
-    // Oscilloscope Reticle Grid Lines (10x8 divisions)
-    ctx.strokeStyle = "rgba(14, 116, 144, 0.35)";
+    // Reticle Grid (10 x 6 divisions)
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
     ctx.lineWidth = 0.8;
-    const divX = scrW / 10;
-    const divY = scrH / 6;
-
-    for (let i = 1; i < 10; i++) {
+    for (let i = 0; i <= 10; i++) {
+      const gx = padL + (i * plotW) / 10;
       ctx.beginPath();
-      ctx.moveTo(scrX + i * divX, scrY);
-      ctx.lineTo(scrX + i * divX, scrY + scrH);
+      ctx.moveTo(gx, padT);
+      ctx.lineTo(gx, padT + plotH);
       ctx.stroke();
     }
-    for (let j = 1; j < 6; j++) {
+    for (let j = 0; j <= 6; j++) {
+      const gy = padT + (j * plotH) / 6;
       ctx.beginPath();
-      ctx.moveTo(scrX, scrY + j * divY);
-      ctx.lineTo(scrX + scrW, scrY + j * divY);
+      ctx.moveTo(padL, gy);
+      ctx.lineTo(padL + plotW, gy);
       ctx.stroke();
     }
 
-    // Center Crosshairs with fine tick subdivisions
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.6)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(scrX + scrW / 2, scrY);
-    ctx.lineTo(scrX + scrW / 2, scrY + scrH);
-    ctx.moveTo(scrX, scrY + scrH / 2);
-    ctx.lineTo(scrX + scrW, scrY + scrH / 2);
-    ctx.stroke();
+    const vcc = state.supplyVoltageV;
+    const vTopY = padT + 22;
+    const vBotY = padT + plotH - 22;
 
-    // Pulse Waveform Generation
-    if (state.powerSupplyOn && state.scaling !== "0%") {
-      const f = state.currentOutputFrequency; // in kHz
-      // Normalize wave period visually: higher frequency = more cycles
-      const cycles = Math.min(8, Math.max(1.5, f * 0.065));
-      const periodPx = scrW / cycles;
+    // Y-axis Voltage Labels
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "700 10px 'JetBrains Mono', monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`${vcc.toFixed(1)}V`, padL - 8, vTopY + 3);
+    ctx.fillText("0.0V", padL - 8, vBotY + 3);
 
-      oscPhase = (oscPhase + (f * 0.008 + 0.05)) % (Math.PI * 2);
-      const phasePx = (oscPhase / (Math.PI * 2)) * periodPx;
+    const freqHz = sim.operable ? sim.activeFrequencyHz : 0;
+    const periodUs = freqHz > 0 ? 1e6 / freqHz : null;
 
-      const waveTop = scrY + 28;
-      const waveBot = scrY + scrH - 28;
+    // Choose readable time span across plotW (approx 3.0 cycles of active signal)
+    const targetCycles = 3.0;
+    const spanUs = periodUs ? targetCycles * periodUs : 300;
+
+    // X-axis Time Labels
+    ctx.textAlign = "center";
+    for (let i = 0; i <= 5; i++) {
+      const tVal = (spanUs * i) / 5;
+      const gx = padL + (i * plotW) / 5;
+      const label = tVal >= 10000
+        ? `${(tVal / 1000).toFixed(1)}ms`
+        : tVal < 100 && tVal > 0
+          ? `${tVal.toFixed(1)}µs`
+          : `${Math.round(tVal)}µs`;
+      ctx.fillText(label, gx, padT + plotH + 18);
+    }
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText(`Time (X-Axis) • ${(spanUs / 10) >= 1000 ? ((spanUs / 10) / 1000).toFixed(2) + " ms/div" : (spanUs / 10).toFixed(1) + " µs/div"}`, padL + plotW / 2, height - 6);
+
+    // Axis Title (Y)
+    ctx.save();
+    ctx.translate(14, padT + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("Output Voltage (V)", 0, 0);
+    ctx.restore();
+
+    // Square Wave Rendering (rising-edge triggered 50% duty cycle at measured activeFrequencyHz)
+    if (sim.operable && freqHz > 0 && periodUs) {
+      const periodPx = plotW / targetCycles;
+      // Keep PCB OUT LED toggle phase evolving cleanly while oscilloscope stays rising-edge triggered
+      oscPhase = (oscPhase + 0.12) % (Math.PI * 2);
+
+      const channelColors = {
+        red: "#f87171",
+        green: "#34d399",
+        blue: "#60a5fa",
+        clear: "#c084fc"
+      };
+      const waveColor = channelColors[state.filterChannel] || "#c084fc";
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(scrX + 1, scrY + 1, scrW - 2, scrH - 2);
+      ctx.rect(padL, padT, plotW, plotH);
       ctx.clip();
 
-      ctx.strokeStyle = "#38bdf8";
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 8;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = waveColor;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
 
+      let curX = padL;
       let isHigh = true;
-      let curX = scrX;
-      let startOffset = (phasePx % periodPx);
-      curX -= startOffset;
 
-      while (curX < scrX + scrW + periodPx) {
-        const nextX = curX + periodPx / 2;
-        const yVal = isHigh ? waveTop : waveBot;
+      while (curX < padL + plotW + periodPx) {
+        const halfPx = periodPx / 2;
+        const nextX = curX + halfPx;
+        const yCur = isHigh ? vTopY : vBotY;
+        const yNext = isHigh ? vBotY : vTopY;
 
-        if (curX === scrX - startOffset) {
-          ctx.moveTo(curX, yVal);
-        } else {
-          ctx.lineTo(curX, yVal);
-        }
-        ctx.lineTo(nextX, yVal);
+        if (curX === padL) ctx.moveTo(curX, yCur);
+        else ctx.lineTo(curX, yCur);
 
-        const nextY = isHigh ? waveBot : waveTop;
-        ctx.lineTo(nextX, nextY);
+        ctx.lineTo(nextX, yCur);
+        ctx.lineTo(nextX, yNext);
 
         isHigh = !isHigh;
         curX = nextX;
       }
       ctx.stroke();
-      ctx.shadowBlur = 0;
+
+      // Period T bracket indicator on first full visible cycle
+      const cycStartX = padL + 14;
+      if (cycStartX + periodPx <= padL + plotW) {
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cycStartX, vTopY - 12);
+        ctx.lineTo(cycStartX + periodPx, vTopY - 12);
+        ctx.stroke();
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "700 9.5px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`T = ${formatPeriodUs(periodUs)}`, cycStartX + periodPx / 2, vTopY - 17);
+      }
+
       ctx.restore();
     } else {
-      // Flat Zero-Volt Baseline
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 2;
+      // Zero-volt flat line
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(scrX, scrY + scrH - 28);
-      ctx.lineTo(scrX + scrW, scrY + scrH - 28);
+      ctx.moveTo(padL, vBotY);
+      ctx.lineTo(padL + plotW, vBotY);
       ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 11px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("NO ACTIVE OUTPUT SIGNAL (0 Hz)", padL + plotW / 2, padT + plotH / 2);
     }
 
-    // Oscilloscope Channel Telemetry HUD Overlay
-    ctx.fillStyle = "#38bdf8";
-    ctx.font = "bold 9px 'JetBrains Mono', monospace";
+    // Header Telemetry inside Scope
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "700 10.5px 'JetBrains Mono', monospace";
     ctx.textAlign = "left";
-    ctx.fillText("CH1: 5.0V/DIV", scrX + 8, scrY + 14);
-
-    const tPeriod = state.currentOutputFrequency > 0 ? (1000.0 / state.currentOutputFrequency).toFixed(1) : "---";
+    ctx.fillText(`CH: ${state.filterChannel.toUpperCase()} | V_OH = ${vcc.toFixed(1)}V`, padL, 18);
     ctx.textAlign = "right";
-    ctx.fillText(`T = ${tPeriod} μs | ${state.currentOutputFrequency.toFixed(1)} kHz`, scrX + scrW - 8, scrY + 14);
-
-    // ==========================================
-    // MULTI-CHANNEL SPECTRAL FREQUENCY BAR GAUGES
-    // ==========================================
-    const barY = scrY + scrH + 16;
-    const maxFreqScale = 120.0; // kHz for 100% bar width
-
-    const channels = [
-      { label: "RED (S2=0, S3=0)", val: state.freqRed, color: "#ef4444", barY: barY },
-      { label: "GREEN (S2=1, S3=1)", val: state.freqGreen, color: "#10b981", barY: barY + 28 },
-      { label: "BLUE (S2=0, S3=1)", val: state.freqBlue, color: "#3b82f6", barY: barY + 56 },
-      { label: "CLEAR (S2=1, S3=0)", val: state.freqClear, color: "#f8fafc", barY: barY + 84 }
-    ];
-
-    channels.forEach((ch) => {
-      // Label
-      ctx.fillStyle = isLight ? "#0f172a" : "#cbd5e1";
-      ctx.font = "bold 8.5px 'JetBrains Mono', monospace";
-      ctx.textAlign = "left";
-      ctx.fillText(ch.label, scrX, ch.barY + 9);
-
-      // Value
-      ctx.textAlign = "right";
-      ctx.fillStyle = ch.color;
-      ctx.fillText(
-        state.powerSupplyOn ? `${ch.val.toFixed(1)} kHz` : "--.- kHz",
-        scrX + scrW,
-        ch.barY + 9
-      );
-
-      // Bar Track
-      const trackX = scrX;
-      const trackY = ch.barY + 13;
-      const trackW = scrW;
-      const trackH = 8;
-
-      ctx.fillStyle = isLight ? "#e2e8f0" : "#1e293b";
-      ctx.beginPath();
-      ctx.roundRect(trackX, trackY, trackW, trackH, 3);
-      ctx.fill();
-
-      // Filled Level
-      if (state.powerSupplyOn && ch.val > 0) {
-        const fillW = Math.min(trackW, Math.max(4, (ch.val / maxFreqScale) * trackW));
-        ctx.fillStyle = ch.color;
-        ctx.beginPath();
-        ctx.roundRect(trackX, trackY, fillW, trackH, 3);
-        ctx.fill();
-      }
-    });
-  }
-
-  function getFilterPinText() {
-    switch (state.filterChannel) {
-      case "red": return "0, 0 (Red)";
-      case "blue": return "0, 1 (Blue)";
-      case "clear": return "1, 0 (Clear)";
-      case "green": return "1, 1 (Green)";
-      default: return "1, 0";
-    }
+    ctx.fillText(`f = ${formatFrequencyHz(freqHz)} | Duty = ${sim.operable && freqHz > 0 ? "50.0%" : "0.0%"}`, padL + plotW, 18);
   }
 
   // ==========================================
-  // DOM UPDATES & SYNCHRONIZATION
+  // DOM SYNCHRONIZATION
   // ==========================================
   function updateDomHud() {
-    calculateSensorPhysics();
+    const sim = state.lastSim || {};
+    const recon = state.lastRecon || {};
+    const sample = getActiveSample();
+    const operable = Boolean(sim.operable);
 
-    // 1. Hardware State Text & LEDs
-    const btnPower = document.getElementById("cs-btn-power-switch");
-    const ledPower = document.getElementById("cs-led-power");
-    const statePower = document.getElementById("cs-state-power");
-    if (ledPower && statePower) {
-      if (state.powerSupplyOn) {
-        ledPower.className = "hw-switch-led led-green active";
-        statePower.textContent = "ON";
-        btnPower?.classList.add("active", "power-on");
+    // Header status & controls
+    const expPill = document.getElementById("cs-exp-status-pill");
+    if (expPill) {
+      if (!state.powerSupplyOn) {
+        expPill.className = "cs-pill is-off";
+        expPill.innerHTML = `<span class="dot"></span><span>POWER OFF</span>`;
+      } else if (state.isScanning) {
+        expPill.className = "cs-pill is-scanning";
+        expPill.innerHTML = `<span class="dot"></span><span>SCANNING RGB</span>`;
+      } else if (state.measurementActive && state.scaling !== "0%") {
+        expPill.className = "cs-pill is-active";
+        expPill.innerHTML = `<span class="dot"></span><span>MEASURING</span>`;
       } else {
-        ledPower.className = "hw-switch-led led-off";
-        statePower.textContent = "OFF";
-        btnPower?.classList.remove("active", "power-on");
+        expPill.className = "cs-pill";
+        expPill.innerHTML = `<span class="dot"></span><span>IDLE</span>`;
       }
+    }
+
+    const hdrPwr = document.getElementById("cs-header-power-pill");
+    if (hdrPwr) {
+      hdrPwr.textContent = state.powerSupplyOn ? `Power: ON (${state.supplyVoltageV.toFixed(1)}V)` : "Power: OFF";
+    }
+
+    const hdrObs = document.getElementById("cs-header-obs-count");
+    if (hdrObs) {
+      hdrObs.textContent = `${state.observations.length} Observation${state.observations.length === 1 ? "" : "s"}`;
+    }
+
+    const btnStartStop = document.getElementById("cs-btn-start-stop");
+    if (btnStartStop) {
+      const running = state.powerSupplyOn && state.measurementActive;
+      btnStartStop.textContent = running ? "Stop" : "Start";
+      btnStartStop.classList.toggle("btn-running", running);
+      btnStartStop.classList.toggle("btn-primary", !running);
+    }
+
+    // Power & LED toggle states
+    const pwrLabel = document.getElementById("cs-power-state-label");
+    if (pwrLabel) pwrLabel.textContent = state.powerSupplyOn ? `PWR: ON (${state.supplyVoltageV}V)` : "PWR: OFF";
+
+    const btnPower = document.getElementById("cs-btn-power-switch");
+    const statePower = document.getElementById("cs-state-power");
+    if (btnPower && statePower) {
+      btnPower.classList.toggle("active", state.powerSupplyOn);
+      btnPower.classList.toggle("power-on", state.powerSupplyOn);
+      statePower.textContent = state.powerSupplyOn ? "ON" : "OFF";
     }
 
     const btnIllum = document.getElementById("cs-btn-illum-switch");
-    const ledIllum = document.getElementById("cs-led-illum");
     const stateIllum = document.getElementById("cs-state-illum");
-    if (ledIllum && stateIllum) {
-      if (state.ledArrayActive && state.powerSupplyOn) {
-        ledIllum.className = "hw-switch-led led-white active";
-        stateIllum.textContent = "ON";
-        btnIllum?.classList.add("active", "illum-on");
-      } else {
-        ledIllum.className = "hw-switch-led led-off";
-        stateIllum.textContent = "OFF";
-        btnIllum?.classList.remove("active", "illum-on");
-      }
+    if (btnIllum && stateIllum) {
+      const activeLed = state.ledArrayActive && state.powerSupplyOn;
+      btnIllum.classList.toggle("active", activeLed);
+      btnIllum.classList.toggle("illum-on", activeLed);
+      stateIllum.textContent = state.ledArrayActive ? (state.powerSupplyOn ? "ON" : "ARMED") : "OFF";
     }
 
-    // 2. Telemetry HUD Cards
-    const hudDist = document.getElementById("cs-hud-dist");
-    if (hudDist) hudDist.textContent = `${state.distanceMm.toFixed(1)} mm`;
+    document.querySelectorAll(".cs-vcc-btn").forEach((btn) => {
+      const v = parseFloat(btn.getAttribute("data-vcc"));
+      btn.classList.toggle("active", Math.abs(v - state.supplyVoltageV) < 0.1);
+    });
 
-    const hudFreq = document.getElementById("cs-hud-freq");
-    if (hudFreq) hudFreq.textContent = state.powerSupplyOn ? `${state.currentOutputFrequency.toFixed(1)} kHz` : "0.0 kHz";
-
-    const hudColor = document.getElementById("cs-hud-color");
-    if (hudColor) {
-      hudColor.textContent = state.powerSupplyOn ? state.reconHex.toUpperCase() : "#000000";
+    // Bench HUD & Sliders
+    const benchReadout = document.getElementById("cs-bench-hud-readout");
+    if (benchReadout) {
+      benchReadout.textContent = `d = ${state.distanceCm.toFixed(1)} cm • Ambient: ${state.ambientPct}%`;
     }
 
-    const hudFidelity = document.getElementById("cs-hud-fidelity");
-    if (hudFidelity) {
-      hudFidelity.textContent = state.powerSupplyOn ? `${state.matchFidelityPct}%` : "0%";
-    }
-
-    // 3. Match Status Pill
-    const matchBadge = document.getElementById("cs-match-badge");
-    if (matchBadge) {
-      if (!state.powerSupplyOn) {
-        matchBadge.className = "cs-status-pill pill-offline";
-        matchBadge.textContent = "Power Supply OFF";
-      } else if (!state.ledArrayActive) {
-        matchBadge.className = "cs-status-pill pill-warning";
-        matchBadge.textContent = "LED Illuminator Inactive";
-      } else if (state.matchFidelityPct >= 90) {
-        matchBadge.className = "cs-status-pill pill-success";
-        matchBadge.textContent = `High Fidelity Match (${state.matchFidelityPct}%)`;
-      } else {
-        matchBadge.className = "cs-status-pill pill-info";
-        matchBadge.textContent = `Decoding Spectrum (${state.matchFidelityPct}%)`;
-      }
-    }
-
-    // 4. Standoff Slider & Step Displays
     const distVal = document.getElementById("cs-distance-val");
-    if (distVal) distVal.textContent = `${state.distanceMm.toFixed(1)} mm`;
+    if (distVal) distVal.textContent = `${state.distanceCm.toFixed(1)} cm`;
     const sliderDist = document.getElementById("cs-slider-distance");
-    if (sliderDist && Number(sliderDist.value) !== state.distanceMm) {
-      sliderDist.value = state.distanceMm;
-    }
+    if (sliderDist) sliderDist.value = state.distanceCm;
 
-    // 5. Active Filter Buttons (S2, S3)
-    document.querySelectorAll(".cs-filter-btn").forEach((btn) => {
-      const f = btn.getAttribute("data-filter");
-      btn.classList.toggle("active", f === state.filterChannel);
-    });
+    const ambVal = document.getElementById("cs-ambient-val");
+    if (ambVal) ambVal.textContent = `${state.ambientPct}%`;
+    const sliderAmb = document.getElementById("cs-slider-ambient");
+    if (sliderAmb) sliderAmb.value = state.ambientPct;
 
-    // 6. Active Scaling Buttons (S0, S1)
-    document.querySelectorAll(".cs-scale-btn").forEach((btn) => {
-      const s = btn.getAttribute("data-scale");
-      btn.classList.toggle("active", s === state.scaling);
-    });
-
-    // 7. Active Swatch Chips
+    // Swatches
     document.querySelectorAll(".cs-swatch-chip").forEach((chip) => {
       const sw = chip.getAttribute("data-swatch");
       chip.classList.toggle("active", sw === state.currentSwatchId && !state.isCustomMode && !state.isMysteryMode);
     });
 
-    // 8. Reconstructed Color Preview Swatch
-    const swatchTargetPreview = document.getElementById("cs-preview-target");
-    const swatchReconPreview = document.getElementById("cs-preview-recon");
-    const sample = getActiveSampleReflectance();
+    // Pin States S2/S3 & S0/S1
+    const pinInfo = FILTER_PIN_TABLE[state.filterChannel] || FILTER_PIN_TABLE.clear;
+    const s23El = document.getElementById("cs-s23-pin-state");
+    if (s23El) s23El.textContent = `S2=${pinInfo.S2}, S3=${pinInfo.S3}`;
 
-    if (swatchTargetPreview) {
-      swatchTargetPreview.style.backgroundColor = sample.hex;
-    }
-    if (swatchReconPreview) {
-      swatchReconPreview.style.backgroundColor = state.powerSupplyOn ? state.reconHex : "#000000";
+    const scaleInfo = SCALING_TABLE[state.scaling] || SCALING_TABLE["20%"];
+    const s01El = document.getElementById("cs-s01-pin-state");
+    if (s01El) {
+      s01El.textContent = state.powerSupplyOn
+        ? `S0=${scaleInfo.S0}, S1=${scaleInfo.S1}`
+        : "S0=LOW, S1=LOW (OFF)";
     }
 
-    // 9. Procedure Guide Ribbon Steps
+    document.querySelectorAll(".cs-filter-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-filter") === state.filterChannel);
+    });
+    document.querySelectorAll(".cs-scale-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-scale") === state.scaling);
+    });
+
+    // Scan status badge
+    const scanPill = document.getElementById("cs-scan-status-pill");
+    if (scanPill) {
+      if (!operable) {
+        scanPill.className = "cs-pill is-off";
+        scanPill.textContent = "Sensor Offline";
+      } else if (state.isScanning) {
+        scanPill.className = "cs-pill is-scanning";
+        scanPill.textContent = `Scanning ${state.filterChannel.toUpperCase()}...`;
+      } else {
+        const allFresh = ["red", "green", "blue", "clear"].every(
+          (c) => state.measuredChannels[c].status === "ACTIVE" || state.measuredChannels[c].status === "MEASURED"
+        );
+        scanPill.className = allFresh ? "cs-pill is-active" : "cs-pill";
+        scanPill.textContent = allFresh ? "4-Channel Scan Latched" : "Single-Channel Mode";
+      }
+    }
+
+    // 4 Live Measurement Cards (in Hz)
+    const maxCardHz = 100000 * (sim.scaleFactor || 0.2);
+    ["red", "green", "blue", "clear"].forEach((ch) => {
+      const m = state.measuredChannels[ch];
+      const cardEl = document.getElementById(`cs-card-ch-${ch}`);
+      const freqEl = document.getElementById(`cs-freq-${ch}-hz`);
+      const statusEl = document.getElementById(`cs-status-ch-${ch}`);
+      const barEl = document.getElementById(`cs-bar-ch-${ch}`);
+
+      if (cardEl) cardEl.classList.toggle("is-selected", operable && state.filterChannel === ch);
+      if (freqEl) freqEl.textContent = operable ? formatFrequencyHz(m.hz) : "0 Hz";
+      if (statusEl) {
+        statusEl.textContent = m.status;
+        statusEl.className = "cs-ch-status";
+        if (m.status === "ACTIVE") statusEl.classList.add("state-active");
+        else if (m.status === "MEASURED") statusEl.classList.add("state-latched");
+        else if (m.status === "STALE") statusEl.classList.add("state-stale");
+      }
+      if (barEl) {
+        const pct = operable && maxCardHz > 0 ? Math.min(100, Math.round((m.hz / maxCardHz) * 100)) : 0;
+        barEl.style.width = `${pct}%`;
+      }
+    });
+
+    // RGB Result Card
+    const targetPreview = document.getElementById("cs-preview-target");
+    const targetNameEl = document.getElementById("cs-target-name-label");
+    if (targetPreview) targetPreview.style.backgroundColor = sample.hex;
+    if (targetNameEl) targetNameEl.textContent = sample.isMystery ? "Mystery Specimen (?)" : sample.name;
+
+    const reconPreview = document.getElementById("cs-preview-recon");
+    if (reconPreview) reconPreview.style.backgroundColor = operable ? recon.hex : "#000000";
+
+    const detectedNameEl = document.getElementById("cs-detected-color-name");
+    if (detectedNameEl) detectedNameEl.textContent = recon.detectedColor || "OFFLINE";
+
+    const rEl = document.getElementById("cs-val-r");
+    const gEl = document.getElementById("cs-val-g");
+    const bEl = document.getElementById("cs-val-b");
+    if (rEl) rEl.textContent = `${recon.r ?? 0}`;
+    if (gEl) gEl.textContent = `${recon.g ?? 0}`;
+    if (bEl) bEl.textContent = `${recon.b ?? 0}`;
+
+    const hudColor = document.getElementById("cs-hud-color");
+    if (hudColor) hudColor.textContent = (recon.hex || "#000000").toUpperCase();
+
+    const calibEl = document.getElementById("cs-calib-status");
+    if (calibEl) calibEl.textContent = state.calibDescription;
+
+    const sigQualEl = document.getElementById("cs-hud-fidelity");
+    if (sigQualEl) sigQualEl.textContent = operable ? `${recon.signalQualityPct}%` : "0%";
+
+    const hudDist = document.getElementById("cs-hud-dist");
+    if (hudDist) hudDist.textContent = `${state.distanceCm.toFixed(1)} cm`;
+
+    const hudFreq = document.getElementById("cs-hud-freq");
+    if (hudFreq) hudFreq.textContent = operable ? formatFrequencyHz(sim.activeFrequencyHz) : "0 Hz";
+
+    const matchBadge = document.getElementById("cs-match-badge");
+    if (matchBadge) {
+      if (!operable) {
+        matchBadge.className = "cs-status-pill pill-offline";
+        matchBadge.textContent = state.powerSupplyOn ? "Power Down (0%)" : "Power Supply OFF";
+      } else if (recon.status === "LOW ILLUMINATION" || recon.status === "INSUFFICIENT LIGHT" || recon.status === "SATURATED") {
+        matchBadge.className = "cs-status-pill pill-warning";
+        matchBadge.textContent = recon.status;
+      } else {
+        matchBadge.className = "cs-status-pill pill-success";
+        matchBadge.textContent = "Detection Active";
+      }
+    }
+
+    const warnEl = document.getElementById("cs-detection-warning");
+    if (warnEl) {
+      if (recon.warning && operable) {
+        warnEl.textContent = recon.warning;
+        warnEl.classList.remove("hidden");
+      } else {
+        warnEl.classList.add("hidden");
+      }
+    }
+
+    // Oscilloscope & Section 9 Telemetry Outputs Table
+    const oscBadge = document.getElementById("cs-osc-channel-badge");
+    if (oscBadge) oscBadge.textContent = `OUT Pin • ${pinInfo.label} (S2=${pinInfo.S2}, S3=${pinInfo.S3})`;
+
+    const oscFreq = document.getElementById("cs-osc-freq");
+    const oscPeriod = document.getElementById("cs-osc-period");
+    const oscDuty = document.getElementById("cs-osc-duty");
+    const activeHz = operable ? sim.activeFrequencyHz : 0;
+    const periodTxt = formatPeriodUs(sim.periodUs);
+    const dutyTxt = operable && activeHz > 0 ? `${sim.dutyCyclePct.toFixed(1)}%` : "0.0%";
+
+    if (oscFreq) oscFreq.textContent = formatFrequencyHz(activeHz);
+    if (oscPeriod) oscPeriod.textContent = periodTxt;
+    if (oscDuty) oscDuty.textContent = dutyTxt;
+
+    const setElText = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    setElText("cs-out-f-red", operable ? formatFrequencyHz(state.measuredChannels.red.hz) : "0 Hz");
+    setElText("cs-out-f-green", operable ? formatFrequencyHz(state.measuredChannels.green.hz) : "0 Hz");
+    setElText("cs-out-f-blue", operable ? formatFrequencyHz(state.measuredChannels.blue.hz) : "0 Hz");
+    setElText("cs-out-f-clear", operable ? formatFrequencyHz(state.measuredChannels.clear.hz) : "0 Hz");
+    setElText("cs-out-period", periodTxt);
+    setElText("cs-out-duty", dutyTxt);
+    setElText("cs-out-rgb", `${recon.r ?? 0}, ${recon.g ?? 0}, ${recon.b ?? 0}`);
+    setElText("cs-out-color", recon.detectedColor || "OFFLINE");
+    setElText("cs-out-power", state.powerSupplyOn ? "ON" : "OFF");
+
     updateProcedureRibbonDom();
-
-    // 10. Mean Observation Statistics
     updateObservationStats();
   }
 
   function updateProcedureRibbonDom() {
-    const step1 = document.getElementById("cs-step-indicator-1");
-    const step2 = document.getElementById("cs-step-indicator-2");
-    const step3 = document.getElementById("cs-step-indicator-3");
-    const step4 = document.getElementById("cs-step-indicator-4");
-    const step5 = document.getElementById("cs-step-indicator-5");
+    const s1 = document.getElementById("cs-step-indicator-1");
+    const s2 = document.getElementById("cs-step-indicator-2");
+    const s3 = document.getElementById("cs-step-indicator-3");
+    const s4 = document.getElementById("cs-step-indicator-4");
+    const s5 = document.getElementById("cs-step-indicator-5");
 
-    if (step1) {
-      if (state.powerSupplyOn) step1.className = "cs-proc-step step-done";
-      else step1.className = "cs-proc-step step-current";
+    if (s1) s1.className = state.powerSupplyOn ? "cs-proc-step step-done" : "cs-proc-step step-current";
+    if (s2) s2.className = state.powerSupplyOn && (state.ledArrayActive || state.ambientPct > 0) ? "cs-proc-step step-done" : state.powerSupplyOn ? "cs-proc-step step-current" : "cs-proc-step";
+    if (s3) s3.className = state.powerSupplyOn && state.scaling !== "0%" ? "cs-proc-step step-done" : "cs-proc-step";
+    if (s4) s4.className = state.powerSupplyOn && ["red", "green", "blue", "clear"].some((c) => state.measuredChannels[c].status === "MEASURED") ? "cs-proc-step step-done" : state.powerSupplyOn ? "cs-proc-step step-current" : "cs-proc-step";
+    if (s5) s5.className = state.observations.length > 0 ? "cs-proc-step step-done" : "cs-proc-step";
+  }
+
+  // ==========================================
+  // CALIBRATION ACTIONS
+  // ==========================================
+  function calibrateWhiteReference() {
+    if (!state.powerSupplyOn || state.scaling === "0%") {
+      if (showToast) showToast("Power ON sensor and select scaling before calibrating White balance.");
+      return;
     }
 
-    if (step2) {
-      if (state.ledArrayActive && state.powerSupplyOn) step2.className = "cs-proc-step step-done";
-      else if (state.powerSupplyOn) step2.className = "cs-proc-step step-current";
-      else step2.className = "cs-proc-step";
-    }
+    const doCalibrate = () => {
+      const sim = state.lastSim;
+      if (!sim || !sim.operable || sim.scaleFactor <= 0) return;
+      if (sim.saturated) {
+        if (showToast) showToast("Cannot calibrate white balance while sensor output is saturated. Increase distance or reduce ambient light.");
+        return;
+      }
+      const r100 = state.measuredChannels.red.hz / sim.scaleFactor;
+      const g100 = state.measuredChannels.green.hz / sim.scaleFactor;
+      const b100 = state.measuredChannels.blue.hz / sim.scaleFactor;
+      const c100 = state.measuredChannels.clear.hz / sim.scaleFactor;
 
-    if (step3) {
-      if (state.scaling !== "0%" && state.powerSupplyOn) step3.className = "cs-proc-step step-done";
-      else if (state.ledArrayActive && state.powerSupplyOn) step3.className = "cs-proc-step step-current";
-      else step3.className = "cs-proc-step";
-    }
+      if (r100 < 500 || g100 < 500 || b100 < 500) {
+        if (showToast) showToast("Reflected signal too weak to calibrate white balance. Ensure a White Reference card and illumination are active.");
+        return;
+      }
 
-    if (step4) {
-      if (state.filterChannel && state.distanceMm && state.powerSupplyOn) step4.className = "cs-proc-step step-done";
-      else if (state.scaling !== "0%" && state.powerSupplyOn) step4.className = "cs-proc-step step-current";
-      else step4.className = "cs-proc-step";
-    }
+      const maxCh = Math.max(r100, g100, b100);
+      const minCh = Math.min(r100, g100, b100);
+      if (maxCh / minCh > 1.8) {
+        if (showToast) showToast("Calibration aborted: measured R/G/B spectrum is strongly chromatic. Mount a neutral White Reference card first.");
+        return;
+      }
 
-    if (step5) {
-      if (state.observations.length > 0) step5.className = "cs-proc-step step-done";
-      else if (state.powerSupplyOn && state.ledArrayActive) step5.className = "cs-proc-step step-current";
-      else step5.className = "cs-proc-step";
-    }
+      state.whiteRef100Hz = { red: r100, green: g100, blue: b100, clear: c100 };
+      state.isUserCalibrated = true;
+      state.calibDescription = `User White-Balanced (${state.distanceCm.toFixed(1)} cm, ${state.ambientPct}% Amb)`;
+      recomputeSensorModel({ parameterChanged: false });
+      updateDomHud();
+      if (showToast) showToast("White balance calibrated from measured R/G/B channel responses.");
+    };
+
+    runSequentialRgbScan({ onComplete: doCalibrate });
+  }
+
+  function resetCalibration() {
+    state.whiteRef100Hz = getFactoryWhiteReference100Hz();
+    state.isUserCalibrated = false;
+    state.calibDescription = "Factory (2.0 cm, 5V, LED ON)";
+    recomputeSensorModel({ parameterChanged: false });
+    updateDomHud();
+    if (showToast) showToast("Restored factory white calibration reference.");
   }
 
   // ==========================================
   // OBSERVATIONS LOGBOOK & DATA EXPORT
   // ==========================================
   function recordObservation() {
-    if (!state.powerSupplyOn) {
-      if (showToast) showToast("Switch ON main power supply before recording readings.");
+    if (!state.powerSupplyOn || state.scaling === "0%") {
+      if (showToast) showToast("Switch ON Main Power and set scaling (2%, 20%, or 100%) before adding an observation.");
       return;
     }
 
-    const sample = getActiveSampleReflectance();
+    const sample = getActiveSample();
+    const recon = state.lastRecon;
+    const fR = Math.round(state.measuredChannels.red.hz);
+    const fG = Math.round(state.measuredChannels.green.hz);
+    const fB = Math.round(state.measuredChannels.blue.hz);
+    const fC = Math.round(state.measuredChannels.clear.hz);
+
     const reading = {
       id: state.observations.length + 1,
-      swatchName: sample.name,
+      swatchName: sample.isMystery ? "Mystery Specimen" : sample.name,
+      swatchHex: sample.hex,
+      distanceCm: Number(state.distanceCm.toFixed(1)),
+      ambientPct: state.ambientPct,
       filterChannel: state.filterChannel.toUpperCase(),
-      pinSetting: getFilterPinText(),
-      freqKhz: Number(state.currentOutputFrequency.toFixed(2)),
-      freqRed: Number(state.freqRed.toFixed(2)),
-      freqGreen: Number(state.freqGreen.toFixed(2)),
-      freqBlue: Number(state.freqBlue.toFixed(2)),
-      freqClear: Number(state.freqClear.toFixed(2)),
-      reconHex: state.reconHex,
-      fidelityPct: state.matchFidelityPct,
-      distanceMm: Number(state.distanceMm.toFixed(1)),
+      pinSetting: `${FILTER_PIN_TABLE[state.filterChannel].S2},${FILTER_PIN_TABLE[state.filterChannel].S3}`,
+      scaling: state.scaling,
+      freqHz: Math.round(state.lastSim?.activeFrequencyHz || 0),
+      freqRedHz: fR,
+      freqGreenHz: fG,
+      freqBlueHz: fB,
+      freqClearHz: fC,
+      r: recon.r,
+      g: recon.g,
+      b: recon.b,
+      reconHex: recon.hex,
+      detectedColor: recon.detectedColor,
+      signalQualityPct: recon.signalQualityPct,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     };
 
     state.observations.push(reading);
     renderObservationsTable();
 
-    // Check Distance Sweep Challenge
-    if (state.distanceMm <= 8.0) state.challenges.distanceSweep.zones.near = true;
-    else if (state.distanceMm >= 10.0 && state.distanceMm <= 15.0) state.challenges.distanceSweep.zones.optimal = true;
-    else if (state.distanceMm >= 22.0) state.challenges.distanceSweep.zones.far = true;
-
+    // Update Distance Sweep Challenge (1–10 cm zones)
+    if (state.distanceCm <= 2.5) state.challenges.distanceSweep.zones.near = true;
+    else if (state.distanceCm >= 3.0 && state.distanceCm <= 5.0) state.challenges.distanceSweep.zones.optimal = true;
+    else if (state.distanceCm >= 7.0) state.challenges.distanceSweep.zones.far = true;
     evaluateDistanceSweepChallenge();
 
     if (onExperimentRecorded) {
       onExperimentRecorded("colour-sensor", {
         experimentName: "Study of Colour Sensor (TCS3200)",
         completed: true,
-        score: state.matchFidelityPct,
+        score: recon.signalQualityPct,
         xpEarned: 20
       });
     }
 
-    if (showToast) showToast(`Recorded Reading #${reading.id}: ${sample.name} (${state.filterChannel.toUpperCase()})`);
+    if (showToast) showToast(`Added Observation #${reading.id}: ${reading.swatchName} → ${reading.detectedColor}`);
   }
 
   function renderObservationsTable() {
@@ -1488,6 +1256,10 @@ export function createColourSensorExperiment(callbacks = {}) {
     if (countBadge) {
       countBadge.textContent = `${state.observations.length} Reading${state.observations.length === 1 ? "" : "s"}`;
     }
+    const hdrObs = document.getElementById("cs-header-obs-count");
+    if (hdrObs) {
+      hdrObs.textContent = `${state.observations.length} Observation${state.observations.length === 1 ? "" : "s"}`;
+    }
 
     if (!tbody) return;
 
@@ -1495,6 +1267,7 @@ export function createColourSensorExperiment(callbacks = {}) {
       emptyState?.classList.remove("hidden");
       table?.classList.add("hidden");
       tbody.innerHTML = "";
+      updateObservationStats();
       return;
     }
 
@@ -1507,26 +1280,23 @@ export function createColourSensorExperiment(callbacks = {}) {
         <tr>
           <td><strong>#${obs.id}</strong></td>
           <td>
-            <div style="display:inline-flex; align-items:center; gap:6px;">
-              <span style="display:inline-block; width:12px; height:12px; border-radius:3px; background:${obs.reconHex}; border:1px solid rgba(255,255,255,0.2);"></span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              <span style="display:inline-block; width:12px; height:12px; border-radius:3px; background:${obs.swatchHex}; border:1px solid rgba(15,23,42,0.2);"></span>
               <span>${obs.swatchName}</span>
-            </div>
+            </span>
           </td>
+          <td>${obs.distanceCm.toFixed(1)} cm</td>
+          <td>${obs.ambientPct}%</td>
           <td><span class="cs-badge-filter">${obs.filterChannel}</span></td>
-          <td><strong>${obs.freqKhz.toFixed(1)} kHz</strong></td>
-          <td>${obs.distanceMm.toFixed(1)} mm</td>
-          <td><strong style="color:#10b981;">${obs.fidelityPct}%</strong></td>
-          <td><code class="cs-hex-code">${obs.reconHex}</code></td>
-          <td style="color:#94a3b8; font-size:11px;">${obs.timestamp}</td>
+          <td>${obs.scaling}</td>
+          <td>${obs.freqRedHz.toLocaleString("en-US")}</td>
+          <td>${obs.freqGreenHz.toLocaleString("en-US")}</td>
+          <td>${obs.freqBlueHz.toLocaleString("en-US")}</td>
+          <td>${obs.freqClearHz.toLocaleString("en-US")}</td>
+          <td><code>(${obs.r}, ${obs.g}, ${obs.b})</code></td>
+          <td><strong>${obs.detectedColor}</strong></td>
           <td style="text-align:center;">
-            <button type="button" class="btn-delete-obs cs-btn-delete-obs" data-del-cs-obs="${idx}" title="Delete Reading #${obs.id}">
-              <svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                <line x1="10" y1="11" x2="10" y2="17"></line>
-                <line x1="14" y1="11" x2="14" y2="17"></line>
-              </svg>
-            </button>
+            <button type="button" class="btn-delete-obs cs-btn-delete-obs" data-del-cs-obs="${idx}" title="Delete Observation #${obs.id}">Delete</button>
           </td>
         </tr>
       `
@@ -1537,14 +1307,13 @@ export function createColourSensorExperiment(callbacks = {}) {
       tbody._deleteListenerAttached = true;
       tbody.addEventListener("click", (e) => {
         const delBtn = e.target.closest("[data-del-cs-obs]");
-        if (delBtn) {
-          const idx = parseInt(delBtn.getAttribute("data-del-cs-obs"), 10);
-          if (!isNaN(idx) && idx >= 0 && idx < state.observations.length) {
-            const deleted = state.observations.splice(idx, 1)[0];
-            state.observations.forEach((o, i) => { o.id = i + 1; });
-            renderObservationsTable();
-            if (showToast) showToast(`Colour Sensor Reading #${deleted.id} deleted.`);
-          }
+        if (!delBtn) return;
+        const idx = parseInt(delBtn.getAttribute("data-del-cs-obs"), 10);
+        if (!isNaN(idx) && idx >= 0 && idx < state.observations.length) {
+          const deleted = state.observations.splice(idx, 1)[0];
+          state.observations.forEach((o, i) => { o.id = i + 1; });
+          renderObservationsTable();
+          if (showToast) showToast(`Deleted Observation #${deleted.id}.`);
         }
       });
     }
@@ -1564,29 +1333,37 @@ export function createColourSensorExperiment(callbacks = {}) {
       return;
     }
 
-    const totalFid = state.observations.reduce((acc, o) => acc + o.fidelityPct, 0);
-    const meanFid = Math.round(totalFid / state.observations.length);
-
-    const totalFreq = state.observations.reduce((acc, o) => acc + o.freqKhz, 0);
-    const meanFreq = (totalFreq / state.observations.length).toFixed(1);
-
+    const totalQual = state.observations.reduce((acc, o) => acc + o.signalQualityPct, 0);
+    const meanQual = Math.round(totalQual / state.observations.length);
+    const totalFreq = state.observations.reduce((acc, o) => acc + o.freqHz, 0);
+    const meanFreq = Math.round(totalFreq / state.observations.length);
     const uniqueSwatches = new Set(state.observations.map((o) => o.swatchName)).size;
 
-    if (meanFidEl) meanFidEl.textContent = `${meanFid}%`;
-    if (meanFreqEl) meanFreqEl.textContent = `${meanFreq} kHz`;
+    if (meanFidEl) meanFidEl.textContent = `${meanQual}%`;
+    if (meanFreqEl) meanFreqEl.textContent = formatFrequencyHz(meanFreq);
     if (totalSwatchesEl) totalSwatchesEl.textContent = `${uniqueSwatches}`;
   }
 
   function clearObservations() {
+    if (state.observations.length === 0) {
+      if (showToast) showToast("No observations to clear.");
+      return;
+    }
+    const ok = typeof window !== "undefined" && typeof window.confirm === "function"
+      ? window.confirm("Clear all recorded TCS3200 experimental observations?")
+      : true;
+    if (!ok) return;
+
     state.observations = [];
     renderObservationsTable();
+    updateDomHud();
     if (showToast) showToast("All Colour Sensor observations cleared.");
   }
 
   function exportObservationsCsv() {
     if (isUserAuthenticated && !isUserAuthenticated()) {
       if (openLoginModal) {
-        openLoginModal("Exporting Colour Sensor observations to CSV requires account sign-in. Sign in to download your dataset!");
+        openLoginModal("Exporting Colour Sensor observations to CSV requires account sign-in.");
       } else if (showToast) {
         showToast("Please sign in to export observations to CSV.");
       }
@@ -1599,28 +1376,26 @@ export function createColourSensorExperiment(callbacks = {}) {
     }
 
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Reading_ID,Sample_Name,Filter_Channel,Pin_Selection,Frequency_kHz,Red_Freq_kHz,Green_Freq_kHz,Blue_Freq_kHz,Clear_Freq_kHz,Reconstructed_Hex,Fidelity_Pct,Distance_mm,Timestamp\n";
+    csvContent += "Obs_No,Object_Colour,Distance_cm,Ambient_Pct,Filter,Scaling,Red_Hz,Green_Hz,Blue_Hz,Clear_Hz,RGB_0_255,Detected_Colour,Timestamp\n";
 
     state.observations.forEach((o) => {
-      csvContent += `${o.id},"${o.swatchName}",${o.filterChannel},"${o.pinSetting}",${o.freqKhz},${o.freqRed},${o.freqGreen},${o.freqBlue},${o.freqClear},"${o.reconHex}",${o.fidelityPct},${o.distanceMm},"${o.timestamp}"\n`;
+      csvContent += `${o.id},"${o.swatchName}",${o.distanceCm},${o.ambientPct},${o.filterChannel},${o.scaling},${o.freqRedHz},${o.freqGreenHz},${o.freqBlueHz},${o.freqClearHz},"${o.r}; ${o.g}; ${o.b}","${o.detectedColor}","${o.timestamp}"\n`;
     });
 
-    const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `PhysiX_Colour_Sensor_Lab_${Date.now()}.csv`);
+    link.setAttribute("href", encodeURI(csvContent));
+    link.setAttribute("download", `PhysiX_TCS3200_Observations_${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
-
-    if (showToast) showToast("Exported observation data to CSV.");
+    if (showToast) showToast("Exported TCS3200 observation dataset to CSV.");
   }
 
   function exportObservationsPdf() {
     if (isUserAuthenticated && !isUserAuthenticated()) {
       if (openLoginModal) {
-        openLoginModal("Generating official Colour Sensor PDF lab reports requires account sign-in. Sign in to download your certified report!");
+        openLoginModal("Generating official Colour Sensor PDF lab reports requires account sign-in.");
       } else if (showToast) {
         showToast("Please sign in to download PDF reports.");
       }
@@ -1628,7 +1403,7 @@ export function createColourSensorExperiment(callbacks = {}) {
     }
 
     if (state.observations.length === 0) {
-      if (showToast) showToast("No colour sensor readings recorded yet. Record observations first!");
+      if (showToast) showToast("Record at least one observation before exporting PDF.");
       return;
     }
 
@@ -1636,109 +1411,85 @@ export function createColourSensorExperiment(callbacks = {}) {
     const studentName = (profile?.name || "").trim() || "Guest Student";
     const collegeName = (profile?.college || profile?.occ || "").trim() || "---";
     const studentEmail = profile?.email || (getActiveUserId && getActiveUserId() !== "guest" && String(getActiveUserId()).includes("@") ? `${getActiveUserId()}` : "guest@physix.lab");
-    const studentRole = profile?.edu || "Student Researcher";
+    const studentRole = profile?.edu || "Engineering Student";
 
-    const totalFid = state.observations.reduce((acc, o) => acc + o.fidelityPct, 0);
-    const meanFid = Math.round(totalFid / state.observations.length);
-    const totalFreq = state.observations.reduce((acc, o) => acc + o.freqKhz, 0);
-    const meanFreq = (totalFreq / state.observations.length).toFixed(1);
+    const totalQual = state.observations.reduce((acc, o) => acc + o.signalQualityPct, 0);
+    const meanQual = Math.round(totalQual / state.observations.length);
+    const meanFreq = Math.round(state.observations.reduce((acc, o) => acc + o.freqHz, 0) / state.observations.length);
     const uniqueSwatches = new Set(state.observations.map((o) => o.swatchName)).size;
 
-    const columns = ["ID", "Sample Swatch", "Filter", "Pin Select", "Out Frequency", "R / G / B / Clear", "Detected Hex", "Fidelity", "Distance", "Time"];
-
-    const rows = state.observations.map((obs) => [
-      `#${obs.id}`,
-      obs.swatchName,
-      obs.filterChannel,
-      obs.pinSetting,
-      `${obs.freqKhz.toFixed(1)} kHz`,
-      `${obs.freqRed.toFixed(1)} / ${obs.freqGreen.toFixed(1)} / ${obs.freqBlue.toFixed(1)} / ${obs.freqClear.toFixed(1)}`,
-      obs.reconHex,
-      `${obs.fidelityPct}%`,
-      `${obs.distanceMm.toFixed(1)} mm`,
-      obs.timestamp
+    const columns = ["Obs #", "Object Colour", "Dist (cm)", "Amb (%)", "Filter", "Scale", "R / G / B / Clear (Hz)", "RGB", "Detected"];
+    const rows = state.observations.map((o) => [
+      `#${o.id}`,
+      o.swatchName,
+      `${o.distanceCm.toFixed(1)} cm`,
+      `${o.ambientPct}%`,
+      o.filterChannel,
+      o.scaling,
+      `${o.freqRedHz} / ${o.freqGreenHz} / ${o.freqBlueHz} / ${o.freqClearHz}`,
+      `(${o.r}, ${o.g}, ${o.b})`,
+      o.detectedColor
     ]);
-
-    const btn = document.getElementById("cs-btn-export-pdf");
-    if (btn && btn.disabled) return;
-    if (btn) {
-      btn.disabled = true;
-      btn.setAttribute("data-orig-html", btn.innerHTML);
-      btn.innerHTML = `<span>Generating Report...</span>`;
-    }
 
     try {
       generateLabReportPdf({
-        labTitle: "Study of Colour Sensor (TCS3200) Logbook",
-        labSubtitle: "Optoelectronic Photodiode Responsivity, Tristimulus Colorimetry & Inverse-Square Irradiance Dynamics",
+        labTitle: "TCS3200 Colour Sensor Laboratory Logbook",
+        labSubtitle: "Programmable Light-to-Frequency Conversion, S0-S3 Multiplexing & RGB Colorimetry",
         experimentCode: "EXP-03",
         studentName,
         collegeName,
         studentEmail,
         studentRole,
         summaryMetrics: [
-          { label: "Total Observations", value: `${state.observations.length} Readings`, color: [14, 165, 233] },
-          { label: "Mean Spectral Fidelity", value: `${meanFid}%`, color: [16, 185, 129] },
-          { label: "Mean Output Frequency", value: `${meanFreq} kHz`, color: [6, 182, 212] },
-          { label: "Unique Swatches Tested", value: `${uniqueSwatches}`, color: [139, 92, 246] }
+          { label: "Total Observations", value: `${state.observations.length}`, color: [109, 40, 217] },
+          { label: "Mean Signal Quality", value: `${meanQual}%`, color: [16, 185, 129] },
+          { label: "Mean Frequency", value: formatFrequencyHz(meanFreq), color: [2, 132, 199] },
+          { label: "Unique Objects", value: `${uniqueSwatches}`, color: [124, 58, 237] }
         ],
         columns,
         rows,
-        filename: `PhysiX_Colour_Sensor_Report_${Date.now()}.pdf`,
+        filename: `PhysiX_TCS3200_Report_${Date.now()}.pdf`,
         orientation: "landscape"
       });
-
-      if (showToast) showToast("Generated and downloaded official PhysiX PDF report.");
-      if (btn) btn.innerHTML = `<span>Report Exported!</span>`;
+      if (showToast) showToast("Exported official TCS3200 PDF report.");
     } catch (err) {
-      console.error("Colour Sensor PDF export failed:", err);
-      if (showToast) showToast("Failed to generate PDF report. Please try again.");
-    } finally {
-      if (btn) {
-        setTimeout(() => {
-          btn.disabled = false;
-          btn.innerHTML = btn.getAttribute("data-orig-html") || `<span>Export PDF Logbook</span>`;
-        }, 1500);
-      }
+      console.error("TCS3200 PDF export failed:", err);
+      if (showToast) showToast("Failed to generate PDF report.");
     }
   }
 
   // ==========================================
-  // GAMIFIED MASTERY CHALLENGES (NO QUIZ)
+  // MASTERY CHALLENGES (PRESERVED XP & BADGES)
   // ==========================================
   function evaluateLiveChallenges() {
     if (isUserAuthenticated && !isUserAuthenticated()) return;
-    if (!state.powerSupplyOn || !state.ledArrayActive) return;
+    if (!state.powerSupplyOn || !state.measurementActive || state.scaling === "0%") return;
 
-    // Challenge 1: Primary Triplet & White Balance Calibration
-    if (!state.challenges.primaryCalib.completed) {
-      const sample = getActiveSampleReflectance();
-      if (state.currentSwatchId === "white" && state.matchFidelityPct >= 92) {
-        state.challenges.primaryCalib.calibratedSteps.white = true;
-      }
-      if (state.currentSwatchId === "red" && state.matchFidelityPct >= 92) {
-        state.challenges.primaryCalib.calibratedSteps.red = true;
-      }
-      if (state.currentSwatchId === "green" && state.matchFidelityPct >= 92) {
-        state.challenges.primaryCalib.calibratedSteps.green = true;
-      }
-      if (state.currentSwatchId === "blue" && state.matchFidelityPct >= 92) {
-        state.challenges.primaryCalib.calibratedSteps.blue = true;
+    if (!state.challenges.primaryCalib.completed && !state.isCustomMode && !state.isMysteryMode) {
+      const recon = state.lastRecon;
+      const allRgbFresh = ["red", "green", "blue"].every(
+        (c) => state.measuredChannels[c].status === "ACTIVE" || state.measuredChannels[c].status === "MEASURED"
+      );
+      if (allRgbFresh) {
+        if (state.currentSwatchId === "white" && recon.detectedColor === "WHITE") {
+          state.challenges.primaryCalib.calibratedSteps.white = true;
+        } else if (state.currentSwatchId === "red" && recon.detectedColor === "RED") {
+          state.challenges.primaryCalib.calibratedSteps.red = true;
+        } else if (state.currentSwatchId === "green" && recon.detectedColor === "GREEN") {
+          state.challenges.primaryCalib.calibratedSteps.green = true;
+        } else if (state.currentSwatchId === "blue" && recon.detectedColor === "BLUE") {
+          state.challenges.primaryCalib.calibratedSteps.blue = true;
+        }
       }
 
       const st = state.challenges.primaryCalib.calibratedSteps;
       const count = (st.white ? 1 : 0) + (st.red ? 1 : 0) + (st.green ? 1 : 0) + (st.blue ? 1 : 0);
-
       const tag1 = document.getElementById("cs-ch-tag-1");
       if (tag1) tag1.textContent = `${count} / 4 Calibrated`;
 
       if (count === 4) {
         state.challenges.primaryCalib.completed = true;
         saveChallengesToStorage();
-        if (tag1) {
-          tag1.className = "challenge-status-tag completed";
-          tag1.textContent = "COMPLETED (+100 XP)";
-        }
         if (onChallengeCompleted) {
           onChallengeCompleted({
             challengeId: "colour-sensor.primaryCalib",
@@ -1750,7 +1501,6 @@ export function createColourSensorExperiment(callbacks = {}) {
         } else {
           if (onXpAwarded) onXpAwarded(100, "Colour Sensor: Primary Triplet Calibration Complete");
           if (unlockBadge) unlockBadge("badge-cs-tristimulus", "Tristimulus Virtuoso (Primary RGB Calibration)");
-          if (showToast) showToast("Challenge 1 Completed! +100 XP awarded");
         }
         updateChallengeCounters();
       }
@@ -1759,7 +1509,7 @@ export function createColourSensorExperiment(callbacks = {}) {
 
   function submitMysteryGuess(selectedGuessId) {
     if (isUserAuthenticated && !isUserAuthenticated()) {
-      if (openLoginModal) openLoginModal("Please sign in to solve the Spectroscopic Detective challenge and earn XP!");
+      if (openLoginModal) openLoginModal("Sign in to solve the Mystery Chemical Detective challenge and earn XP!");
       return;
     }
     if (state.challenges.mysteryDetective.completed) {
@@ -1772,12 +1522,6 @@ export function createColourSensorExperiment(callbacks = {}) {
       state.challenges.mysteryDetective.solved = true;
       saveChallengesToStorage();
 
-      const tag2 = document.getElementById("cs-ch-tag-2");
-      if (tag2) {
-        tag2.className = "challenge-status-tag completed";
-        tag2.textContent = "SOLVED (+125 XP)";
-      }
-
       if (onChallengeCompleted) {
         onChallengeCompleted({
           challengeId: "colour-sensor.mysteryDetective",
@@ -1789,11 +1533,10 @@ export function createColourSensorExperiment(callbacks = {}) {
       } else {
         if (onXpAwarded) onXpAwarded(125, "Colour Sensor: Mystery Pigment Identified");
         if (unlockBadge) unlockBadge("badge-cs-mystery-detective", "Spectroscopic Detective (Mystery Compound Unmasked)");
-        if (showToast) showToast(`Correct! Solved ${MYSTERY_SPECIMENS[state.mysteryId].chemicalName} (+125 XP)`);
       }
       updateChallengeCounters();
-    } else {
-      if (showToast) showToast("Incorrect spectral match! Compare R, G, B peak frequencies.");
+    } else if (showToast) {
+      showToast("Incorrect compound. Run SCAN RGB with Mystery Sample active and inspect R, G, B frequencies.");
     }
   }
 
@@ -1802,13 +1545,9 @@ export function createColourSensorExperiment(callbacks = {}) {
     if (state.challenges.distanceSweep.completed) return;
 
     const z = state.challenges.distanceSweep.zones;
-    const z1 = document.getElementById("cs-zone-1");
-    const z2 = document.getElementById("cs-zone-2");
-    const z3 = document.getElementById("cs-zone-3");
-
-    if (z.near && z1) z1.classList.add("completed");
-    if (z.optimal && z2) z2.classList.add("completed");
-    if (z.far && z3) z3.classList.add("completed");
+    document.getElementById("cs-zone-1")?.classList.toggle("completed", z.near);
+    document.getElementById("cs-zone-2")?.classList.toggle("completed", z.optimal);
+    document.getElementById("cs-zone-3")?.classList.toggle("completed", z.far);
 
     const completedZones = (z.near ? 1 : 0) + (z.optimal ? 1 : 0) + (z.far ? 1 : 0);
     const tag3 = document.getElementById("cs-ch-tag-3");
@@ -1817,10 +1556,6 @@ export function createColourSensorExperiment(callbacks = {}) {
     if (completedZones === 3) {
       state.challenges.distanceSweep.completed = true;
       saveChallengesToStorage();
-      if (tag3) {
-        tag3.className = "challenge-status-tag completed";
-        tag3.textContent = "COMPLETED (+150 XP)";
-      }
       if (onChallengeCompleted) {
         onChallengeCompleted({
           challengeId: "colour-sensor.distanceSweep",
@@ -1832,7 +1567,6 @@ export function createColourSensorExperiment(callbacks = {}) {
       } else {
         if (onXpAwarded) onXpAwarded(150, "Colour Sensor: Inverse-Square Distance Sweep Verified");
         if (unlockBadge) unlockBadge("badge-cs-inverse-sweep", "Optoelectronic Photometrist (Distance Attenuation Sweep)");
-        if (showToast) showToast("Challenge 3 Completed! +150 XP awarded");
       }
       updateChallengeCounters();
     }
@@ -1841,28 +1575,27 @@ export function createColourSensorExperiment(callbacks = {}) {
   function saveChallengesToStorage() {
     try {
       localStorage.setItem("physix_cs_challenges", JSON.stringify(state.challenges));
-    } catch (e) {}
+    } catch (_) {}
   }
 
   function loadChallengesFromStorage() {
     try {
       const saved = localStorage.getItem("physix_cs_challenges");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.primaryCalib) {
-          state.challenges.primaryCalib.completed = !!parsed.primaryCalib.completed;
-          if (parsed.primaryCalib.calibratedSteps) state.challenges.primaryCalib.calibratedSteps = parsed.primaryCalib.calibratedSteps;
-        }
-        if (parsed.mysteryDetective) {
-          state.challenges.mysteryDetective.completed = !!parsed.mysteryDetective.completed;
-          state.challenges.mysteryDetective.solved = !!parsed.mysteryDetective.solved;
-        }
-        if (parsed.distanceSweep) {
-          state.challenges.distanceSweep.completed = !!parsed.distanceSweep.completed;
-          if (parsed.distanceSweep.zones) state.challenges.distanceSweep.zones = parsed.distanceSweep.zones;
-        }
+      if (!saved) return;
+      const parsed = JSON.parse(saved);
+      if (parsed.primaryCalib) {
+        state.challenges.primaryCalib.completed = !!parsed.primaryCalib.completed;
+        if (parsed.primaryCalib.calibratedSteps) state.challenges.primaryCalib.calibratedSteps = parsed.primaryCalib.calibratedSteps;
       }
-    } catch (e) {}
+      if (parsed.mysteryDetective) {
+        state.challenges.mysteryDetective.completed = !!parsed.mysteryDetective.completed;
+        state.challenges.mysteryDetective.solved = !!parsed.mysteryDetective.solved;
+      }
+      if (parsed.distanceSweep) {
+        state.challenges.distanceSweep.completed = !!parsed.distanceSweep.completed;
+        if (parsed.distanceSweep.zones) state.challenges.distanceSweep.zones = parsed.distanceSweep.zones;
+      }
+    } catch (_) {}
   }
 
   function hydrateChallenges(completedIds) {
@@ -1891,21 +1624,18 @@ export function createColourSensorExperiment(callbacks = {}) {
   function updateChallengeCounters() {
     const isAuth = typeof isUserAuthenticated === "function" ? isUserAuthenticated() : true;
     const challengesCard = document.querySelector("#exp-colour-sensor-section .challenges-card");
+    const countEl = document.getElementById("cs-challenges-completed-count");
+    const xpEl = document.getElementById("cs-user-total-challenge-xp");
 
     if (!isAuth) {
       challengesCard?.classList.add("challenges-locked");
-      const countEl = document.getElementById("cs-challenges-completed-count");
-      const xpEl = document.getElementById("cs-user-total-challenge-xp");
-      if (countEl) countEl.innerHTML = `<span class="lock-indicator-badge"><svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Sign In Required</span>`;
+      if (countEl) countEl.textContent = "Sign In Required";
       if (xpEl) xpEl.textContent = "+375 XP Available";
-
-      const tag1 = document.getElementById("cs-ch-tag-1");
-      const tag2 = document.getElementById("cs-ch-tag-2");
-      const tag3 = document.getElementById("cs-ch-tag-3");
-      [tag1, tag2, tag3].forEach(tag => {
-        if (tag) {
-          tag.className = "challenge-status-tag locked";
-          tag.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> Locked`;
+      ["cs-ch-tag-1", "cs-ch-tag-2", "cs-ch-tag-3"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.className = "challenge-status-tag locked";
+          el.textContent = "Locked";
         }
       });
       return;
@@ -1914,77 +1644,49 @@ export function createColourSensorExperiment(callbacks = {}) {
     challengesCard?.classList.remove("challenges-locked");
     const ch = state.challenges;
     const count = (ch.primaryCalib.completed ? 1 : 0) + (ch.mysteryDetective.completed ? 1 : 0) + (ch.distanceSweep.completed ? 1 : 0);
-    let totalXp = 0;
-    if (ch.primaryCalib.completed) totalXp += 100;
-    if (ch.mysteryDetective.completed) totalXp += 125;
-    if (ch.distanceSweep.completed) totalXp += 150;
-
-    const countEl = document.getElementById("cs-challenges-completed-count");
-    const xpEl = document.getElementById("cs-user-total-challenge-xp");
+    const totalXp = (ch.primaryCalib.completed ? 100 : 0) + (ch.mysteryDetective.completed ? 125 : 0) + (ch.distanceSweep.completed ? 150 : 0);
 
     if (countEl) countEl.textContent = `${count} / 3 Complete`;
     if (xpEl) xpEl.textContent = `+${totalXp} XP`;
 
-    // Restore challenge status tags for authenticated user
     const tag1 = document.getElementById("cs-ch-tag-1");
     if (tag1) {
       if (ch.primaryCalib.completed) {
         tag1.className = "challenge-status-tag completed";
-        tag1.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Complete (+100 XP)`;
+        tag1.textContent = "Complete (+100 XP)";
       } else {
+        const s = ch.primaryCalib.calibratedSteps;
+        const c = (s.white ? 1 : 0) + (s.red ? 1 : 0) + (s.green ? 1 : 0) + (s.blue ? 1 : 0);
         tag1.className = "challenge-status-tag pending";
-        const steps = ch.primaryCalib.calibratedSteps || ch.primaryCalib.calibratedSwatches || {};
-        const calCount = (steps.white ? 1 : 0) + (steps.red ? 1 : 0) + (steps.green ? 1 : 0) + (steps.blue ? 1 : 0);
-        tag1.textContent = `${calCount} / 4 Calibrated`;
+        tag1.textContent = `${c} / 4 Calibrated`;
       }
     }
 
     const tag2 = document.getElementById("cs-ch-tag-2");
     if (tag2) {
-      if (ch.mysteryDetective.completed) {
-        tag2.className = "challenge-status-tag completed";
-        tag2.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Solved (+125 XP)`;
-      } else {
-        tag2.className = "challenge-status-tag pending";
-        tag2.textContent = "Pending Analysis";
-      }
+      tag2.className = `challenge-status-tag ${ch.mysteryDetective.completed ? "completed" : "pending"}`;
+      tag2.textContent = ch.mysteryDetective.completed ? "Solved (+125 XP)" : "Pending Analysis";
     }
 
     const tag3 = document.getElementById("cs-ch-tag-3");
     if (tag3) {
       if (ch.distanceSweep.completed) {
         tag3.className = "challenge-status-tag completed";
-        tag3.innerHTML = `<svg class="svg-icon svg-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Complete (+150 XP)`;
+        tag3.textContent = "Complete (+150 XP)";
       } else {
-        const zones = ch.distanceSweep.zones;
-        const zCount = (zones.near ? 1 : 0) + (zones.optimal ? 1 : 0) + (zones.far ? 1 : 0);
+        const z = ch.distanceSweep.zones;
+        const zc = (z.near ? 1 : 0) + (z.optimal ? 1 : 0) + (z.far ? 1 : 0);
         tag3.className = "challenge-status-tag pending";
-        tag3.textContent = `${zCount} / 3 Zones Logged`;
+        tag3.textContent = `${zc} / 3 Zones Logged`;
       }
     }
   }
 
-  // ==========================================
-  // LABORATORY PERFORMANCE REPORT MODAL
-  // ==========================================
   function openReportModal() {
     const modal = document.getElementById("cs-results-modal");
     if (!modal) return;
-
-    // Calculate Summary Stats
-    const totalReadings = state.observations.length;
-    let meanFidelity = 95;
-    if (totalReadings > 0) {
-      const sum = state.observations.reduce((acc, o) => acc + o.fidelityPct, 0);
-      meanFidelity = Math.round(sum / totalReadings);
-    }
-
-    let grade = "Novice Optician (Grade B)";
-    if (meanFidelity >= 92 && totalReadings >= 3) {
-      grade = "Virtuoso Optician (Grade A+)";
-    } else if (meanFidelity >= 85) {
-      grade = "Proficient Colorimetrist (Grade A)";
-    }
+    const total = state.observations.length;
+    const meanQual = total > 0 ? Math.round(state.observations.reduce((a, o) => a + o.signalQualityPct, 0) / total) : 0;
 
     const gradeEl = document.getElementById("cs-res-grade");
     const fidEl = document.getElementById("cs-res-fidelity");
@@ -1992,297 +1694,344 @@ export function createColourSensorExperiment(callbacks = {}) {
     const xpEl = document.getElementById("cs-res-xp");
     const tbody = document.getElementById("cs-res-tbody");
 
-    let totalXp = 0;
-    if (state.challenges.primaryCalib.completed) totalXp += 100;
-    if (state.challenges.mysteryDetective.completed) totalXp += 125;
-    if (state.challenges.distanceSweep.completed) totalXp += 150;
+    const ch = state.challenges;
+    const totalXp = (ch.primaryCalib.completed ? 100 : 0) + (ch.mysteryDetective.completed ? 125 : 0) + (ch.distanceSweep.completed ? 150 : 0);
 
-    if (gradeEl) gradeEl.textContent = grade;
-    if (fidEl) fidEl.textContent = `${meanFidelity}%`;
-    if (countEl) countEl.textContent = `${totalReadings}`;
+    if (gradeEl) gradeEl.textContent = total >= 3 && meanQual >= 70 ? "Proficient Optoelectronics Analyst" : "TCS3200 Laboratory Session";
+    if (fidEl) fidEl.textContent = `${meanQual}%`;
+    if (countEl) countEl.textContent = `${total}`;
     if (xpEl) xpEl.textContent = `+${totalXp} XP`;
 
     if (tbody) {
-      if (state.observations.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:16px;">No observation data logged yet. Record readings to generate table.</td></tr>`;
-      } else {
-        tbody.innerHTML = state.observations
-          .map(
-            (o) => `
-            <tr>
-              <td>#${o.id}</td>
-              <td>${o.swatchName}</td>
-              <td>${o.filterChannel}</td>
-              <td>${o.freqKhz.toFixed(1)} kHz</td>
-              <td><strong style="color:#10b981;">${o.fidelityPct}%</strong></td>
-            </tr>
-          `
-          )
-          .join("");
-      }
+      tbody.innerHTML = total === 0
+        ? `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:14px;">No observations logged yet.</td></tr>`
+        : state.observations
+            .map((o) => `<tr><td>#${o.id}</td><td>${o.swatchName}</td><td>${o.filterChannel} (${o.scaling})</td><td>${formatFrequencyHz(o.freqHz)}</td><td>${o.detectedColor} (${o.r},${o.g},${o.b})</td></tr>`)
+            .join("");
     }
-
     modal.classList.remove("hidden");
+  }
+
+  // ==========================================
+  // EXPERIMENT RESET & AUTO SETUP
+  // ==========================================
+  function resetSimulator() {
+    cancelScanSequence();
+    state.powerSupplyOn = false;
+    state.measurementActive = false;
+    state.supplyVoltageV = 5.0;
+    state.ledArrayActive = true;
+    state.scaling = "20%";
+    state.filterChannel = "clear";
+    state.distanceCm = 2.0;
+    state.ambientPct = 10;
+    state.currentSwatchId = "red";
+    state.isCustomMode = false;
+    state.isMysteryMode = false;
+    resetCalibration();
+    recomputeSensorModel({ parameterChanged: true });
+    updateDomHud();
+    if (showToast) showToast("TCS3200 Simulator reset to initial state.");
   }
 
   function autoSetupApparatus() {
     state.powerSupplyOn = true;
+    state.measurementActive = true;
     state.ledArrayActive = true;
+    state.supplyVoltageV = 5.0;
     state.scaling = "20%";
-    state.filterChannel = "clear";
-    state.distanceMm = 12.0;
-    state.currentSwatchId = "red";
-    state.isCustomMode = false;
-    state.isMysteryMode = false;
-
+    state.distanceCm = 2.0;
+    state.ambientPct = 10;
+    recomputeSensorModel({ parameterChanged: true });
     updateDomHud();
-    if (showToast) showToast("Apparatus calibrated to optimal laboratory defaults.");
+    runSequentialRgbScan();
+    if (showToast) showToast("Calibrated apparatus and scanning R → G → B → Clear...");
   }
 
   // ==========================================
-  // EVENT LISTENERS & LIFECYCLE
+  // EVENT BINDING
   // ==========================================
   function bindEvents() {
-    // 1. Hardware Deck Switches
-    const btnPower = document.getElementById("cs-btn-power-switch");
-    btnPower?.addEventListener("click", () => {
+    if (eventsBound) return;
+    eventsBound = true;
+
+    document.getElementById("cs-btn-start-stop")?.addEventListener("click", () => {
+      if (state.powerSupplyOn && state.measurementActive) {
+        cancelScanSequence();
+        state.measurementActive = false;
+        playUiTone("power-off");
+        recomputeSensorModel({ parameterChanged: false });
+        updateDomHud();
+      } else {
+        state.powerSupplyOn = true;
+        state.measurementActive = true;
+        if (state.scaling === "0%") state.scaling = "20%";
+        playUiTone("power-on");
+        recomputeSensorModel({ parameterChanged: false });
+        updateDomHud();
+        runSequentialRgbScan();
+      }
+    });
+
+    document.getElementById("cs-btn-reset")?.addEventListener("click", () => {
+      playUiTone("click");
+      resetSimulator();
+    });
+
+    document.getElementById("cs-btn-help")?.addEventListener("click", () => {
+      document.getElementById("btn-open-help")?.click();
+      document.getElementById("btn-help-tab-exp3")?.click();
+    });
+
+    document.getElementById("cs-mobile-ctrl-toggle")?.addEventListener("click", (e) => {
+      const panel = document.getElementById("cs-controls-panel");
+      if (!panel) return;
+      const collapsed = panel.classList.toggle("is-collapsed");
+      e.currentTarget.textContent = collapsed ? "Show Controls" : "Hide Controls";
+      e.currentTarget.setAttribute("aria-expanded", String(!collapsed));
+    });
+
+    document.getElementById("cs-btn-power-switch")?.addEventListener("click", () => {
       state.powerSupplyOn = !state.powerSupplyOn;
-      playHardwareAudio(state.powerSupplyOn ? "power-on" : "power-off");
+      if (state.powerSupplyOn) {
+        state.measurementActive = true;
+      } else {
+        cancelScanSequence();
+        state.measurementActive = false;
+      }
+      playUiTone(state.powerSupplyOn ? "power-on" : "power-off");
+      recomputeSensorModel({ parameterChanged: false });
       updateDomHud();
-      if (showToast) showToast(`Main Power Supply: ${state.powerSupplyOn ? "ON" : "OFF"}`);
     });
 
-    const btnIllum = document.getElementById("cs-btn-illum-switch");
-    btnIllum?.addEventListener("click", () => {
+    document.getElementById("cs-btn-illum-switch")?.addEventListener("click", () => {
       state.ledArrayActive = !state.ledArrayActive;
-      playHardwareAudio("click");
+      playUiTone("click");
+      recomputeSensorModel({ parameterChanged: true });
       updateDomHud();
-      if (showToast) showToast(`White Illumination LEDs: ${state.ledArrayActive ? "ON" : "OFF"}`);
     });
 
-    // 2. Filter Channel S2/S3 Buttons
+    document.querySelectorAll(".cs-vcc-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const vcc = parseFloat(btn.getAttribute("data-vcc"));
+        if (!isNaN(vcc)) {
+          playUiTone("click");
+          state.supplyVoltageV = vcc;
+          recomputeSensorModel({ parameterChanged: true });
+          updateDomHud();
+        }
+      });
+    });
+
     document.querySelectorAll(".cs-filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const filter = btn.getAttribute("data-filter");
-        if (filter) {
-          playHardwareAudio("click");
-          state.filterChannel = filter;
+        const f = btn.getAttribute("data-filter");
+        if (f && FILTER_PIN_TABLE[f]) {
+          cancelScanSequence();
+          playUiTone("click");
+          state.filterChannel = f;
+          recomputeSensorModel({ parameterChanged: false });
           updateDomHud();
-          if (showToast) showToast(`Filter Selected: ${filter.toUpperCase()} (${getFilterPinText()})`);
         }
       });
     });
 
-    // 3. Scaling S0/S1 Buttons
     document.querySelectorAll(".cs-scale-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const scale = btn.getAttribute("data-scale");
-        if (scale) {
-          playHardwareAudio("click");
-          state.scaling = scale;
+        const sc = btn.getAttribute("data-scale");
+        if (sc && SCALING_TABLE[sc]) {
+          cancelScanSequence();
+          playUiTone("click");
+          state.scaling = sc;
+          recomputeSensorModel({ parameterChanged: true });
           updateDomHud();
-          if (showToast) showToast(`Frequency Scaling: ${scale}`);
         }
       });
     });
 
-    // 4. Standoff Distance Slider & Step Buttons
-    const sliderDist = document.getElementById("cs-slider-distance");
-    sliderDist?.addEventListener("input", (e) => {
-      state.distanceMm = parseFloat(e.target.value);
+    document.getElementById("cs-slider-distance")?.addEventListener("input", (e) => {
+      state.distanceCm = Math.max(1.0, Math.min(10.0, parseFloat(e.target.value) || 2.0));
+      recomputeSensorModel({ parameterChanged: true });
       updateDomHud();
     });
 
-    const btnDecDist = document.getElementById("cs-btn-dec-dist");
-    btnDecDist?.addEventListener("click", () => {
-      playHardwareAudio("click");
-      state.distanceMm = Math.max(5.0, Number((state.distanceMm - 1.0).toFixed(1)));
+    document.getElementById("cs-btn-dec-dist")?.addEventListener("click", () => {
+      playUiTone("click");
+      state.distanceCm = Math.max(1.0, Number((state.distanceCm - 0.5).toFixed(1)));
+      recomputeSensorModel({ parameterChanged: true });
       updateDomHud();
     });
 
-    const btnIncDist = document.getElementById("cs-btn-inc-dist");
-    btnIncDist?.addEventListener("click", () => {
-      playHardwareAudio("click");
-      state.distanceMm = Math.min(30.0, Number((state.distanceMm + 1.0).toFixed(1)));
+    document.getElementById("cs-btn-inc-dist")?.addEventListener("click", () => {
+      playUiTone("click");
+      state.distanceCm = Math.min(10.0, Number((state.distanceCm + 0.5).toFixed(1)));
+      recomputeSensorModel({ parameterChanged: true });
       updateDomHud();
     });
 
-    // Distance Preset Buttons
-    document.querySelectorAll(".cs-preset-btn").forEach((btn) => {
+    document.querySelectorAll(".cs-preset-btn[data-dist]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const dist = parseFloat(btn.getAttribute("data-dist"));
-        if (!isNaN(dist)) {
-          playHardwareAudio("click");
-          state.distanceMm = dist;
+        const d = parseFloat(btn.getAttribute("data-dist"));
+        if (!isNaN(d)) {
+          playUiTone("click");
+          state.distanceCm = Math.max(1.0, Math.min(10.0, d));
+          recomputeSensorModel({ parameterChanged: true });
           updateDomHud();
         }
       });
     });
 
-    // 5. Preset Color Swatches
+    document.getElementById("cs-slider-ambient")?.addEventListener("input", (e) => {
+      state.ambientPct = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+      recomputeSensorModel({ parameterChanged: true });
+      updateDomHud();
+    });
+
     document.querySelectorAll(".cs-swatch-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         const sw = chip.getAttribute("data-swatch");
         if (sw && PRESET_SWATCHES[sw]) {
-          playHardwareAudio("click");
+          playUiTone("click");
           state.currentSwatchId = sw;
           state.isCustomMode = false;
           state.isMysteryMode = false;
+          recomputeSensorModel({ parameterChanged: true });
           updateDomHud();
-          if (showToast) showToast(`Selected Swatch: ${PRESET_SWATCHES[sw].name}`);
         }
       });
     });
 
-    // 6. Custom Color Input Picker
-    const customColorInput = document.getElementById("cs-custom-color-input");
-    customColorInput?.addEventListener("input", (e) => {
+    const customPicker = document.getElementById("cs-custom-color-input");
+    customPicker?.addEventListener("input", (e) => {
       state.customColorHex = e.target.value;
       state.isCustomMode = true;
       state.isMysteryMode = false;
+      recomputeSensorModel({ parameterChanged: true });
       updateDomHud();
     });
 
-    // 7. Mystery Pigment Toggle & Detective Guess Buttons
-    const btnToggleMystery = document.getElementById("cs-btn-toggle-mystery");
-    btnToggleMystery?.addEventListener("click", () => {
+    document.getElementById("cs-btn-custom-color")?.addEventListener("click", () => {
+      if (customPicker) {
+        state.customColorHex = customPicker.value;
+        state.isCustomMode = true;
+        state.isMysteryMode = false;
+        recomputeSensorModel({ parameterChanged: true });
+        updateDomHud();
+      }
+    });
+
+    document.getElementById("cs-btn-toggle-mystery")?.addEventListener("click", () => {
       state.isMysteryMode = !state.isMysteryMode;
       state.isCustomMode = false;
       if (state.isMysteryMode) {
-        // Random mystery selection
         const keys = Object.keys(MYSTERY_SPECIMENS);
         state.mysteryId = keys[Math.floor(Math.random() * keys.length)];
       }
+      recomputeSensorModel({ parameterChanged: true });
       updateDomHud();
-      if (showToast) showToast(state.isMysteryMode ? "Mystery Pigment Specimen Mounted!" : "Returned to Calibrated Swatches.");
+      if (showToast) showToast(state.isMysteryMode ? "Mystery specimen mounted. Scan RGB channels to identify!" : "Returned to standard colour swatches.");
     });
 
     document.querySelectorAll(".cs-mystery-guess-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const guessId = btn.getAttribute("data-guess");
-        submitMysteryGuess(guessId);
-      });
+      btn.addEventListener("click", () => submitMysteryGuess(btn.getAttribute("data-guess")));
     });
 
-    // 8. Action Buttons
-    const btnRecord = document.getElementById("cs-btn-record");
-    btnRecord?.addEventListener("click", recordObservation);
+    document.getElementById("cs-btn-scan-rgb")?.addEventListener("click", () => {
+      playUiTone("click");
+      runSequentialRgbScan();
+    });
+    document.getElementById("cs-btn-calibrate-white")?.addEventListener("click", calibrateWhiteReference);
+    document.getElementById("cs-btn-reset-calib")?.addEventListener("click", resetCalibration);
+    document.getElementById("cs-btn-auto-setup")?.addEventListener("click", autoSetupApparatus);
 
-    const btnAutoSetup = document.getElementById("cs-btn-auto-setup");
-    btnAutoSetup?.addEventListener("click", autoSetupApparatus);
-
-    const btnViewResults = document.getElementById("cs-btn-view-results");
-    btnViewResults?.addEventListener("click", openReportModal);
-
-    const btnCloseResults = document.getElementById("cs-btn-close-results");
-    btnCloseResults?.addEventListener("click", () => {
+    document.getElementById("cs-btn-record")?.addEventListener("click", recordObservation);
+    document.getElementById("cs-btn-view-results")?.addEventListener("click", openReportModal);
+    document.getElementById("cs-btn-close-results")?.addEventListener("click", () => {
       document.getElementById("cs-results-modal")?.classList.add("hidden");
     });
-
-    const resultsModal = document.getElementById("cs-results-modal");
-    resultsModal?.addEventListener("click", (e) => {
-      if (e.target === resultsModal) {
-        resultsModal.classList.add("hidden");
-      }
+    document.getElementById("cs-results-modal")?.addEventListener("click", (e) => {
+      if (e.target?.id === "cs-results-modal") e.target.classList.add("hidden");
     });
+    document.getElementById("cs-btn-clear-obs")?.addEventListener("click", clearObservations);
+    document.getElementById("cs-btn-export-csv")?.addEventListener("click", exportObservationsCsv);
+    document.getElementById("cs-btn-export-pdf")?.addEventListener("click", exportObservationsPdf);
 
-    const btnClearObs = document.getElementById("cs-btn-clear-obs");
-    btnClearObs?.addEventListener("click", clearObservations);
-
-    const btnExportCsv = document.getElementById("cs-btn-export-csv");
-    btnExportCsv?.addEventListener("click", exportObservationsCsv);
-
-    const btnExportPdf = document.getElementById("cs-btn-export-pdf");
-    btnExportPdf?.addEventListener("click", exportObservationsPdf);
-
-    // 9. Interactive Clicking directly on Canvas
+    // Canvas Interactions (click switches & drag distance stage)
+    let isDraggingStage = false;
     benchCanvas?.addEventListener("click", (e) => {
       const rect = benchCanvas.getBoundingClientRect();
-      const scaleX = BENCH_LOGICAL_W / rect.width;
-      const scaleY = BENCH_LOGICAL_H / rect.height;
-      const clickX = (e.clientX - rect.left) * scaleX;
-      const clickY = (e.clientY - rect.top) * scaleY;
+      const x = (e.clientX - rect.left) * (BENCH_LOGICAL_W / rect.width);
+      const y = (e.clientY - rect.top) * (BENCH_LOGICAL_H / rect.height);
 
-      // Click on Power Switch
-      const p = clickRegions.powerSwitch;
-      if (clickX >= p.x && clickX <= p.x + p.w && clickY >= p.y && clickY <= p.y + p.h) {
+      const p = clickRegions.powerBtn;
+      if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) {
         state.powerSupplyOn = !state.powerSupplyOn;
-        playHardwareAudio(state.powerSupplyOn ? "power-on" : "power-off");
+        if (state.powerSupplyOn) state.measurementActive = true;
+        else { cancelScanSequence(); state.measurementActive = false; }
+        playUiTone(state.powerSupplyOn ? "power-on" : "power-off");
+        recomputeSensorModel({ parameterChanged: false });
         updateDomHud();
         return;
       }
 
-      // Click on LED Switch
-      const l = clickRegions.ledSwitch;
-      if (clickX >= l.x && clickX <= l.x + l.w && clickY >= l.y && clickY <= l.y + l.h) {
+      const l = clickRegions.ledBtn;
+      if (x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h) {
         state.ledArrayActive = !state.ledArrayActive;
-        playHardwareAudio("click");
+        playUiTone("click");
+        recomputeSensorModel({ parameterChanged: true });
         updateDomHud();
+      }
+    });
+
+    const updateDragFromClientX = (clientX) => {
+      if (!benchCanvas) return;
+      const rect = benchCanvas.getBoundingClientRect();
+      const x = (clientX - rect.left) * (BENCH_LOGICAL_W / rect.width);
+      const cmStartX = 240 + 46;
+      const pxPerCm = 46;
+      const dist = Math.max(1.0, Math.min(10.0, 1.0 + (x - cmStartX) / pxPerCm));
+      state.distanceCm = Math.round(dist * 10) / 10;
+      recomputeSensorModel({ parameterChanged: true });
+      updateDomHud();
+    };
+
+    benchCanvas?.addEventListener("pointerdown", (e) => {
+      const rect = benchCanvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (BENCH_LOGICAL_W / rect.width);
+      const y = (e.clientY - rect.top) * (BENCH_LOGICAL_H / rect.height);
+      const s = clickRegions.specimenStage;
+      if (x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) {
+        isDraggingStage = true;
+        benchCanvas.setPointerCapture?.(e.pointerId);
+      }
+    });
+
+    benchCanvas?.addEventListener("pointermove", (e) => {
+      if (isDraggingStage) {
+        updateDragFromClientX(e.clientX);
         return;
       }
-    });
-
-    // Dragging Specimen Stage along Graduated Optical Rail
-    let isDraggingStage = false;
-    benchCanvas?.addEventListener("mousedown", (e) => {
       const rect = benchCanvas.getBoundingClientRect();
-      const scaleX = BENCH_LOGICAL_W / rect.width;
-      const clickX = (e.clientX - rect.left) * scaleX;
-      const clickY = (e.clientY - rect.top) * (BENCH_LOGICAL_H / rect.height);
+      const x = (e.clientX - rect.left) * (BENCH_LOGICAL_W / rect.width);
+      const y = (e.clientY - rect.top) * (BENCH_LOGICAL_H / rect.height);
+      const p = clickRegions.powerBtn;
+      const l = clickRegions.ledBtn;
       const s = clickRegions.specimenStage;
-
-      if (clickX >= s.x && clickX <= s.x + s.w && clickY >= s.y && clickY <= s.y + s.h) {
-        isDraggingStage = true;
-      }
-    });
-
-    // Interactive Hover Cursor Feedback on Canvas Elements
-    benchCanvas?.addEventListener("mousemove", (e) => {
-      if (isDraggingStage) return;
-      const rect = benchCanvas.getBoundingClientRect();
-      const scaleX = BENCH_LOGICAL_W / rect.width;
-      const scaleY = BENCH_LOGICAL_H / rect.height;
-      const mx = (e.clientX - rect.left) * scaleX;
-      const my = (e.clientY - rect.top) * scaleY;
-
-      const p = clickRegions.powerSwitch;
-      const l = clickRegions.ledSwitch;
-      const s = clickRegions.specimenStage;
-
-      if (p && mx >= p.x && mx <= p.x + p.w && my >= p.y && my <= p.y + p.h) {
+      if ((x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) ||
+          (x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h)) {
         benchCanvas.style.cursor = "pointer";
-      } else if (l && mx >= l.x && mx <= l.x + l.w && my >= l.y && my <= l.y + l.h) {
-        benchCanvas.style.cursor = "pointer";
-      } else if (s && mx >= s.x && mx <= s.x + s.w && my >= s.y && my <= s.y + s.h) {
+      } else if (x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) {
         benchCanvas.style.cursor = "grab";
       } else {
         benchCanvas.style.cursor = "default";
       }
     });
 
-    window.addEventListener("mousemove", (e) => {
-      if (!isDraggingStage || !benchCanvas) return;
-      benchCanvas.style.cursor = "grabbing";
-      const rect = benchCanvas.getBoundingClientRect();
-      const scaleX = BENCH_LOGICAL_W / rect.width;
-      const curX = (e.clientX - rect.left) * scaleX;
-
-      // Map canvas X to standoff distance (5mm to 30mm)
-      const minX = 355 + 82 + 35; // 5mm
-      const maxX = minX + 25 * 11.5; // 30mm
-      const clampedX = Math.max(minX, Math.min(maxX, curX));
-      const dist = 5.0 + (clampedX - minX) / 11.5;
-
-      state.distanceMm = Math.round(dist * 10) / 10;
-      updateDomHud();
-    });
-
-    window.addEventListener("mouseup", () => {
+    window.addEventListener("pointerup", () => {
       isDraggingStage = false;
     });
   }
 
-  // Animation render loop
   function animationLoop() {
     renderBenchCanvas();
     renderOscilloscopeCanvas();
@@ -2293,12 +2042,12 @@ export function createColourSensorExperiment(callbacks = {}) {
     init() {
       benchCanvas = document.getElementById("cs-bench-canvas");
       if (benchCanvas) benchCtx = benchCanvas.getContext("2d");
-
       oscCanvas = document.getElementById("cs-osc-canvas");
       if (oscCanvas) oscCtx = oscCanvas.getContext("2d");
 
       loadChallengesFromStorage();
       bindEvents();
+      recomputeSensorModel({ parameterChanged: false });
       updateDomHud();
       renderObservationsTable();
       updateChallengeCounters();
@@ -2308,6 +2057,7 @@ export function createColourSensorExperiment(callbacks = {}) {
     },
 
     renderAll() {
+      recomputeSensorModel({ parameterChanged: false });
       updateDomHud();
       renderBenchCanvas();
       renderOscilloscopeCanvas();
@@ -2318,25 +2068,29 @@ export function createColourSensorExperiment(callbacks = {}) {
     hydrateChallenges,
 
     getState() {
+      const sim = state.lastSim || {};
+      const recon = state.lastRecon || {};
       return {
         powerSupplyOn: state.powerSupplyOn,
+        measurementActive: state.measurementActive,
+        supplyVoltageV: state.supplyVoltageV,
         ledArrayActive: state.ledArrayActive,
         scaling: state.scaling,
         filterChannel: state.filterChannel,
-        distanceMm: state.distanceMm,
-        currentOutputFrequency: state.currentOutputFrequency,
-        freqRed: state.freqRed,
-        freqGreen: state.freqGreen,
-        freqBlue: state.freqBlue,
-        freqClear: state.freqClear,
-        reconHex: state.reconHex,
-        matchFidelityPct: state.matchFidelityPct,
-        activeSwatch: getActiveSampleReflectance().name,
+        distanceCm: state.distanceCm,
+        ambientPct: state.ambientPct,
+        activeFrequencyHz: sim.activeFrequencyHz || 0,
+        measuredChannels: { ...state.measuredChannels },
+        rgb: { r: recon.r, g: recon.g, b: recon.b },
+        reconHex: recon.hex,
+        detectedColor: recon.detectedColor,
+        activeSwatch: getActiveSample().name,
         observationsCount: state.observations.length
       };
     },
 
     destroy() {
+      cancelScanSequence();
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
     }
   };

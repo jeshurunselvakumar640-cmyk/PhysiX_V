@@ -2,6 +2,8 @@ import fs from "fs";
 import { EXPERIMENT_DETAILS } from "../src/experiment-details-data.js";
 import { WEDGE_FILM_QUESTION_BANK, generateRandom10QuestionQuiz } from "../src/quiz-data.js";
 import { getExperimentNameById } from "../src/user-data-service.js";
+import { getExperimentCardVisual } from "../src/experiment-cards-visuals.js";
+import { experimentsData, renderOriginalsCards } from "../src/gallery-horizontal.js";
 
 let passed = 0;
 let failed = 0;
@@ -53,8 +55,20 @@ assert(indexHtml.includes('id="wf-slider-diameter"'), "index.html has wire diame
 assert(indexHtml.includes('id="wf-slider-pos"'), "index.html has position slider");
 assert(indexHtml.includes('id="wf-btn-align-fringe"'), "index.html has auto-align fringe button");
 assert(indexHtml.includes('id="wf-obs-table"'), "index.html has observation table");
-assert(indexHtml.includes('data-exp-target="wedge-film"'), "Explore Simulations card has data-exp-target='wedge-film'");
-assert(indexHtml.includes('Investigate interference in a thin wedge-shaped film'), "Explore Simulations card has required description");
+
+// Dynamic Explore Hub / Experiments Catalog Verification (gallery-horizontal.js + experiment-cards-visuals.js)
+const wedgeVisual = getExperimentCardVisual("wedge-film");
+assert(!!wedgeVisual && wedgeVisual.id === "wedge-film", "Explore Hub visual resolves wedge-film");
+assert(!!wedgeVisual.shortDesc && wedgeVisual.shortDesc.toLowerCase().includes("wedge-shaped film"), "Explore Hub card description describes wedge-shaped film");
+assert(details.shortDescription.includes("Investigate interference in a thin wedge-shaped film"), "EXPERIMENT_DETAILS shortDescription has required text");
+const wedgeEntry = experimentsData.find((e) => e.id === "wedge-film");
+assert(!!wedgeEntry && wedgeEntry.title === "Wedge-Shaped Film", "experimentsData includes Wedge-Shaped Film entry");
+
+const mockGrid = { innerHTML: "", querySelectorAll: () => [] };
+renderOriginalsCards(mockGrid, [wedgeEntry]);
+assert(mockGrid.innerHTML.includes('data-exp-target="wedge-film"'), "Dynamic Explore Hub renders card with data-exp-target='wedge-film'");
+assert(mockGrid.innerHTML.includes('data-action="launch" data-id="wedge-film"'), "Dynamic Explore Hub card wires launch action to wedge-film");
+
 assert(indexHtml.includes('id="help-pane-exp-wedge"'), "index.html has help-pane-exp-wedge");
 assert(indexHtml.includes('id="theory-pane-exp-wedge"'), "index.html has theory-pane-exp-wedge");
 
@@ -76,8 +90,18 @@ assert(pdfExportJs.includes('raw.includes("wedge")'), "pdf-export.js resolves we
 console.log("\n--- 7. Testing src/tutorial-manager.js ---");
 const tutorialJs = fs.readFileSync("src/tutorial-manager.js", "utf-8");
 assert(tutorialJs.includes('expId === "wedge-film"'), "tutorial-manager.js normalizes wedge-film");
-assert(tutorialJs.includes('"Exp 11: Wedge-Shaped Film"'), "tutorial-manager.js has Exp 11 title");
+assert(tutorialJs.includes('case "wedge-film": return "Wedge-Shaped Film";'), "tutorial-manager.js returns friendly title 'Wedge-Shaped Film'");
+assert(mainJs.includes('"Exp 11: Wedge-Shaped Film — Theory & Formulas"'), "main.js has Exp 11 theory modal title");
 assert(tutorialJs.includes('"wedge-film": ['), "tutorial-manager.js has wedge-film tutorial steps");
+
+const wfBlockMatch = tutorialJs.match(/"wedge-film":\s*\[([\s\S]*?)\n\s*\],/);
+assert(!!wfBlockMatch, "Extracted TUTORIAL_DEFINITIONS['wedge-film'] block");
+const wfBlock = wfBlockMatch ? wfBlockMatch[1] : "";
+const stepSelectors = [...wfBlock.matchAll(/#([a-zA-Z0-9_-]+)/g)].map((m) => m[1]);
+assert(stepSelectors.length >= 6, "TUTORIAL_DEFINITIONS['wedge-film'] references all interactive control IDs");
+for (const id of new Set(stepSelectors)) {
+  assert(indexHtml.includes(`id="${id}"`), `Tutorial selector #${id} exists in index.html`);
+}
 
 console.log("\n--- 8. Testing src/wedge-film.js & src/wedge-film.css ---");
 assert(fs.existsSync("src/wedge-film.js"), "src/wedge-film.js exists");

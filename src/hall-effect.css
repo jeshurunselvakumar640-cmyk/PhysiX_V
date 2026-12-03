@@ -1,0 +1,826 @@
+/* ==========================================================================
+   PhysiX — Hall Effect Semiconductor Virtual Laboratory
+   Clean light-mode white & lavender styling with purple accents and navy text.
+   ========================================================================== */
+
+#exp-hall-effect-section,
+body.light-mode #exp-hall-effect-section {
+  --he-bg-card: #ffffff;
+  --he-bg-surface: #f7f5ff;
+  --he-bg-subtle: #ede7ff;
+  --he-border: #e2dcf5;
+  --he-border-strong: #c9bdf2;
+  --he-text: #0f172a;
+  --he-text-muted: #475569;
+  --he-text-soft: #64748b;
+  --he-accent: #6d28d9;
+  --he-accent-hover: #5b21b6;
+  --he-shadow: 0 4px 16px rgba(109, 40, 217, 0.06);
+  color: var(--he-text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+#exp-hall-effect-section.hidden {
+  display: none !important;
+}
+
+#exp-hall-effect-section .hall-lab-shell {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 18px 20px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+#exp-hall-effect-section {
+  scroll-margin-top: 84px;
+}
+
+/* Header */
+#exp-hall-effect-section .hall-lab-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: var(--he-bg-card);
+  border: 1px solid var(--he-border);
+  border-radius: 14px;
+  padding: 18px 22px;
+  box-shadow: var(--he-shadow);
+}
+
+#exp-hall-effect-section .hall-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--he-accent);
+  background: var(--he-bg-subtle);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+#exp-hall-effect-section .hall-lab-header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--he-text);
+}
+
+#exp-hall-effect-section .hall-lab-header p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--he-text-muted);
+}
+
+#exp-hall-effect-section .hall-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-hall-effect-section .hall-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--he-bg-surface);
+  border: 1px solid var(--he-border);
+  color: var(--he-text);
+}
+
+#exp-hall-effect-section .hall-pill.status-running {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+#exp-hall-effect-section .hall-pill.status-paused {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+#exp-hall-effect-section .hall-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--he-border-strong);
+  background: #ffffff;
+  color: var(--he-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#exp-hall-effect-section .hall-btn:hover {
+  background: var(--he-bg-surface);
+}
+
+#exp-hall-effect-section .hall-btn.btn-primary {
+  background: var(--he-accent);
+  border-color: var(--he-accent);
+  color: #ffffff;
+}
+
+#exp-hall-effect-section .hall-btn.btn-primary:hover {
+  background: var(--he-accent-hover);
+}
+
+#exp-hall-effect-section .hall-btn.btn-danger {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+/* Main Workspace */
+#exp-hall-effect-section .hall-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(330px, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+
+#exp-hall-effect-section .hall-panel {
+  background: var(--he-bg-card);
+  border: 1px solid var(--he-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: var(--he-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#exp-hall-effect-section .hall-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--he-border);
+}
+
+#exp-hall-effect-section .hall-panel-heading h2 {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 800;
+  color: var(--he-text);
+}
+
+#exp-hall-effect-section .hall-region-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--he-accent);
+  padding-top: 2px;
+}
+
+#exp-hall-effect-section .hall-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#exp-hall-effect-section .hall-canvas-box {
+  background: #f8fafc;
+  border: 1px solid var(--he-border-strong);
+  border-radius: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+#exp-hall-effect-section .hall-canvas-box canvas,
+#exp-hall-effect-section .hall-graph-card canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+#exp-hall-effect-section .hall-canvas-box canvas {
+  border-radius: 9px;
+}
+
+#exp-hall-effect-section .hall-canvas-box canvas.is-interactive {
+  cursor: pointer;
+}
+
+#exp-hall-effect-section .hall-mobile-view-btn {
+  display: none;
+}
+
+/* REGION B: Dedicated 2x2 Laboratory Instruments Rack */
+#exp-hall-effect-section .hall-dvm-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  background: #f3f0ff;
+  border: 1px solid var(--he-border-strong);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+#exp-hall-effect-section .hall-meter-bay {
+  background: #ffffff;
+  border: 1px solid var(--he-border-strong);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+#exp-hall-effect-section .hall-meter-bay.is-primary {
+  border: 2px solid var(--he-accent);
+  background: linear-gradient(180deg, #ffffff 0%, #f8f5ff 100%);
+}
+
+#exp-hall-effect-section .hall-meter-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-hall-effect-section .hall-meter-title {
+  font-size: 15.5px;
+  color: #0f172a;
+  font-weight: 800;
+}
+
+#exp-hall-effect-section .hall-meter-badge {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #1e293b;
+  white-space: nowrap;
+}
+
+#exp-hall-effect-section .hall-meter-badge.is-on {
+  background: #dcfce7;
+  color: #166534;
+}
+
+#exp-hall-effect-section .hall-meter-badge.is-off {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+#exp-hall-effect-section .hall-meter-badge.is-accent {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+#exp-hall-effect-section .hall-dvm-screen {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 9px 12px;
+  text-align: center;
+}
+
+#exp-hall-effect-section .hall-dvm-screen.neg {
+  color: #38bdf8;
+}
+
+#exp-hall-effect-section .hall-dvm-screen.pos {
+  color: #fbbf24;
+}
+
+#exp-hall-effect-section .hall-dvm-screen.zero {
+  color: #e2e8f0;
+}
+
+#exp-hall-effect-section .hall-dvm-screen.ammeter {
+  color: #34d399;
+}
+
+#exp-hall-effect-section .hall-dvm-screen.gauss {
+  color: #a5b4fc;
+}
+
+#exp-hall-effect-section .hall-dvm-screen.supply {
+  color: #fde68a;
+}
+
+#exp-hall-effect-section .hall-meter-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.35;
+}
+
+#exp-hall-effect-section .hall-meter-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.35;
+}
+
+#exp-hall-effect-section .hall-meter-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#exp-hall-effect-section .hall-inst-btn {
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#exp-hall-effect-section .hall-inst-btn:hover {
+  border-color: var(--he-accent);
+  color: var(--he-accent);
+}
+
+#exp-hall-effect-section .hall-inst-btn.active {
+  background: var(--he-accent);
+  border-color: var(--he-accent);
+  color: #ffffff;
+}
+
+#exp-hall-effect-section .hall-action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#exp-hall-effect-section .hall-control-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  line-height: 1.1;
+  box-sizing: border-box;
+  border-radius: 7px;
+  border: 1px solid var(--he-border-strong);
+  background: #ffffff;
+  color: var(--he-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#exp-hall-effect-section .hall-control-btn:hover {
+  border-color: var(--he-accent);
+  color: var(--he-accent);
+}
+
+#exp-hall-effect-section .hall-control-btn.active {
+  background: var(--he-accent);
+  border-color: var(--he-accent);
+  color: #ffffff;
+}
+
+/* Controls Panel */
+#exp-hall-effect-section .hall-field-group {
+  background: var(--he-bg-surface);
+  border: 1px solid var(--he-border);
+  border-radius: 10px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#exp-hall-effect-section .hall-field-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+#exp-hall-effect-section .hall-sec-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--he-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+#exp-hall-effect-section .hall-input-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#exp-hall-effect-section .hall-slider {
+  flex: 1;
+  accent-color: var(--he-accent);
+}
+
+#exp-hall-effect-section .hall-num-input,
+#exp-hall-effect-section .hall-select {
+  height: 33px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--he-border-strong);
+  background: #ffffff;
+  color: var(--he-text);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#exp-hall-effect-section .hall-num-input {
+  width: 90px;
+}
+
+#exp-hall-effect-section .hall-seg-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#exp-hall-effect-section .hall-seg-btn {
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--he-border);
+  background: #ffffff;
+  color: var(--he-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#exp-hall-effect-section .hall-seg-btn.active {
+  background: var(--he-accent);
+  border-color: var(--he-accent);
+  color: #ffffff;
+}
+
+#exp-hall-effect-section .hall-geom-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#exp-hall-effect-section .hall-geom-grid .hall-num-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#exp-hall-effect-section .hall-helper-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--he-text-muted);
+}
+
+#exp-hall-effect-section .hall-validation-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  color: #991b1b;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+#exp-hall-effect-section .hall-validation-box.hidden {
+  display: none;
+}
+
+/* 10-Card Dashboard */
+#exp-hall-effect-section .hall-results-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#exp-hall-effect-section .hall-kpi-card {
+  background: var(--he-bg-card);
+  border: 1px solid var(--he-border);
+  border-radius: 12px;
+  padding: 14px 15px;
+  box-shadow: var(--he-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+#exp-hall-effect-section .hall-kpi-card.is-primary {
+  border: 2px solid var(--he-accent);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
+}
+
+#exp-hall-effect-section .hall-kpi-card span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+}
+
+#exp-hall-effect-section .hall-kpi-card strong {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 800;
+  color: #3b0764;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+#exp-hall-effect-section .hall-kpi-card.is-primary strong {
+  font-size: 20px;
+  color: #5b21b6;
+}
+
+#exp-hall-effect-section .hall-kpi-card small {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.35;
+}
+
+/* Graphs Grid */
+#exp-hall-effect-section .hall-graphs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+#exp-hall-effect-section .hall-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+#exp-hall-effect-section .hall-graph-card {
+  background: #ffffff;
+  border: 1px solid var(--he-border);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+#exp-hall-effect-section .hall-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#exp-hall-effect-section .hall-calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#exp-hall-effect-section .hall-calc-field label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--he-text-muted);
+}
+
+#exp-hall-effect-section .hall-calc-field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#exp-hall-effect-section .hall-result-box {
+  background: var(--he-bg-surface);
+  border: 1px solid var(--he-border-strong);
+  border-radius: 10px;
+  padding: 11px 13px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--he-text);
+}
+
+/* Observation Table */
+#exp-hall-effect-section .hall-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--he-border);
+  border-radius: 10px;
+}
+
+#exp-hall-effect-section .hall-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+#exp-hall-effect-section .hall-table th {
+  background: var(--he-bg-subtle);
+  color: var(--he-text);
+  font-weight: 700;
+  text-align: left;
+  padding: 10px 11px;
+  border-bottom: 1px solid var(--he-border);
+  white-space: nowrap;
+}
+
+#exp-hall-effect-section .hall-table td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--he-border);
+  font-family: "JetBrains Mono", monospace;
+}
+
+#exp-hall-effect-section .hall-table.hidden,
+#exp-hall-effect-section .hall-empty-state.hidden {
+  display: none;
+}
+
+#exp-hall-effect-section .hall-empty-state {
+  text-align: center;
+  padding: 24px 14px;
+  color: var(--he-text-soft);
+  font-size: 13px;
+}
+
+/* Challenges & Theory */
+#exp-hall-effect-section .challenges-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#exp-hall-effect-section .challenge-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--he-border);
+  background: var(--he-bg-surface);
+}
+
+#exp-hall-effect-section .challenge-item.completed {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+#exp-hall-effect-section .challenge-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-hall-effect-section .challenge-info h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#exp-hall-effect-section .challenge-info p {
+  margin: 4px 0 6px;
+  font-size: 12px;
+  color: var(--he-text-muted);
+}
+
+#exp-hall-effect-section .challenge-reward-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--he-accent);
+  background: var(--he-bg-subtle);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+#exp-hall-effect-section .challenge-status-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+#exp-hall-effect-section .challenge-status-tag.pending {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+#exp-hall-effect-section .challenge-status-tag.completed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+#exp-hall-effect-section .hall-theory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#exp-hall-effect-section .hall-theory-box {
+  background: var(--he-bg-surface);
+  border: 1px solid var(--he-border);
+  border-radius: 10px;
+  padding: 13px 15px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+#exp-hall-effect-section .hall-theory-box h4 {
+  margin: 0 0 8px;
+  color: var(--he-accent);
+  font-size: 13.5px;
+}
+
+#exp-hall-effect-section .hall-theory-box ul,
+#exp-hall-effect-section .hall-theory-box ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Responsive Breakpoints (1920, 1440, 1280, 1024, 768, 390, 320) */
+@media (max-width: 1320px) {
+  #exp-hall-effect-section .hall-results-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1120px) {
+  #exp-hall-effect-section .hall-workspace,
+  #exp-hall-effect-section .hall-graphs-grid,
+  #exp-hall-effect-section .hall-two-col {
+    grid-template-columns: 1fr;
+  }
+  #exp-hall-effect-section .challenges-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  #exp-hall-effect-section .hall-mobile-view-btn {
+    display: inline-flex;
+  }
+  #exp-hall-effect-section .hall-canvas-box:not(.is-fit-view) canvas {
+    min-width: 620px;
+  }
+  #exp-hall-effect-section .hall-results-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 660px) {
+  #exp-hall-effect-section .hall-lab-shell {
+    padding: 12px 10px 32px;
+  }
+  #exp-hall-effect-section .hall-dvm-bar,
+  #exp-hall-effect-section .hall-geom-grid,
+  #exp-hall-effect-section .hall-calc-grid,
+  #exp-hall-effect-section .hall-theory-grid {
+    grid-template-columns: 1fr;
+  }
+  #exp-hall-effect-section .hall-input-row {
+    flex-wrap: wrap;
+  }
+  #exp-hall-effect-section .hall-slider {
+    min-width: 130px;
+  }
+  #exp-hall-effect-section .hall-num-input {
+    width: 78px;
+  }
+}
+
+@media (max-width: 520px) {
+  #exp-hall-effect-section .hall-results-grid {
+    grid-template-columns: 1fr;
+  }
+}

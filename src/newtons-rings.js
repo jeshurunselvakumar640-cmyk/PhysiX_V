@@ -1,1113 +1,1596 @@
 /**
- * PhysiX • Experiment 8: Determination of Wavelength of Light & Lens Curvature via Newton's Rings
- * High-precision, gamified, interactive wave optics & interference laboratory simulator.
- * Real-time wave interference solver, traveling microscope vernier drum,
- * live crosshair reticle kinematics, linear regression engine ($D_n^2$ vs $n$).
- * 100% Zero Emojis compliant.
+ * PhysiX • Newton's Rings Wave Optics Virtual Laboratory
+ *
+ * Interactive controller driving:
+ *  - Pure thin-film interference engine (src/newtons-rings-physics.js)
+ *  - Pixel-accurate mathematical interference canvas I(r) with Reflected/Transmitted phase inversion
+ *  - 2D optical cross-sectional bench diagram
+ *  - Live Intensity vs Radial Distance graph & Dn² vs m Linear Regression plot
+ *  - Interactive ring selector, 2-point diameter caliper, and ring comparison tool
+ *  - Experimental radius-of-curvature calculator R = μ(Dm² − Dn²) / [4λ(m − n)]
+ *  - Observation table, CSV/PDF export, and XP missions
  */
 
 import { generateLabReportPdf } from "./pdf-export.js";
+import {
+  SPECTRAL_SOURCES,
+  MEDIUM_PRESETS,
+  LIMITS,
+  wavelengthToHex,
+  wavelengthToRgbTuple,
+  validateInputs,
+  computeRingMetrics,
+  computeRelativeIntensity,
+  calculateRadiusOfCurvatureFromRings
+} from "./newtons-rings-physics.js";
 
 export function createNewtonsRingsExperiment(callbacks = {}) {
   const {
     onXpAwarded,
     onExperimentRecorded,
     showToast,
-    getActiveUserId,
-    loadUserProfile,
-    getStoredUserProfile,
     unlockBadge,
-    isUserAuthenticated,
-    openLoginModal,
     onChallengeCompleted
   } = callbacks;
 
-  // Calibrated Monochromatic Spectral Presets
-  const SPECTRAL_SOURCES = {
-    "sodium-yellow": {
-      id: "sodium-yellow",
-      name: "Sodium Yellow (Na)",
-      wavelengthNm: 589.3,
-      wavelengthM: 589.3e-9,
-      colorHex: "#eab308",
-      glowRgba: "rgba(234, 179, 8, 0.45)",
-      description: "Standard Sodium D-line emission doublet (589.3 nm)."
-    },
-    "green-laser": {
-      id: "green-laser",
-      name: "Green DPSS Laser",
-      wavelengthNm: 532.0,
-      wavelengthM: 532.0e-9,
-      colorHex: "#22c55e",
-      glowRgba: "rgba(34, 197, 94, 0.45)",
-      description: "Frequency-doubled Nd:YAG green coherent line (532.0 nm)."
-    },
-    "red-he-ne": {
-      id: "red-he-ne",
-      name: "He-Ne Red Laser",
-      wavelengthNm: 632.8,
-      wavelengthM: 632.8e-9,
-      colorHex: "#ef4444",
-      glowRgba: "rgba(239, 68, 68, 0.45)",
-      description: "Helium-Neon gas discharge laser line (632.8 nm)."
-    },
-    "blue-argon": {
-      id: "blue-argon",
-      name: "Blue Argon Line",
-      wavelengthNm: 488.0,
-      wavelengthM: 488.0e-9,
-      colorHex: "#38bdf8",
-      glowRgba: "rgba(56, 189, 248, 0.45)",
-      description: "Argon ion laser cyan/blue line (488.0 nm)."
-    },
-    "violet-diode": {
-      id: "violet-diode",
-      name: "Violet Laser Diode",
-      wavelengthNm: 405.0,
-      wavelengthM: 405.0e-9,
-      colorHex: "#a855f7",
-      glowRgba: "rgba(168, 85, 247, 0.45)",
-      description: "Gallium Nitride (GaN) violet semiconductor diode (405.0 nm)."
-    }
-  };
-
-  // Medium presets
-  const MEDIUM_PRESETS = {
-    "air": { id: "air", name: "Air Film", mu: 1.000 },
-    "water": { id: "water", name: "Water Film", mu: 1.333 },
-    "glycerin": { id: "glycerin", name: "Glycerin Film", mu: 1.473 },
-    "mystery": { id: "mystery", name: "Mystery Liquid Specimen", mu: 1.385 }
-  };
-
-  // State Management
   const state = {
-    sourceKey: "sodium-yellow",
-    wavelengthNm: 589.3,
-    lensRadiusCm: 100.0, // R = 100 cm = 1.0 m
-    mediumKey: "air",
-    mediumIndex: 1.000,
-    microscopePosMm: 0.00, // Distance from central fringe (-15.0 to +15.0 mm)
+    simStatus: "running",      // "ready" | "running" | "paused"
     lampOn: true,
+    sourceKey: "sodium-yellow",
+    wavelengthNm: 589.0,
+    radiusCurvatureM: 1.0,     // 0.50 m to 5.00 m
+    ringOrder: 5,              // 1 to 20
+    ringType: "dark",          // "dark" | "bright"
+    mediumKey: "air",
+    mediumIndex: 1.0,
+    observationMode: "reflected", // "reflected" | "transmitted"
+    measurementMode: "diameter",  // "diameter" | "radius"
+    microscopePosMm: 0.0,
+    zoomPreset: "1x",
+    fovRadiusMm: 4.5,
+
+    // Interactive measurement tools
+    caliperActive: false,
+    caliperPoints: [],         // [{ px, py, xMm, yMm }]
+    compareOrderA: 5,
+    compareOrderB: 10,
+
+    // Validation & calculation outputs
+    validationError: null,
+    currentMetrics: null,
+    calculatedLambdaNm: 0,
+    calculatedErrorPct: 0,
+    calculatedMediumIndex: 0,
+
     observations: [],
     challenges: {
       alignRing: false,
       extractLambda: false,
       mysteryMedium: false
-    },
-    calculatedLambdaNm: 0,
-    calculatedErrorPct: 0,
-    calculatedMediumIndex: 0,
-    lastMeasuredOrder: null,
+    }
   };
 
-  // Canvas References & Contexts
   let ringsCanvas = null;
   let ringsCtx = null;
   let benchCanvas = null;
   let benchCtx = null;
+  let intensityCanvas = null;
+  let intensityCtx = null;
   let graphCanvas = null;
   let graphCtx = null;
 
-  /**
-   * Calculate theoretical radius (in mm) of the n-th dark ring
-   * r_n = sqrt( n * lambda * R / mu )
-   */
-  function getDarkRingRadiusMm(n, wlNm = state.wavelengthNm, rCm = state.lensRadiusCm, mu = state.mediumIndex) {
-    if (n <= 0) return 0;
-    const wlM = wlNm * 1e-9;
-    const rM = rCm * 1e-2;
-    const rMeters = Math.sqrt((n * wlM * rM) / mu);
-    return rMeters * 1000; // convert to mm
+  let isInitialized = false;
+  let eventsBound = false;
+
+  const RINGS_SIZE = 420;
+  const BENCH_W = 540;
+  const BENCH_H = 240;
+  const PLOT_W = 560;
+  const PLOT_H = 270;
+
+  function prepareDpi(canvas, ctx, w, h) {
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  /**
-   * Calculate theoretical diameter (in mm) of the n-th dark ring
-   */
-  function getDarkRingDiameterMm(n, wlNm = state.wavelengthNm, rCm = state.lensRadiusCm, mu = state.mediumIndex) {
-    return 2 * getDarkRingRadiusMm(n, wlNm, rCm, mu);
-  }
+  function recomputePhysics() {
+    const metrics = computeRingMetrics({
+      wavelengthNm: state.wavelengthNm,
+      radiusCurvatureM: state.radiusCurvatureM,
+      mediumIndex: state.mediumIndex,
+      ringOrder: state.ringOrder,
+      ringType: state.ringType,
+      observationMode: state.observationMode
+    });
 
-  function getActiveSource() {
-    if (SPECTRAL_SOURCES[state.sourceKey]) return SPECTRAL_SOURCES[state.sourceKey];
-
-    const wavelength = Math.max(400, Math.min(700, state.wavelengthNm));
-    let red = 0;
-    let green = 0;
-    let blue = 0;
-    if (wavelength < 440) {
-      red = (440 - wavelength) / 40;
-      blue = 1;
-    } else if (wavelength < 490) {
-      green = (wavelength - 440) / 50;
-      blue = 1;
-    } else if (wavelength < 510) {
-      green = 1;
-      blue = (510 - wavelength) / 20;
-    } else if (wavelength < 580) {
-      red = (wavelength - 510) / 70;
-      green = 1;
-    } else if (wavelength < 645) {
-      red = 1;
-      green = (645 - wavelength) / 65;
+    if (!metrics.valid) {
+      state.validationError = metrics.error;
+      state.currentMetrics = null;
     } else {
-      red = 1;
+      state.validationError = null;
+      state.currentMetrics = metrics;
     }
-
-    const toHex = value => Math.round(Math.pow(Math.max(0, value), 0.8) * 255).toString(16).padStart(2, "0");
-    const colorHex = `#${toHex(red)}${toHex(green)}${toHex(blue)}`;
-    const channels = [red, green, blue].map(value => Math.round(Math.pow(Math.max(0, value), 0.8) * 255));
-    return {
-      colorHex,
-      glowRgba: `rgba(${channels[0]}, ${channels[1]}, ${channels[2]}, 0.45)`
-    };
   }
 
-  /**
-   * Find ring closest to current microscope position
-   */
-  function getNearestRingUnderCrosshair() {
-    const absPos = Math.abs(state.microscopePosMm);
-    let closestOrder = 0;
-    let minDiff = Infinity;
-    const firstRingRadius = getDarkRingRadiusMm(1);
-    const maxOrder = Math.min(10000, Math.ceil(((absPos + 0.15) / firstRingRadius) ** 2));
-
-    for (let n = 1; n <= maxOrder; n++) {
-      const rMm = getDarkRingRadiusMm(n);
-      const diff = Math.abs(absPos - rMm);
-      if (diff < minDiff) {
-        minDiff = diff;
-        closestOrder = n;
-      }
-    }
-
-    const side = state.microscopePosMm < -0.05 ? "Left" : (state.microscopePosMm > 0.05 ? "Right" : "Center");
-    const isAligned = minDiff < 0.08; // within 0.08 mm alignment
-    return { order: closestOrder, side, diffMm: minDiff, isAligned };
-  }
-
-  /**
-   * Render the high-precision Newton's Rings Eyepiece Canvas
-   */
+  // =========================================================
+  // 1. TOP-VIEW CONCENTRIC INTERFERENCE PATTERN (PIXEL-EXACT)
+  // =========================================================
   function renderRingsCanvas() {
     if (!ringsCanvas || !ringsCtx) return;
+    prepareDpi(ringsCanvas, ringsCtx, RINGS_SIZE, RINGS_SIZE);
+
     const ctx = ringsCtx;
-    const w = ringsCanvas.clientWidth || ringsCanvas.width;
-    const h = ringsCanvas.clientHeight || ringsCanvas.height;
+    const w = RINGS_SIZE;
+    const h = RINGS_SIZE;
     const cx = w / 2;
     const cy = h / 2;
+    const maxPxR = w / 2 - 10;
+    const pxPerMm = maxPxR / state.fovRadiusMm;
 
     ctx.clearRect(0, 0, w, h);
-
-    // Deep space black background
-    ctx.fillStyle = "#010409";
+    ctx.fillStyle = "#090d16";
     ctx.fillRect(0, 0, w, h);
 
-    if (!state.lampOn) {
-      // Dark inactive view
-      ctx.fillStyle = "#64748b";
-      ctx.font = "14px 'JetBrains Mono', monospace";
+    if (!state.lampOn || state.validationError || !state.currentMetrics) {
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "700 13px 'JetBrains Mono', monospace";
       ctx.textAlign = "center";
-      ctx.fillText("MONOCHROMATIC SOURCE OFF", cx, cy);
+      ctx.fillText(
+        state.validationError ? "INVALID PARAMETER INPUT" : "ILLUMINATION SOURCE OFF",
+        cx,
+        cy
+      );
       return;
     }
 
-    const src = getActiveSource();
-    const baseColor = src.colorHex;
+    // Build single-center radial LUT directly from physics I(r) with Nyquist band-limiting
+    // so outer rings smoothly taper below pixel aliasing rather than forming Moire ghost centers.
+    const [rgbR, rgbG, rgbB] = wavelengthToRgbTuple(state.wavelengthNm);
+    const renderScale = Math.min(2, window.devicePixelRatio || 1);
+    const bufW = Math.round(w * renderScale);
+    const bufH = Math.round(h * renderScale);
+    const bufCx = bufW / 2;
+    const bufCy = bufH / 2;
+    const bufMaxPxR = maxPxR * renderScale;
+    const bufPxPerMm = pxPerMm * renderScale;
 
-    // Optical magnification scale: pixels per millimeter in eyepiece
-    const pxPerMm = (w * 0.45) / 10.0; // 10 mm field of view radius
+    const rect = ringsCanvas.getBoundingClientRect?.();
+    const cssW = rect && rect.width > 40 ? rect.width : w;
+    const displayScale = Math.min(1, cssW / w);
+    const displayPxSizeM = ((1 / pxPerMm) / displayScale) * 1e-3;
+    const wlM = state.wavelengthNm * 1e-9;
+    const R = state.radiusCurvatureM;
+    const mu = state.mediumIndex;
 
-    // Render interference rings
-    // Direct radial intensity formula: I(r) = I0 * sin^2( pi * mu * r^2 / (lambda * R) )
-    const maxR = Math.min(cx, cy) - 10;
-    const ringCount = Math.min(2000, Math.ceil((maxR / pxPerMm / getDarkRingRadiusMm(1)) ** 2));
-    for (let n = ringCount; n >= 1; n--) {
-      const rDarkMm = getDarkRingRadiusMm(n);
-      const rPx = rDarkMm * pxPerMm;
+    const lutStep = 8; // 0.125 buffer-px resolution with linear interpolation
+    const lutLen = Math.ceil((bufMaxPxR + 3) * lutStep) + 1;
+    const lutR = new Float32Array(lutLen);
+    const lutG = new Float32Array(lutLen);
+    const lutB = new Float32Array(lutLen);
 
-      if (rPx > maxR) continue;
-
-      // Bright ring between dark rings
-      const rBrightMm = getDarkRingRadiusMm(n - 0.5);
-      const rBrightPx = rBrightMm * pxPerMm;
-
-      // Outer glow for bright ring
-      const grad = ctx.createRadialGradient(cx, cy, Math.max(0, rBrightPx - 4), cx, cy, rBrightPx + 4);
-      grad.addColorStop(0, "rgba(0,0,0,0)");
-      grad.addColorStop(0.5, src.glowRgba);
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, rBrightPx + 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Sharp fringe ring
-      ctx.strokeStyle = baseColor;
-      ctx.lineWidth = Math.max(1.2, 3.5 - n * 0.08);
-      ctx.globalAlpha = Math.max(0.35, 1 - (n / ringCount) * 0.65);
-      ctx.beginPath();
-      ctx.arc(cx, cy, rBrightPx, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1.0;
+    for (let i = 0; i < lutLen; i++) {
+      const rPx = i / lutStep;
+      const rMm = rPx / bufPxPerMm;
+      const rM = rMm * 1e-3;
+      const intensity = computeRelativeIntensity({
+        radiusMm: rMm,
+        wavelengthNm: state.wavelengthNm,
+        radiusCurvatureM: R,
+        mediumIndex: mu,
+        observationMode: state.observationMode
+      });
+      // Instantaneous fringe spatial frequency across one rendered display pixel [cycles/px]
+      const cyclesPerDisplayPx = (2 * mu * rM * displayPxSizeM) / (wlM * R);
+      let mod = 1;
+      if (cyclesPerDisplayPx > 0.22) {
+        const u = Math.min(1, (cyclesPerDisplayPx - 0.22) / (0.46 - 0.22));
+        mod = 0.5 * (1 + Math.cos(Math.PI * u));
+      }
+      const bandLimited = 0.5 + (intensity - 0.5) * mod;
+      // Preserve dark minima = 0 and bright maxima = 1 while lifting mid-tones for visibility
+      const vis = Math.pow(bandLimited, 0.85);
+      lutR[i] = rgbR * vis;
+      lutG[i] = rgbG * vis;
+      lutB[i] = rgbB * vis;
     }
 
-    // Central destructive interference dark spot
-    const centralSpotRadiusPx = getDarkRingRadiusMm(0.5) * pxPerMm * 0.7;
-    const darkGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, centralSpotRadiusPx);
-    darkGrad.addColorStop(0, "#000000");
-    darkGrad.addColorStop(0.8, "#000000");
-    darkGrad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = darkGrad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, centralSpotRadiusPx, 0, Math.PI * 2);
-    ctx.fill();
+    const imgData = new ImageData(bufW, bufH);
+    const data = imgData.data;
+    const outerLimit = bufMaxPxR + 1;
+    const outerLimitSq = outerLimit * outerLimit;
 
-    // Fixed Horizontal Crosshair with Millimeter Ticks
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(10, cy);
-    ctx.lineTo(w - 10, cy);
-    ctx.stroke();
-
-    // Graduated Reticle Ticks on Horizontal Crosshair
-    ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
-    ctx.font = "8px 'JetBrains Mono', monospace";
-    ctx.textAlign = "center";
-    for (let mm = -10; mm <= 10; mm++) {
-      const tickX = cx + mm * pxPerMm;
-      if (tickX < 20 || tickX > w - 20) continue;
-      const tickH = (mm % 5 === 0) ? 8 : 4;
-      ctx.beginPath();
-      ctx.moveTo(tickX, cy - tickH);
-      ctx.lineTo(tickX, cy + tickH);
-      ctx.stroke();
-      if (mm % 5 === 0 && mm !== 0) {
-        ctx.fillText(`${mm > 0 ? "+" : ""}${mm}`, tickX, cy + 18);
+    for (let y = 0; y < bufH; y++) {
+      const dy = y - bufCy;
+      const dySq = dy * dy;
+      for (let x = 0; x < bufW; x++) {
+        const dx = x - bufCx;
+        const dSq = dx * dx + dySq;
+        const pIdx = (y * bufW + x) * 4;
+        if (dSq <= outerLimitSq) {
+          const rPx = Math.sqrt(dSq);
+          const f = Math.min(lutLen - 1.001, rPx * lutStep);
+          const i0 = f | 0;
+          const frac = f - i0;
+          let rCol = lutR[i0] + (lutR[i0 + 1] - lutR[i0]) * frac;
+          let gCol = lutG[i0] + (lutG[i0 + 1] - lutG[i0]) * frac;
+          let bCol = lutB[i0] + (lutB[i0 + 1] - lutB[i0]) * frac;
+          if (rPx > bufMaxPxR - 1) {
+            const edgeBlend = Math.max(0, Math.min(1, (bufMaxPxR + 0.5 - rPx) / 1.5));
+            rCol = 15 + (rCol - 15) * edgeBlend;
+            gCol = 23 + (gCol - 23) * edgeBlend;
+            bCol = 42 + (bCol - 42) * edgeBlend;
+          }
+          data[pIdx] = Math.round(rCol);
+          data[pIdx + 1] = Math.round(gCol);
+          data[pIdx + 2] = Math.round(bCol);
+          data[pIdx + 3] = 255;
+        } else {
+          // Outer field aperture
+          data[pIdx] = 15;
+          data[pIdx + 1] = 23;
+          data[pIdx + 2] = 42;
+          data[pIdx + 3] = 255;
+        }
       }
     }
 
-    // Mobile Vertical Crosshair (Traveling Microscope Carriage)
-    const mobileCrosshairX = cx + state.microscopePosMm * pxPerMm;
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 1.5;
-    ctx.shadowColor = "#38bdf8";
-    ctx.shadowBlur = 6;
+    // Paint physical ImageData onto canvas using an offscreen canvas so DPR transform applies cleanly
+    const tmpCanvas = renderRingsCanvas._tmp || (renderRingsCanvas._tmp = document.createElement("canvas"));
+    tmpCanvas.width = bufW;
+    tmpCanvas.height = bufH;
+    tmpCanvas.getContext("2d").putImageData(imgData, 0, 0);
+    ctx.drawImage(tmpCanvas, 0, 0, w, h);
+
+    // Selected Ring Order Highlight
+    const selRadiusPx = state.currentMetrics.radiusMm * pxPerMm;
+    if (selRadiusPx <= maxPxR) {
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "rgba(9, 13, 22, 0.72)";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, selRadiusPx, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, selRadiusPx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(cx + 8, Math.max(18, cy - selRadiusPx - 18), 118, 18, 4);
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(
+        `m=${state.ringOrder} (${state.ringType.toUpperCase()})`,
+        cx + 12,
+        Math.max(30, cy - selRadiusPx - 6)
+      );
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(cx - 128, h - 30, 256, 20, 5);
+      ctx.fill();
+      ctx.fillStyle = "#fde047";
+      ctx.font = "700 10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        `m=${state.ringOrder} (r=${state.currentMetrics.radiusMm.toFixed(2)} mm > FOV) — use 0.5×`,
+        cx,
+        h - 16
+      );
+      ctx.restore();
+    }
+
+    // Horizontal Reticle & mm Scale Ticks
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(mobileCrosshairX, 10);
-    ctx.lineTo(mobileCrosshairX, h - 10);
+    ctx.moveTo(cx - maxPxR, cy);
+    ctx.lineTo(cx + maxPxR, cy);
+    ctx.moveTo(cx, cy - maxPxR);
+    ctx.lineTo(cx, cy + maxPxR);
     ctx.stroke();
-    ctx.shadowBlur = 0;
 
-    // Moving Reticle Target Marker
-    ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(mobileCrosshairX, cy, 14, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Eyepiece Outer Vignette Mask (Realistic Telescope Optics)
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, maxR + 5, 0, Math.PI * 2, true);
-    ctx.rect(0, 0, w, h);
-    ctx.fillStyle = "#020617";
-    ctx.fill();
-    ctx.restore();
-
-    // Circular brass rim highlight
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, cy, maxR + 5, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  function isCurrentLightMode() {
-    return document.body.getAttribute("data-theme") === "light" ||
-      document.documentElement.getAttribute("data-theme") === "light" ||
-      document.body.classList.contains("light-mode");
-  }
-
-  /**
-   * Render the Side-View Optical Bench Diagram
-   */
-  function renderBenchCanvas() {
-    if (!benchCanvas || !benchCtx) return;
-    const ctx = benchCtx;
-    const isLightMode = isCurrentLightMode();
-    const w = (benchCanvas.clientWidth > 0 ? benchCanvas.clientWidth : benchCanvas.width / (window.devicePixelRatio || 1));
-    const h = (benchCanvas.clientHeight > 0 ? benchCanvas.clientHeight : benchCanvas.height / (window.devicePixelRatio || 1));
-
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = isLightMode ? "#f8fafc" : "#020617";
-    ctx.fillRect(0, 0, w, h);
-
-    const src = getActiveSource();
-
-    // 1. Monochromatic Lamp on the left
-    const lampX = 45;
-    const lampY = h * 0.45;
-    ctx.fillStyle = state.lampOn ? src.colorHex : (isLightMode ? "#94a3b8" : "#334155");
-    ctx.shadowColor = state.lampOn ? src.colorHex : "transparent";
-    ctx.shadowBlur = state.lampOn ? 18 : 0;
-    ctx.beginPath();
-    ctx.arc(lampX, lampY, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    ctx.fillStyle = isLightMode ? "#475569" : "#64748b";
-    ctx.font = "9px 'JetBrains Mono', monospace";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.font = "700 8.5px 'JetBrains Mono', monospace";
     ctx.textAlign = "center";
-    ctx.fillText("Source", lampX, lampY + 28);
+    const tickStepMm = state.fovRadiusMm <= 3 ? 0.5 : 1;
+    const maxTickMm = Math.floor(state.fovRadiusMm / tickStepMm) * tickStepMm;
+    for (let mm = -maxTickMm; mm <= maxTickMm + 1e-9; mm += tickStepMm) {
+      if (Math.abs(mm) < 1e-6) continue;
+      const tx = cx + mm * pxPerMm;
+      const isMajor = state.fovRadiusMm <= 3 ? Math.abs(mm % 1) < 1e-6 : Math.abs(mm % 2) < 1e-6;
+      const tickH = isMajor ? 6 : 3;
+      ctx.beginPath();
+      ctx.moveTo(tx, cy - tickH);
+      ctx.lineTo(tx, cy + tickH);
+      ctx.stroke();
+      if (isMajor && Math.abs(mm) <= Math.floor(state.fovRadiusMm)) {
+        ctx.fillText(`${Number(mm.toFixed(1))}`, tx, cy + 16);
+      }
+    }
 
-    // Condensing Lens
-    const lensX = 110;
-    ctx.strokeStyle = isLightMode ? "#64748b" : "#94a3b8";
+    // Traveling Microscope Vertical Crosshair
+    const microX = cx + state.microscopePosMm * pxPerMm;
+    if (microX >= cx - maxPxR && microX <= cx + maxPxR) {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(microX, cy - maxPxR);
+      ctx.lineTo(microX, cy + maxPxR);
+      ctx.stroke();
+    }
+
+    // Interactive 2-Point Diameter Caliper Overlay (mapped cleanly via mm coords across zoom levels)
+    if (state.caliperPoints.length > 0) {
+      ctx.save();
+      const mappedPts = state.caliperPoints.map((pt) => ({
+        px: cx + pt.xMm * pxPerMm,
+        py: cy + pt.yMm * pxPerMm
+      }));
+      mappedPts.forEach((pt, idx) => {
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(pt.px, pt.py, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 10px 'JetBrains Mono', monospace";
+        ctx.fillText(idx === 0 ? "P1" : "P2", pt.px + 10, pt.py - 8);
+      });
+      if (mappedPts.length === 2) {
+        const [p1, p2] = mappedPts;
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p1.px, p1.py);
+        ctx.lineTo(p2.px, p2.py);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Eyepiece border
+    ctx.strokeStyle = "#c9bdf2";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.ellipse(lensX, lampY, 6, 26, 0, 0, Math.PI * 2);
+    ctx.arc(cx, cy, maxPxR, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillText("Lens", lensX, lampY + 38);
+  }
 
-    // 2. 45° Glass Plate Beam Splitter
-    const plateX = w * 0.52;
-    const plateY = lampY;
-    ctx.strokeStyle = isLightMode ? "#0284c7" : "#38bdf8";
+  // =========================================================
+  // 2. 2D CROSS-SECTIONAL OPTICAL ARRANGEMENT DIAGRAM
+  // =========================================================
+  function renderBenchCanvas() {
+    if (!benchCanvas || !benchCtx) return;
+    prepareDpi(benchCanvas, benchCtx, BENCH_W, BENCH_H);
+
+    const ctx = benchCtx;
+    const w = BENCH_W;
+    const h = BENCH_H;
+    const beamHex = wavelengthToHex(state.wavelengthNm);
+    const isTransmitted = state.observationMode === "transmitted";
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#faf8ff";
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w * 0.56;
+    const splitterY = h * 0.44;
+    const plateTopY = h - 48;
+
+    // 1. Monochromatic Light Source (left)
+    const lampX = 54;
+    const lampY = splitterY;
+    ctx.fillStyle = state.lampOn ? beamHex : "#cbd5e1";
+    ctx.beginPath();
+    ctx.arc(lampX, lampY, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "700 10px 'Inter', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Light Source", lampX, lampY + 28);
+    ctx.fillText(`${state.wavelengthNm.toFixed(0)} nm`, lampX, lampY + 40);
+
+    // Collimating Lens
+    const collX = 128;
+    ctx.fillStyle = "rgba(109, 40, 217, 0.14)";
+    ctx.strokeStyle = "#6d28d9";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(collX, lampY, 6, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#475569";
+    ctx.font = "600 9.5px 'Inter', sans-serif";
+    ctx.fillText("Collimator", collX, lampY + 36);
+
+    // 2. 45-deg Beam Splitter (for Reflected Mode) or Mirror
+    ctx.strokeStyle = "#0284c7";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(plateX - 25, plateY - 25);
-    ctx.lineTo(plateX + 25, plateY + 25);
+    ctx.moveTo(cx - 26, splitterY - 26);
+    ctx.lineTo(cx + 26, splitterY + 26);
     ctx.stroke();
-    ctx.fillStyle = isLightMode ? "#0284c7" : "#38bdf8";
-    ctx.fillText("45° Reflector", plateX, plateY - 32);
+    ctx.fillStyle = "#0369a1";
+    ctx.font = "700 9.5px 'Inter', sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("45° Beam Splitter", cx + 32, splitterY - 8);
 
-    // 3. Plano-convex Lens & Flat Glass Plate at the bottom
-    const benchY = h - 35;
-    // Flat glass block
-    ctx.fillStyle = isLightMode ? "rgba(148, 163, 184, 0.45)" : "rgba(148, 163, 184, 0.25)";
-    ctx.strokeStyle = isLightMode ? "#64748b" : "#94a3b8";
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(plateX - 70, benchY, 140, 16);
-    ctx.strokeRect(plateX - 70, benchY, 140, 16);
+    // 3. Plano-Convex Lens + Flat Glass Plate + Thin Air/Liquid Film
+    // Visual sagitta exaggerates gently with 1/R so curvature change is visible
+    const lensHalfW = 74;
+    const curveDrop = Math.max(8, Math.min(24, 20 / Math.sqrt(Math.max(0.5, state.radiusCurvatureM))));
 
-    // Plano-convex lens curved surface
-    ctx.fillStyle = isLightMode ? "rgba(2, 132, 199, 0.22)" : "rgba(56, 189, 248, 0.2)";
-    ctx.strokeStyle = isLightMode ? "#0284c7" : "#38bdf8";
+    // Thin film shading
+    ctx.fillStyle = state.mediumKey === "air" ? "rgba(237, 233, 254, 0.7)" : "rgba(56, 189, 248, 0.25)";
     ctx.beginPath();
-    ctx.moveTo(plateX - 60, benchY - 14);
-    ctx.lineTo(plateX + 60, benchY - 14);
-    ctx.quadraticCurveTo(plateX, benchY + 1, plateX - 60, benchY - 14);
+    ctx.moveTo(cx - lensHalfW, plateTopY - curveDrop);
+    ctx.quadraticCurveTo(cx, plateTopY + 1, cx + lensHalfW, plateTopY - curveDrop);
+    ctx.lineTo(cx + lensHalfW, plateTopY);
+    ctx.lineTo(cx - lensHalfW, plateTopY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Plano-Convex Lens
+    ctx.fillStyle = "rgba(196, 181, 253, 0.35)";
+    ctx.strokeStyle = "#6d28d9";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - lensHalfW, plateTopY - curveDrop - 10);
+    ctx.lineTo(cx + lensHalfW, plateTopY - curveDrop - 10);
+    ctx.lineTo(cx + lensHalfW, plateTopY - curveDrop);
+    ctx.quadraticCurveTo(cx, plateTopY + 2, cx - lensHalfW, plateTopY - curveDrop);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = isLightMode ? "#1e293b" : "#cbd5e1";
-    ctx.fillText("Plano-Convex Lens on Flat Plate", plateX, benchY + 26);
 
-    // Liquid/Air film label
-    if (state.mediumKey !== "air") {
-      ctx.fillStyle = isLightMode ? "#d97706" : "#fde047";
-      ctx.font = "9px 'JetBrains Mono', monospace";
-      const mediumLabel = state.mediumKey === "mystery"
-        ? MEDIUM_PRESETS.mystery.name
-        : `${MEDIUM_PRESETS[state.mediumKey].name} (n = ${state.mediumIndex.toFixed(3)})`;
-      ctx.fillText(mediumLabel, plateX, benchY - 20);
-    }
+    // Flat Glass Plate
+    ctx.fillStyle = "rgba(148, 163, 184, 0.32)";
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(cx - 86, plateTopY, 172, 16);
+    ctx.strokeRect(cx - 86, plateTopY, 172, 16);
 
-    // 4. Traveling Microscope above
-    const microY = 22;
-    const microX = plateX + (state.microscopePosMm / 15.0) * 35;
-    ctx.fillStyle = isLightMode ? "#e2e8f0" : "#1e293b";
-    ctx.strokeStyle = isLightMode ? "#0284c7" : "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.fillRect(microX - 12, microY, 24, 45);
-    ctx.strokeRect(microX - 12, microY, 24, 45);
-    ctx.fillStyle = isLightMode ? "#0284c7" : "#38bdf8";
-    ctx.fillText("Microscope", microX, microY - 6);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "700 9.5px 'Inter', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`Plano-Convex Lens (R=${state.radiusCurvatureM.toFixed(2)}m)`, cx - 125, plateTopY - 12);
+    ctx.fillText(`Thin Film (${state.mediumIndex.toFixed(2)})`, cx + 128, plateTopY - 6);
+    ctx.fillText("Flat Glass Plate", cx, plateTopY + 30);
 
-    // Ray Paths (Yellow or colored beam)
-    if (state.lampOn) {
-      ctx.strokeStyle = src.glowRgba;
+    // 4. Microscope Objective / Observation Detector
+    const microX = cx + (state.microscopePosMm / 15) * 28;
+    if (!isTransmitted) {
+      ctx.fillStyle = "#ede9fe";
+      ctx.strokeStyle = "#6d28d9";
       ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-
-      // Horizontal ray from lamp to 45° plate
       ctx.beginPath();
-      ctx.moveTo(lampX + 14, lampY);
-      ctx.lineTo(plateX, plateY);
+      ctx.roundRect(microX - 16, 16, 32, 42, 4);
+      ctx.fill();
       ctx.stroke();
-
-      // Reflected ray down to lens
+      ctx.fillStyle = "#5b21b6";
+      ctx.font = "700 9.5px 'Inter', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("Microscope (Reflected)", microX + 22, 34);
+    } else {
+      ctx.fillStyle = "#dcfce7";
+      ctx.strokeStyle = "#15803d";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(plateX, plateY);
-      ctx.lineTo(plateX, benchY - 5);
+      ctx.roundRect(microX - 18, plateTopY + 22, 36, 18, 4);
+      ctx.fill();
       ctx.stroke();
-
-      // Return reflected beam up to microscope
-      ctx.strokeStyle = isLightMode ? "rgba(217, 119, 6, 0.75)" : "rgba(253, 224, 71, 0.5)";
-      ctx.beginPath();
-      ctx.moveTo(plateX, benchY - 5);
-      ctx.lineTo(microX, microY + 45);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.fillStyle = "#166534";
+      ctx.font = "700 9.5px 'Inter', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("Detector (Transmitted)", cx + 92, plateTopY + 34);
     }
-  }
 
-  function getCurrentSetupMeasurements() {
-    const grouped = new Map();
-    state.observations
-      .filter(o => o.mediumKey === state.mediumKey && o.wavelengthNm === state.wavelengthNm && o.lensRadiusCm === state.lensRadiusCm)
-      .forEach(o => {
-        const values = grouped.get(o.order) || [];
-        values.push(o.dSquaredMm2);
-        grouped.set(o.order, values);
+    // 5. Light Rays (Incident + Reflected / Transmitted)
+    if (state.lampOn) {
+      ctx.save();
+      ctx.strokeStyle = beamHex;
+      ctx.lineWidth = 2;
+      // Incident horizontal rays from source
+      [-6, 6].forEach((offset) => {
+        ctx.beginPath();
+        ctx.moveTo(lampX + 15, lampY + offset);
+        ctx.lineTo(cx + offset, splitterY + offset);
+        ctx.lineTo(cx + offset, plateTopY - 2);
+        ctx.stroke();
       });
 
-    return Array.from(grouped, ([order, values]) => ({
-      order,
-      dSquaredMm2: values.reduce((sum, value) => sum + value, 0) / values.length
-    })).sort((a, b) => a.order - b.order);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = isTransmitted ? "#16a34a" : "#6d28d9";
+      if (!isTransmitted) {
+        // Reflected rays upwards into microscope
+        [-6, 6].forEach((offset) => {
+          ctx.beginPath();
+          ctx.moveTo(cx + offset, plateTopY - 2);
+          ctx.lineTo(microX + offset * 0.6, 58);
+          ctx.stroke();
+        });
+      } else {
+        // Transmitted rays downwards through flat plate
+        [-6, 6].forEach((offset) => {
+          ctx.beginPath();
+          ctx.moveTo(cx + offset, plateTopY);
+          ctx.lineTo(microX + offset * 0.6, plateTopY + 22);
+          ctx.stroke();
+        });
+      }
+      ctx.restore();
+    }
   }
 
-  function fitDiameterSquared(measurements) {
-    if (measurements.length < 2) return null;
+  // =========================================================
+  // 3. INTENSITY DISTRIBUTION VS RADIAL DISTANCE GRAPH
+  // =========================================================
+  function renderIntensityCanvas() {
+    if (!intensityCanvas || !intensityCtx) return;
+    prepareDpi(intensityCanvas, intensityCtx, PLOT_W, PLOT_H);
 
-    const count = measurements.length;
-    const sumX = measurements.reduce((sum, point) => sum + point.order, 0);
-    const sumY = measurements.reduce((sum, point) => sum + point.dSquaredMm2, 0);
-    const sumXY = measurements.reduce((sum, point) => sum + point.order * point.dSquaredMm2, 0);
-    const sumXX = measurements.reduce((sum, point) => sum + point.order * point.order, 0);
-    const denominator = count * sumXX - sumX * sumX;
-    if (denominator === 0) return null;
-
-    const slope = (count * sumXY - sumX * sumY) / denominator;
-    const intercept = (sumY - slope * sumX) / count;
-    return Number.isFinite(slope) && Number.isFinite(intercept) ? { slope, intercept } : null;
-  }
-
-  /**
-   * Render (D_n)^2 vs n Linear Regression Graph
-   */
-  function renderGraphCanvas() {
-    if (!graphCanvas || !graphCtx) return;
-    const ctx = graphCtx;
-    const isLightMode = isCurrentLightMode();
-    const w = (graphCanvas.clientWidth > 0 ? graphCanvas.clientWidth : graphCanvas.width / (window.devicePixelRatio || 1));
-    const h = (graphCanvas.clientHeight > 0 ? graphCanvas.clientHeight : graphCanvas.height / (window.devicePixelRatio || 1));
+    const ctx = intensityCtx;
+    const w = PLOT_W;
+    const h = PLOT_H;
+    const padL = 56;
+    const padR = 20;
+    const padT = 26;
+    const padB = 40;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
 
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = isLightMode ? "#f8fafc" : "#020617";
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, h);
 
-    const padLeft = 60;
-    const padRight = 30;
-    const padTop = 35;
-    const padBottom = 45;
+    const maxRMm = state.fovRadiusMm || 4.5;
+    const tickStepMm = maxRMm <= 3 ? 0.5 : 1;
 
-    const plotW = w - padLeft - padRight;
-    const plotH = h - padTop - padBottom;
-
-    // Grid lines
-    ctx.strokeStyle = isLightMode ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.06)";
+    // Grid
+    ctx.strokeStyle = "#ede9fe";
     ctx.lineWidth = 1;
-
     for (let i = 0; i <= 5; i++) {
-      const y = padTop + (plotH / 5) * i;
-      ctx.beginPath();
-      ctx.moveTo(padLeft, y);
-      ctx.lineTo(w - padRight, y);
-      ctx.stroke();
+      const y = padT + (plotH * i) / 5;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
     }
-    for (let i = 0; i <= 5; i++) {
-      const x = padLeft + (plotW / 5) * i;
-      ctx.beginPath();
-      ctx.moveTo(x, padTop);
-      ctx.lineTo(x, h - padBottom);
-      ctx.stroke();
+    for (let mm = 0; mm <= maxRMm + 1e-9; mm += tickStepMm) {
+      const x = padL + (mm / maxRMm) * plotW;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
     }
 
     // Axes
-    ctx.strokeStyle = isLightMode ? "#64748b" : "#475569";
+    ctx.strokeStyle = "#475569";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(padLeft, padTop);
-    ctx.lineTo(padLeft, h - padBottom);
-    ctx.lineTo(w - padRight, h - padBottom);
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.lineTo(padL + plotW, padT + plotH);
     ctx.stroke();
 
-    // Axis Labels
-    ctx.fillStyle = isLightMode ? "#334155" : "#94a3b8";
-    ctx.font = "11px 'JetBrains Mono', monospace";
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 10px 'JetBrains Mono', monospace";
     ctx.textAlign = "center";
-    ctx.fillText("Ring Order Number (n)", padLeft + plotW / 2, h - 12);
+    for (let mm = 0; mm <= maxRMm + 1e-9; mm += tickStepMm) {
+      const x = padL + (mm / maxRMm) * plotW;
+      ctx.fillText(`${Number(mm.toFixed(1))}`, x, padT + plotH + 15);
+    }
+    ctx.fillText("Radial Distance r (mm)", padL + plotW / 2, h - 6);
+
+    ctx.textAlign = "right";
+    ctx.fillText("1.0", padL - 6, padT + 4);
+    ctx.fillText("0.5", padL - 6, padT + plotH / 2 + 4);
+    ctx.fillText("0.0", padL - 6, padT + plotH + 4);
 
     ctx.save();
-    ctx.translate(18, padTop + plotH / 2);
+    ctx.translate(14, padT + plotH / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillText("Square of Diameter Dn² (mm²)", 0, 0);
+    ctx.textAlign = "center";
+    ctx.fillText("Relative Intensity (I/I₀)", 0, 0);
     ctx.restore();
 
-    // Title
-    ctx.fillStyle = isLightMode ? "#0f172a" : "#f8fafc";
-    ctx.font = "12px 'Orbitron', sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText("Linear Regression: Dn² vs Ring Order n", padLeft, 22);
+    if (!state.lampOn || state.validationError) {
+      ctx.fillStyle = "#64748b";
+      ctx.textAlign = "center";
+      ctx.fillText("Illumination inactive or invalid input", padL + plotW / 2, padT + plotH / 2);
+      return;
+    }
+
+    // Plot I(r)
+    const steps = 600;
+    ctx.strokeStyle = "#6d28d9";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const rMm = (i / steps) * maxRMm;
+      const intensity = computeRelativeIntensity({
+        radiusMm: rMm,
+        wavelengthNm: state.wavelengthNm,
+        radiusCurvatureM: state.radiusCurvatureM,
+        mediumIndex: state.mediumIndex,
+        observationMode: state.observationMode
+      });
+      const x = padL + (rMm / maxRMm) * plotW;
+      const y = padT + plotH - intensity * plotH;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Mark selected ring r_m
+    if (state.currentMetrics && state.currentMetrics.radiusMm <= maxRMm) {
+      const selX = padL + (state.currentMetrics.radiusMm / maxRMm) * plotW;
+      const selY = padT + plotH - state.currentMetrics.relativeIntensity * plotH;
+      ctx.save();
+      ctx.strokeStyle = "#dc2626";
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(selX, padT);
+      ctx.lineTo(selX, padT + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.arc(selX, selY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText(`r_${state.ringOrder}=${state.currentMetrics.radiusMm.toFixed(2)}mm`, Math.min(padL + plotW - 95, selX + 6), padT + 14);
+      ctx.restore();
+    }
+  }
+
+  // =========================================================
+  // 4. LINEAR REGRESSION GRAPH D_m² VS RING ORDER m
+  // =========================================================
+  function renderGraphCanvas() {
+    if (!graphCanvas || !graphCtx) return;
+    prepareDpi(graphCanvas, graphCtx, PLOT_W, PLOT_H);
+
+    const ctx = graphCtx;
+    const w = PLOT_W;
+    const h = PLOT_H;
+    const padL = 58;
+    const padR = 20;
+    const padT = 26;
+    const padB = 40;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = "#ede9fe";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+      const y = padT + (plotH * i) / 5;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+    }
+    for (let i = 0; i <= 5; i++) {
+      const x = padL + (plotW * i) / 5;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+    }
+
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.lineTo(padL + plotW, padT + plotH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 10px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("Ring Order m", padL + plotW / 2, h - 8);
+    ctx.save();
+    ctx.translate(15, padT + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("Diameter² Dm² (mm²)", 0, 0);
+    ctx.restore();
 
     state.calculatedLambdaNm = 0;
     state.calculatedErrorPct = 0;
     state.calculatedMediumIndex = 0;
-    const validObs = getCurrentSetupMeasurements().filter(o => Number.isFinite(o.dSquaredMm2) && o.dSquaredMm2 > 0);
-    const fit = fitDiameterSquared(validObs);
 
-    if (!fit) {
-      ctx.fillStyle = isLightMode ? "#64748b" : "#94a3b8";
-      ctx.font = "12px 'JetBrains Mono', monospace";
+    // Fit same-setup dark observations
+    const matching = state.observations.filter(
+      (o) =>
+        o.ringType === "dark" &&
+        Math.abs(o.wavelengthNm - state.wavelengthNm) < 0.5 &&
+        Math.abs(o.mediumIndex - state.mediumIndex) < 0.002 &&
+        Math.abs(o.radiusCurvatureM - state.radiusCurvatureM) < 0.02
+    );
+
+    const grouped = new Map();
+    matching.forEach((o) => {
+      const arr = grouped.get(o.ringOrder) || [];
+      arr.push(o.dSquaredMm2);
+      grouped.set(o.ringOrder, arr);
+    });
+    const pts = Array.from(grouped, ([order, vals]) => ({
+      order,
+      dSquaredMm2: vals.reduce((a, b) => a + b, 0) / vals.length
+    })).sort((a, b) => a.order - b.order);
+
+    if (pts.length < 2) {
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 11.5px 'Inter', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("Record two distinct ring orders in this setup to render regression", padLeft + plotW / 2, padTop + plotH / 2);
+      ctx.fillText("Record 2+ distinct Dark Ring orders to fit Dm² vs m", padL + plotW / 2, padT + plotH / 2);
       return;
     }
 
-    // Determine scale bounds
-    const maxN = Math.max(12, Math.max(...validObs.map(o => o.order)) + 2);
-    const maxDSq = Math.max(25, Math.max(...validObs.map(o => o.dSquaredMm2)) * 1.25);
+    const nPts = pts.length;
+    const sumX = pts.reduce((s, p) => s + p.order, 0);
+    const sumY = pts.reduce((s, p) => s + p.dSquaredMm2, 0);
+    const sumXY = pts.reduce((s, p) => s + p.order * p.dSquaredMm2, 0);
+    const sumXX = pts.reduce((s, p) => s + p.order * p.order, 0);
+    const denom = nPts * sumXX - sumX * sumX;
+    if (denom === 0) return;
 
-    const { slope, intercept } = fit;
+    const slope = (nPts * sumXY - sumX * sumY) / denom;
+    const intercept = (sumY - slope * sumX) / nPts;
 
-    // Draw Regression Line
-    const x0 = padLeft;
-    const y0 = (h - padBottom) - (intercept / maxDSq) * plotH;
-    const xEnd = padLeft + (maxN / maxN) * plotW;
-    const yEnd = (h - padBottom) - ((slope * maxN + intercept) / maxDSq) * plotH;
+    const maxM = Math.max(12, Math.max(...pts.map((p) => p.order)) + 2);
+    const maxY = Math.max(20, Math.max(...pts.map((p) => p.dSquaredMm2)) * 1.2);
 
-    ctx.strokeStyle = isLightMode ? "#0284c7" : "#38bdf8";
+    ctx.strokeStyle = "#6d28d9";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(xEnd, yEnd);
+    ctx.moveTo(padL, padT + plotH - (intercept / maxY) * plotH);
+    ctx.lineTo(padL + plotW, padT + plotH - ((slope * maxM + intercept) / maxY) * plotH);
     ctx.stroke();
 
-    // Plot Data Points
-    validObs.forEach(o => {
-      const px = padLeft + (o.order / maxN) * plotW;
-      const py = (h - padBottom) - (o.dSquaredMm2 / maxDSq) * plotH;
-
-      ctx.fillStyle = isLightMode ? "#d97706" : "#eab308";
-      ctx.shadowColor = isLightMode ? "rgba(217, 119, 6, 0.4)" : "#eab308";
-      ctx.shadowBlur = 8;
+    pts.forEach((p) => {
+      const px = padL + (p.order / maxM) * plotW;
+      const py = padT + plotH - (p.dSquaredMm2 / maxY) * plotH;
+      ctx.fillStyle = "#eab308";
       ctx.beginPath();
       ctx.arc(px, py, 4.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
-
-      ctx.strokeStyle = isLightMode ? "#0f172a" : "#020617";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.4;
       ctx.stroke();
     });
 
-    // Slope & Extracted Physics HUD on Graph
     const slopeM2 = slope * 1e-6;
-    const rMeters = state.lensRadiusCm * 1e-2;
-    const extractedLambdaNm = (slopeM2 * state.mediumIndex) / (4 * rMeters) * 1e9;
-    const extractedMediumIndex = slopeM2 > 0 ? (4 * state.wavelengthNm * 1e-9 * rMeters) / slopeM2 : 0;
-    const errorPct = Math.abs((extractedLambdaNm - state.wavelengthNm) / state.wavelengthNm) * 100;
+    const extWlNm = ((slopeM2 * state.mediumIndex) / (4 * state.radiusCurvatureM)) * 1e9;
+    const extMu = slopeM2 > 0 ? (4 * state.wavelengthNm * 1e-9 * state.radiusCurvatureM) / slopeM2 : 0;
+    const errPct = Math.abs((extWlNm - state.wavelengthNm) / state.wavelengthNm) * 100;
 
     if (state.mediumKey === "mystery") {
-      state.calculatedMediumIndex = extractedMediumIndex;
-    } else {
-      state.calculatedLambdaNm = extractedLambdaNm;
-      state.calculatedErrorPct = errorPct;
-    }
-
-    ctx.fillStyle = isLightMode ? "rgba(255, 255, 255, 0.95)" : "rgba(15, 23, 42, 0.85)";
-    ctx.strokeStyle = isLightMode ? "rgba(0, 0, 0, 0.15)" : "rgba(255, 255, 255, 0.15)";
-    ctx.fillRect(w - padRight - 210, padTop + 10, 200, 65);
-    ctx.strokeRect(w - padRight - 210, padTop + 10, 200, 65);
-
-    ctx.fillStyle = isLightMode ? "#0284c7" : "#fde047";
-    ctx.font = "10px 'JetBrains Mono', monospace";
-    ctx.textAlign = "left";
-    ctx.fillText(`Slope: ${slope.toFixed(3)} mm²/ring`, w - padRight - 200, padTop + 28);
-    if (state.mediumKey === "mystery") {
-      ctx.fillText(`Estimated n: ${extractedMediumIndex.toFixed(3)}`, w - padRight - 200, padTop + 44);
-      ctx.fillText(`${validObs.length} distinct ring orders`, w - padRight - 200, padTop + 60);
-      if (validObs.length >= 3 && extractedMediumIndex > 0 && Math.abs(extractedMediumIndex - MEDIUM_PRESETS.mystery.mu) <= 0.03 && !state.challenges.mysteryMedium) {
+      state.calculatedMediumIndex = extMu;
+      if (pts.length >= 3 && Math.abs(extMu - MEDIUM_PRESETS.mystery.mu) <= 0.05 && !state.challenges.mysteryMedium) {
         completeChallenge("mysteryMedium", "nr.mysteryMedium", 250, "Mystery Film Refractometry");
       }
     } else {
-      ctx.fillText(`Extracted λ: ${extractedLambdaNm.toFixed(1)} nm`, w - padRight - 200, padTop + 44);
-      ctx.fillText(`Relative Error: ${errorPct.toFixed(2)}%`, w - padRight - 200, padTop + 60);
-      if (validObs.length >= 4 && errorPct < 2.0 && !state.challenges.extractLambda) {
+      state.calculatedLambdaNm = extWlNm;
+      state.calculatedErrorPct = errPct;
+      if (pts.length >= 4 && errPct < 2.0 && !state.challenges.extractLambda) {
         completeChallenge("extractLambda", "nr.extractLambda", 200, "Wavelength Extraction Precisionist", "badge-wave-optics", "Wave Optics Master");
       }
     }
   }
 
-  /**
-   * Update HUD numbers and Telemetry Cards
-   */
+  // =========================================================
+  // 5. DOM SYNCHRONIZATION
+  // =========================================================
   function updateTelemetryUI() {
-    const nearest = getNearestRingUnderCrosshair();
-    state.lastMeasuredOrder = nearest.order;
+    const m = state.currentMetrics;
+    const setText = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
 
-    // Vernier Drum calculation (0.5 mm pitch, 50 divisions = 0.01 mm least count)
-    const posAbs = Math.abs(state.microscopePosMm);
-    const mainScaleMm = Math.floor(posAbs / 0.5) * 0.5;
-    const vernierDiv = Math.round(((posAbs - mainScaleMm) / 0.01)) % 50;
-
-    const elPos = document.getElementById("nr-hud-pos");
-    const elSliderVal = document.getElementById("nr-pos-slider-val");
-    const elMain = document.getElementById("nr-hud-main");
-    const elVernier = document.getElementById("nr-hud-vernier");
-    const elRing = document.getElementById("nr-hud-ring");
-
-    if (elPos) elPos.textContent = `${state.microscopePosMm > 0 ? "+" : ""}${state.microscopePosMm.toFixed(2)} mm`;
-    if (elSliderVal) elSliderVal.textContent = `${state.microscopePosMm > 0 ? "+" : ""}${state.microscopePosMm.toFixed(2)} mm`;
-    if (elMain) elMain.textContent = `${mainScaleMm.toFixed(1)} mm`;
-    if (elVernier) elVernier.textContent = `${vernierDiv} div (0.${vernierDiv < 10 ? "0" : ""}${vernierDiv} mm)`;
-    if (elRing) {
-      elRing.textContent = nearest.isAligned ? `Order ${nearest.order} (${nearest.side})` : `Between Rings (${nearest.side})`;
-      elRing.style.color = nearest.isAligned ? "#22c55e" : "#fde047";
+    // Validation Banner
+    const valBox = document.getElementById("nr-validation-error");
+    if (valBox) {
+      if (state.validationError) {
+        valBox.textContent = state.validationError;
+        valBox.classList.remove("hidden");
+      } else {
+        valBox.classList.add("hidden");
+      }
     }
 
-    // Top KPIs
-    const kpiWl = document.getElementById("nr-kpi-wl");
-    const kpiRadius = document.getElementById("nr-kpi-radius");
-    const kpiMu = document.getElementById("nr-kpi-mu");
-    const kpiCalcWl = document.getElementById("nr-kpi-calc-wl");
-    const kpiCalcMu = document.getElementById("nr-kpi-calc-mu");
-    const kpiError = document.getElementById("nr-kpi-error");
-    const kpiObsCount = document.getElementById("nr-kpi-obs-count");
+    // Header Status & Counts
+    const statusPill = document.getElementById("nr-status-pill");
+    if (statusPill) {
+      statusPill.className = "nr-pill";
+      if (state.simStatus === "running") {
+        statusPill.classList.add("status-running");
+        statusPill.textContent = "Running";
+      } else if (state.simStatus === "paused") {
+        statusPill.classList.add("status-paused");
+        statusPill.textContent = "Paused";
+      } else {
+        statusPill.classList.add("status-ready");
+        statusPill.textContent = "Ready";
+      }
+    }
 
-    if (kpiWl) kpiWl.textContent = `${state.wavelengthNm.toFixed(1)} nm`;
-    if (kpiRadius) kpiRadius.textContent = `${(state.lensRadiusCm / 100).toFixed(2)} m (${state.lensRadiusCm} cm)`;
-    if (kpiMu) kpiMu.textContent = state.mediumKey === "mystery" ? "Unknown specimen" : state.mediumIndex.toFixed(3);
-    if (kpiCalcWl) kpiCalcWl.textContent = state.calculatedLambdaNm > 0 ? `${state.calculatedLambdaNm.toFixed(1)} nm` : "—";
-    if (kpiCalcMu) kpiCalcMu.textContent = state.calculatedMediumIndex > 0 ? state.calculatedMediumIndex.toFixed(3) : "—";
-    if (kpiError) kpiError.textContent = state.calculatedLambdaNm > 0 ? `${state.calculatedErrorPct.toFixed(2)}%` : "—";
-    if (kpiObsCount) kpiObsCount.textContent = `${state.observations.length} Records`;
+    setText("nr-power-pill", `Illumination: ${state.lampOn ? "ON" : "OFF"}`);
+    setText("nr-header-obs-count", `${state.observations.length} Observation${state.observations.length === 1 ? "" : "s"}`);
+
+    // Micrometer HUD
+    const posAbs = Math.abs(state.microscopePosMm);
+    const mainMm = Math.floor(posAbs / 0.5) * 0.5;
+    const vernierDiv = Math.round((posAbs - mainMm) / 0.01) % 50;
+    setText("nr-hud-pos", `${state.microscopePosMm >= 0 ? "+" : ""}${state.microscopePosMm.toFixed(2)} mm`);
+    setText("nr-pos-slider-val", `${state.microscopePosMm >= 0 ? "+" : ""}${state.microscopePosMm.toFixed(2)} mm`);
+    setText("nr-hud-main", `${mainMm.toFixed(1)} mm`);
+    setText("nr-hud-vernier", `${vernierDiv} div (0.${vernierDiv < 10 ? "0" : ""}${vernierDiv} mm)`);
+
+    // Control Readouts & Active Badges
+    setText("nr-wl-slider-val", `${Number(state.wavelengthNm).toFixed(1)} nm`);
+    setText("nr-radius-slider-val", `${Number(state.radiusCurvatureM).toFixed(2)} m`);
+    setText("nr-mu-display", state.mediumKey === "mystery" ? "μ = Unknown" : `μ = ${Number(state.mediumIndex).toFixed(3)}`);
+    setText("nr-hud-ring", `Order ${state.ringOrder} • ${state.ringType === "dark" ? "Dark" : "Bright"} Ring`);
+    setText("nr-mode-diagram-badge", state.observationMode === "reflected" ? "Reflected Mode" : "Transmitted Mode");
+
+    const usesHalf =
+      (state.observationMode === "reflected" && state.ringType === "bright") ||
+      (state.observationMode === "transmitted" && state.ringType === "dark");
+    setText("nr-ring-eq-badge", usesHalf ? "Dm² = 4(m - 1/2)λR/μ" : "Dm² = 4mλR/μ");
+    setText(
+      "nr-order-convention-note",
+      state.observationMode === "reflected"
+        ? usesHalf
+          ? "Reflected Bright Rings (m=1,2,...): Dm² = 4(m − 1/2)λR/μ. Central spot (m=0) is dark."
+          : "Reflected Dark Rings (m=1,2,...): Dm² = 4mλR/μ. Central spot (m=0) is dark."
+        : usesHalf
+          ? "Transmitted Dark Rings (m=1,2,...): Dm² = 4(m − 1/2)λR/μ. Bright/dark fringes invert."
+          : "Transmitted Bright Rings (m=1,2,...): Dm² = 4mλR/μ. Central spot (m=0) is bright."
+    );
+
+    setText(
+      "nr-int-formula-badge",
+      state.observationMode === "reflected" ? "I(r) = sin²(πμr² / λR)" : "I(r) = cos²(πμr² / λR)"
+    );
+
+    // Toggle Active Classes
+    document.getElementById("nr-btn-type-dark")?.classList.toggle("active", state.ringType === "dark");
+    document.getElementById("nr-btn-type-bright")?.classList.toggle("active", state.ringType === "bright");
+    document.getElementById("nr-btn-mode-reflected")?.classList.toggle("active", state.observationMode === "reflected");
+    document.getElementById("nr-btn-mode-transmitted")?.classList.toggle("active", state.observationMode === "transmitted");
+    document.getElementById("nr-btn-meas-diameter")?.classList.toggle("active", state.measurementMode === "diameter");
+    document.getElementById("nr-btn-meas-radius")?.classList.toggle("active", state.measurementMode === "radius");
+
+    const btnLamp = document.getElementById("nr-btn-power-lamp");
+    if (btnLamp) {
+      btnLamp.textContent = state.lampOn ? "Light ON" : "Light OFF";
+      btnLamp.classList.toggle("active", state.lampOn);
+    }
+
+    // 9 Results Dashboard Cards
+    if (!m || state.validationError) {
+      ["nr-res-radius", "nr-res-diameter", "nr-res-thickness", "nr-res-intensity"].forEach((id) => setText(id, "Invalid Input"));
+      setText("nr-res-spacing", "Check input bounds");
+    } else if (!state.lampOn) {
+      setText("nr-res-order", String(state.ringOrder));
+      setText("nr-res-type", state.ringType === "dark" ? "Dark Ring" : "Bright Ring");
+      setText("nr-res-radius", `${m.radiusMm.toFixed(3)} mm`);
+      setText("nr-res-diameter", `${m.diameterMm.toFixed(3)} mm`);
+      setText("nr-res-thickness", `${m.thicknessUm.toFixed(3)} µm`);
+      setText("nr-res-wl", `${m.wavelengthNm.toFixed(1)} nm`);
+      setText("nr-res-R", `${m.radiusCurvatureM.toFixed(2)} m`);
+      setText("nr-res-mu", state.mediumKey === "mystery" ? "Unknown" : m.mediumIndex.toFixed(3));
+      setText("nr-res-intensity", "0.000 (Lamp OFF)");
+    } else {
+      setText("nr-res-order", String(m.ringOrder));
+      setText("nr-res-type", m.ringType === "dark" ? "Dark Ring" : "Bright Ring");
+      setText("nr-res-mode-sub", m.observationMode === "reflected" ? "Reflected Light" : "Transmitted Light");
+      setText("nr-res-radius", `${m.radiusMm.toFixed(3)} mm`);
+      setText("nr-res-diameter", `${m.diameterMm.toFixed(3)} mm`);
+      setText("nr-res-meas-focus", state.measurementMode === "radius" ? `Active Focus: Radius r = ${m.radiusMm.toFixed(3)} mm` : `Active Focus: Diameter D = ${m.diameterMm.toFixed(3)} mm`);
+      setText("nr-res-spacing", `ΔD_${m.ringOrder} = D_${m.ringOrder + 1} - D_${m.ringOrder} = ${m.spacingDiameterMm.toFixed(3)} mm`);
+      setText("nr-res-thickness", `${m.thicknessUm.toFixed(3)} µm`);
+      setText("nr-res-wl", `${m.wavelengthNm.toFixed(1)} nm`);
+      setText("nr-res-R", `${m.radiusCurvatureM.toFixed(2)} m`);
+      setText("nr-res-mu", state.mediumKey === "mystery" ? "Unknown" : m.mediumIndex.toFixed(3));
+      setText("nr-res-intensity", `${m.relativeIntensity.toFixed(3)}`);
+    }
+
+    setText("nr-kpi-calc-wl", state.calculatedLambdaNm > 0 ? `Extracted λ: ${state.calculatedLambdaNm.toFixed(1)} nm` : "Extracted λ: —");
+    setText("nr-kpi-calc-mu", state.calculatedMediumIndex > 0 ? `Est. μ: ${state.calculatedMediumIndex.toFixed(3)}` : "Optical Medium");
+    setText("nr-kpi-error", state.calculatedLambdaNm > 0 ? `Rel. Error: ${state.calculatedErrorPct.toFixed(2)}%` : "Slope = 4λR / μ");
+
+    const readout = document.getElementById("nr-caliper-readout");
+    if (readout && state.caliperActive && state.caliperPoints.length === 2 && m) {
+      const [p1, p2] = state.caliperPoints;
+      const distMm = Math.hypot(p2.xMm - p1.xMm, p2.yMm - p1.yMm);
+      readout.innerHTML = `<strong>Measured Caliper Span:</strong> <strong>${distMm.toFixed(3)} mm</strong> (Radius ≈ ${(distMm / 2).toFixed(3)} mm) &bull; Selected Theoretical Ring D_${state.ringOrder} = ${m.diameterMm.toFixed(3)} mm`;
+    }
+
+    updateComparisonToolUI();
   }
 
-  /**
-   * Update Logbook Table in DOM
-   */
+  function updateComparisonToolUI() {
+    const out = document.getElementById("nr-compare-output");
+    if (!out) return;
+    if (state.validationError) {
+      out.innerHTML = `<span style="color:#b91c1c;">Fix validation errors above to compare rings.</span>`;
+      return;
+    }
+
+    const rA = computeRingMetrics({
+      wavelengthNm: state.wavelengthNm,
+      radiusCurvatureM: state.radiusCurvatureM,
+      mediumIndex: state.mediumIndex,
+      ringOrder: state.compareOrderA,
+      ringType: state.ringType,
+      observationMode: state.observationMode
+    });
+    const rB = computeRingMetrics({
+      wavelengthNm: state.wavelengthNm,
+      radiusCurvatureM: state.radiusCurvatureM,
+      mediumIndex: state.mediumIndex,
+      ringOrder: state.compareOrderB,
+      ringType: state.ringType,
+      observationMode: state.observationMode
+    });
+
+    if (!rA.valid || !rB.valid) return;
+    const diffD = Math.abs(rB.diameterMm - rA.diameterMm);
+    const diffR = Math.abs(rB.radiusMm - rA.radiusMm);
+
+    out.innerHTML = `
+      <div><strong>Ring ${rA.ringOrder} (${rA.ringType}):</strong> r = ${rA.radiusMm.toFixed(3)} mm, D = ${rA.diameterMm.toFixed(3)} mm, t = ${rA.thicknessUm.toFixed(3)} µm</div>
+      <div><strong>Ring ${rB.ringOrder} (${rB.ringType}):</strong> r = ${rB.radiusMm.toFixed(3)} mm, D = ${rB.diameterMm.toFixed(3)} mm, t = ${rB.thicknessUm.toFixed(3)} µm</div>
+      <div style="margin-top:4px; color:#5b21b6;"><strong>Difference:</strong> |Δr| = ${diffR.toFixed(3)} mm, |ΔD| = ${diffD.toFixed(3)} mm (ΔD_${rA.ringOrder}→${rA.ringOrder + 1} = ${rA.spacingDiameterMm.toFixed(3)} mm)</div>
+    `;
+  }
+
+  // =========================================================
+  // 6. OBSERVATION TABLE & EXPORTS
+  // =========================================================
   function renderObservationsTable() {
     const tbody = document.getElementById("nr-obs-table-body");
     const emptyState = document.getElementById("nr-obs-empty-state");
-    const countBadge = document.getElementById("nr-obs-count-badge");
-
+    const badge = document.getElementById("nr-obs-count-badge");
     if (!tbody) return;
+
+    if (badge) badge.textContent = `${state.observations.length} Trial${state.observations.length === 1 ? "" : "s"}`;
+    const hdrObs = document.getElementById("nr-header-obs-count");
+    if (hdrObs) hdrObs.textContent = `${state.observations.length} Observation${state.observations.length === 1 ? "" : "s"}`;
 
     if (state.observations.length === 0) {
       tbody.innerHTML = "";
       emptyState?.classList.remove("hidden");
-      if (countBadge) countBadge.textContent = "0 Trials";
       return;
     }
 
     emptyState?.classList.add("hidden");
-    if (countBadge) countBadge.textContent = `${state.observations.length} Trials`;
-
-    tbody.innerHTML = state.observations.map((o, idx) => `
+    tbody.innerHTML = state.observations
+      .map(
+        (o, idx) => `
       <tr>
-        <td>${idx + 1}</td>
-        <td><strong>Ring ${o.order}</strong></td>
-        <td>${o.leftReadingMm.toFixed(2)} mm</td>
-        <td>${o.rightReadingMm.toFixed(2)} mm</td>
-        <td><strong>${o.diameterMm.toFixed(3)} mm</strong></td>
+        <td><strong>#${idx + 1}</strong></td>
+        <td>${o.wavelengthNm.toFixed(1)}</td>
+        <td>${o.mediumIndex.toFixed(3)}</td>
+        <td>${o.ringType === "dark" ? "Dark" : "Bright"} (${o.observationMode === "reflected" ? "Refl" : "Trans"})</td>
+        <td><strong>${o.ringOrder}</strong></td>
+        <td>${o.radiusMm.toFixed(3)}</td>
+        <td><strong>${o.diameterMm.toFixed(3)}</strong></td>
         <td>${o.dSquaredMm2.toFixed(3)}</td>
-        <td>${o.mediumName}</td>
+        <td><button type="button" class="nr-control-btn nr-del-obs-btn" data-del-nr-obs="${idx}">Delete</button></td>
       </tr>
-    `).join("");
+    `
+      )
+      .join("");
   }
 
-  /**
-   * Render Challenges & Missions
-   */
+  function recordCurrentObservation() {
+    if (!state.lampOn) {
+      showToast?.("Turn ON monochromatic illumination before recording an observation.");
+      return;
+    }
+    if (state.validationError || !state.currentMetrics) {
+      showToast?.("Resolve invalid parameter inputs before recording.");
+      return;
+    }
+
+    const m = state.currentMetrics;
+    state.observations.push({
+      wavelengthNm: m.wavelengthNm,
+      radiusCurvatureM: m.radiusCurvatureM,
+      mediumKey: state.mediumKey,
+      mediumName: MEDIUM_PRESETS[state.mediumKey]?.name || `Custom (${m.mediumIndex.toFixed(3)})`,
+      mediumIndex: m.mediumIndex,
+      ringType: m.ringType,
+      observationMode: m.observationMode,
+      ringOrder: m.ringOrder,
+      radiusMm: m.radiusMm,
+      diameterMm: m.diameterMm,
+      dSquaredMm2: m.diameterSqMm2,
+      thicknessUm: m.thicknessUm,
+      timestamp: new Date().toLocaleTimeString()
+    });
+
+    onExperimentRecorded?.("newtons-rings", {
+      trial: state.observations.length,
+      ringOrder: m.ringOrder,
+      diameterMm: m.diameterMm,
+      dSquaredMm2: m.diameterSqMm2,
+      wavelengthNm: m.wavelengthNm,
+      radiusCurvatureM: m.radiusCurvatureM,
+      medium: state.mediumKey
+    });
+
+    const distinctDarkOrders = new Set(state.observations.filter((o) => o.ringType === "dark").map((o) => o.ringOrder));
+    if (distinctDarkOrders.size >= 5 && !state.challenges.alignRing) {
+      completeChallenge("alignRing", "nr.alignRing", 150, "Vernier Alignment Master");
+    }
+
+    showToast?.(`Recorded Order ${m.ringOrder} (${m.ringType}): r = ${m.radiusMm.toFixed(3)} mm, D = ${m.diameterMm.toFixed(3)} mm`);
+    renderAll();
+  }
+
+  function exportLogbookCsv() {
+    if (state.observations.length === 0) {
+      showToast?.("No observations available to export.");
+      return;
+    }
+    const headers = ["Trial", "Wavelength_nm", "Medium_Index", "Ring_Type", "Observation_Mode", "Ring_Order", "Radius_mm", "Diameter_mm", "Diameter_Squared_mm2", "Timestamp"];
+    const rows = state.observations.map((o, idx) => [
+      idx + 1,
+      o.wavelengthNm.toFixed(1),
+      o.mediumIndex.toFixed(3),
+      o.ringType,
+      o.observationMode,
+      o.ringOrder,
+      o.radiusMm.toFixed(4),
+      o.diameterMm.toFixed(4),
+      o.dSquaredMm2.toFixed(4),
+      `"${o.timestamp}"`
+    ]);
+
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const link = document.createElement("a");
+    link.setAttribute("href", encodeURI(csvContent));
+    link.setAttribute("download", `Newtons_Rings_Observations_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
+    showToast?.("Exported Newton's Rings observations to CSV.");
+  }
+
+  function exportLabReportPdf() {
+    if (state.observations.length === 0) {
+      showToast?.("Record at least one observation before exporting PDF.");
+      return;
+    }
+
+    const columns = ["Trial", "λ (nm)", "μ", "Ring Type", "Order", "Radius (mm)", "Diameter (mm)", "D² (mm²)"];
+    const rows = state.observations.map((o, idx) => [
+      `#${idx + 1}`,
+      o.wavelengthNm.toFixed(1),
+      o.mediumIndex.toFixed(3),
+      o.ringType,
+      String(o.ringOrder),
+      o.radiusMm.toFixed(3),
+      o.diameterMm.toFixed(3),
+      o.dSquaredMm2.toFixed(3)
+    ]);
+
+    generateLabReportPdf({
+      labTitle: "Newton's Rings Thin-Film Interference Report",
+      labSubtitle: "Wave Optics, Ring Diameter Law & Lens Curvature Determination",
+      experimentCode: "EXP-12",
+      summaryMetrics: [
+        { label: "Wavelength (λ)", value: `${state.wavelengthNm.toFixed(1)} nm`, color: [109, 40, 217] },
+        { label: "Radius of Curvature (R)", value: `${state.radiusCurvatureM.toFixed(2)} m`, color: [2, 132, 199] },
+        { label: "Medium Index (μ)", value: state.mediumIndex.toFixed(3), color: [16, 185, 129] },
+        { label: "Observations", value: `${state.observations.length}`, color: [217, 119, 6] }
+      ],
+      columns,
+      rows,
+      filename: `Newtons_Rings_Report_${Date.now()}.pdf`,
+      orientation: "landscape"
+    });
+  }
+
+  // =========================================================
+  // 7. EXPERIMENTAL RADIUS CALCULATOR
+  // =========================================================
+  function runRadiusCalculator() {
+    const out = document.getElementById("nr-calc-output");
+    if (!out) return;
+
+    const wl = parseFloat(document.getElementById("nr-calc-wl")?.value);
+    const mu = parseFloat(document.getElementById("nr-calc-mu")?.value);
+    const m = parseInt(document.getElementById("nr-calc-m")?.value, 10);
+    const dm = parseFloat(document.getElementById("nr-calc-dm")?.value);
+    const n = parseInt(document.getElementById("nr-calc-n")?.value, 10);
+    const dn = parseFloat(document.getElementById("nr-calc-dn")?.value);
+
+    const res = calculateRadiusOfCurvatureFromRings({
+      wavelengthNm: wl,
+      mediumIndex: mu,
+      orderM: m,
+      diameterMmM: dm,
+      orderN: n,
+      diameterMmN: dn
+    });
+
+    if (!res.valid) {
+      out.innerHTML = `<span style="color:#b91c1c; font-weight:700;">Validation Error:</span> ${res.error}`;
+      return;
+    }
+
+    out.innerHTML = `
+      <div><strong>Formula:</strong> R = μ(D<sub>m</sub>² − D<sub>n</sub>²) / [4λ(m − n)]</div>
+      <div><strong>Step 1 (Numerator):</strong> μ(D<sub>${m}</sub>² − D<sub>${n}</sub>²) = ${mu.toFixed(3)} × (${dm.toFixed(3)}² − ${dn.toFixed(3)}²) × 10⁻⁶ = ${res.steps.numeratorM2.toExponential(4)} m²</div>
+      <div><strong>Step 2 (Denominator):</strong> 4λ(m − n) = 4 × ${wl.toFixed(1)} × 10⁻⁹ × (${m} − ${n}) = ${res.steps.denominatorM.toExponential(4)} m</div>
+      <div style="margin-top:4px; color:#5b21b6; font-size:13.5px;"><strong>Result:</strong> <strong>R = ${res.radiusM.toFixed(4)} m</strong> (${res.radiusCm.toFixed(2)} cm)</div>
+    `;
+  }
+
+  function fillCalculatorFromDarkObservations() {
+    const darkObs = state.observations.filter((o) => o.ringType === "dark");
+    let first, second;
+    if (darkObs.length >= 2) {
+      const sorted = [...darkObs].sort((a, b) => a.ringOrder - b.ringOrder);
+      first = sorted[0];
+      second = sorted[sorted.length - 1];
+      if (first.ringOrder === second.ringOrder) {
+        showToast?.("Need two different dark-ring orders to compute R.");
+        return;
+      }
+    } else {
+      // Fallback: fill using two distinct theoretical dark-ring orders at current setup
+      const r5 = computeRingMetrics({ wavelengthNm: state.wavelengthNm, radiusCurvatureM: state.radiusCurvatureM, mediumIndex: state.mediumIndex, ringOrder: 5, ringType: "dark", observationMode: state.observationMode });
+      const r10 = computeRingMetrics({ wavelengthNm: state.wavelengthNm, radiusCurvatureM: state.radiusCurvatureM, mediumIndex: state.mediumIndex, ringOrder: 10, ringType: "dark", observationMode: state.observationMode });
+      first = { ringOrder: 5, diameterMm: r5.diameterMm, wavelengthNm: state.wavelengthNm, mediumIndex: state.mediumIndex };
+      second = { ringOrder: 10, diameterMm: r10.diameterMm, wavelengthNm: state.wavelengthNm, mediumIndex: state.mediumIndex };
+    }
+
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal("nr-calc-wl", second.wavelengthNm.toFixed(1));
+    setVal("nr-calc-mu", second.mediumIndex.toFixed(3));
+    setVal("nr-calc-m", second.ringOrder);
+    setVal("nr-calc-dm", second.diameterMm.toFixed(3));
+    setVal("nr-calc-n", first.ringOrder);
+    setVal("nr-calc-dn", first.diameterMm.toFixed(3));
+    runRadiusCalculator();
+  }
+
+  // =========================================================
+  // 8. CHALLENGES & RESET
+  // =========================================================
   function renderChallenges() {
     const list = document.getElementById("nr-missions-list");
     if (!list) return;
-
     const missions = [
-      {
-        id: "alignRing",
-        title: "Micrometer Vernier Alignment",
-        desc: "Record 5 distinct dark-ring orders with the reticle aligned.",
-        completed: state.challenges.alignRing,
-        reward: "+150 XP"
-      },
-      {
-        id: "extractLambda",
-        title: "Wavelength Determination",
-        desc: "Log 4+ ring diameters and achieve < 2.0% relative error in calculated wavelength.",
-        completed: state.challenges.extractLambda,
-        reward: "+200 XP"
-      },
-      {
-        id: "mysteryMedium",
-        title: "Mystery Film Refractometry",
-        desc: "Calculate the refractive index of the unknown specimen liquid film within ±0.03.",
-        completed: state.challenges.mysteryMedium,
-        reward: "+250 XP"
-      }
+      { id: "alignRing", title: "Dark Ring Measurement Sweep", desc: "Record 5 distinct dark-ring orders into the logbook.", completed: state.challenges.alignRing, reward: "+150 XP" },
+      { id: "extractLambda", title: "Wavelength Regression", desc: "Log 4+ dark ring orders to verify linear regression within 2% error.", completed: state.challenges.extractLambda, reward: "+200 XP" },
+      { id: "mysteryMedium", title: "Mystery Film Refractometry", desc: "Measure 3+ dark rings under Mystery Liquid to extract refractive index μ.", completed: state.challenges.mysteryMedium, reward: "+250 XP" }
     ];
-
-    list.innerHTML = missions.map(m => `
-      <div class="nr-mission-item ${m.completed ? 'completed' : ''}">
+    list.innerHTML = missions
+      .map(
+        (m) => `
+      <div class="nr-mission-item ${m.completed ? "completed" : ""}">
         <div class="nr-mission-body">
-          <strong>${m.completed ? '✓ ' : ''}${m.title}</strong>
+          <strong>${m.completed ? "✓ " : ""}${m.title}</strong>
           <p>${m.desc}</p>
         </div>
         <span class="nr-mission-reward">${m.reward}</span>
       </div>
-    `).join("");
-  }
-
-  function awardXp(amount, reason) {
-    if (typeof onXpAwarded === "function") {
-      onXpAwarded(amount, reason);
-    }
+    `
+      )
+      .join("");
   }
 
   function completeChallenge(key, challengeId, xp, name, badgeId, badgeTitle) {
     if (state.challenges[key]) return;
     state.challenges[key] = true;
     renderChallenges();
-
     if (typeof onChallengeCompleted === "function") {
       onChallengeCompleted({ challengeId, xp, name, badgeId, badgeTitle, title: name });
     } else {
-      awardXp(xp, name);
+      onXpAwarded?.(xp, name);
+      if (badgeId) unlockBadge?.(badgeId, badgeTitle || name);
     }
     showToast?.(`Challenge complete: ${name} (+${xp} XP)`);
   }
 
-  /**
-   * Record Observation Handler
-   */
-  function recordCurrentObservation() {
-    const nearest = getNearestRingUnderCrosshair();
-    if (!state.lampOn) {
-      showToast?.("Turn on the monochromatic source before recording a ring.");
-      return;
-    }
-    if (!nearest.isAligned) {
-      showToast?.("Align the microscope reticle with a dark ring before recording.");
-      return;
-    }
-    const currentOrder = nearest.order;
-
-    // Use theoretical matching readings for accuracy with minor simulated human parallax noise (+/- 0.015 mm)
-    const trueRadius = getDarkRingRadiusMm(currentOrder);
-    const noiseL = (Math.random() - 0.5) * 0.02;
-    const noiseR = (Math.random() - 0.5) * 0.02;
-
-    const leftVal = -(trueRadius + noiseL);
-    const rightVal = (trueRadius + noiseR);
-    const dVal = rightVal - leftVal;
-    const dSqVal = dVal * dVal;
-
-    state.observations.push({
-      order: currentOrder,
-      leftReadingMm: leftVal,
-      rightReadingMm: rightVal,
-      diameterMm: dVal,
-      dSquaredMm2: dSqVal,
-      mediumName: MEDIUM_PRESETS[state.mediumKey].name,
-      mediumKey: state.mediumKey,
-      mediumIndex: state.mediumIndex,
-      wavelengthNm: state.wavelengthNm,
-      lensRadiusCm: state.lensRadiusCm,
-      timestamp: new Date().toLocaleTimeString()
-    });
-
-    awardXp(30, `Newton's Ring ${currentOrder} Recorded`);
-    showToast?.(`Recorded Ring ${currentOrder}: Diameter = ${dVal.toFixed(3)} mm`);
-    onExperimentRecorded?.("newtons-rings", {
-      trial: state.observations.length,
-      ringOrder: currentOrder,
-      diameterMm: dVal,
-      dSquaredMm2: dSqVal,
-      wavelengthNm: state.wavelengthNm,
-      lensRadiusCm: state.lensRadiusCm,
-      medium: state.mediumKey
-    });
-
-    const distinctOrders = new Set(state.observations.map(o => o.order));
-    if (distinctOrders.size >= 5 && !state.challenges.alignRing) {
-      completeChallenge("alignRing", "nr.alignRing", 150, "Vernier Alignment Master");
-    }
-
-    renderObservationsTable();
-    renderGraphCanvas();
-    updateTelemetryUI();
+  function populateComparisonDropdowns() {
+    const selA = document.getElementById("nr-compare-a");
+    const selB = document.getElementById("nr-compare-b");
+    if (!selA || !selB) return;
+    const opts = Array.from({ length: LIMITS.maxOrder }, (_, i) => `<option value="${i + 1}">Order ${i + 1}</option>`).join("");
+    selA.innerHTML = opts;
+    selB.innerHTML = opts;
+    selA.value = String(state.compareOrderA);
+    selB.value = String(state.compareOrderB);
   }
 
-  /**
-   * PDF Export Handler
-   */
-  function exportLabReportPdf() {
-    if (state.observations.length === 0) {
-      showToast?.("Please record at least one observation before exporting PDF.");
-      return;
-    }
+  function resetExperiment() {
+    state.simStatus = "running";
+    state.lampOn = true;
+    state.sourceKey = "sodium-yellow";
+    state.wavelengthNm = 589.0;
+    state.radiusCurvatureM = 1.0;
+    state.ringOrder = 5;
+    state.ringType = "dark";
+    state.mediumKey = "air";
+    state.mediumIndex = 1.0;
+    state.observationMode = "reflected";
+    state.measurementMode = "diameter";
+    state.microscopePosMm = 0.0;
+    state.zoomPreset = "1x";
+    state.fovRadiusMm = 4.5;
+    state.caliperActive = false;
+    state.caliperPoints = [];
+    state.compareOrderA = 5;
+    state.compareOrderB = 10;
 
-    const tableHeaders = ["Trial #", "Ring Order (n)", "Left Reading xL (mm)", "Right Reading xR (mm)", "Diameter Dn (mm)", "Dn² (mm²)", "Film Medium"];
-    const tableRows = state.observations.map((o, idx) => [
-      String(idx + 1),
-      `Ring ${o.order}`,
-      `${o.leftReadingMm.toFixed(2)} mm`,
-      `${o.rightReadingMm.toFixed(2)} mm`,
-      `${o.diameterMm.toFixed(3)} mm`,
-      o.dSquaredMm2.toFixed(3),
-      o.mediumName
-    ]);
+    // Sync inputs
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal("nr-wl-slider", "589");
+    setVal("nr-wl-input", "589");
+    setVal("nr-radius-slider", "1.0");
+    setVal("nr-radius-input", "1.00");
+    setVal("nr-order-select", "5");
+    setVal("nr-medium-select", "air");
+    setVal("nr-mu-input", "1.000");
+    setVal("nr-pos-slider", "0");
 
-    generateLabReportPdf({
-      labTitle: "Determination of Wavelength of Light & Lens Curvature via Newton's Rings",
-      labSubtitle: "Wave Optics Interference Fringes of Equal Thickness in Thin Films",
-      experimentCode: "EXP-09-NEWTONS-RINGS",
-      experimentId: "newtons-rings",
-      stats: [
-        { label: "Nominal Wavelength (λ)", value: `${state.wavelengthNm.toFixed(1)} nm` },
-        { label: "Lens Curvature Radius (R)", value: `${(state.lensRadiusCm / 100).toFixed(2)} m` },
-        { label: "Extracted Wavelength", value: state.calculatedLambdaNm > 0 ? `${state.calculatedLambdaNm.toFixed(1)} nm` : "Pending" },
-        { label: "Mean Relative Error", value: state.calculatedLambdaNm > 0 ? `${state.calculatedErrorPct.toFixed(2)}%` : "0.00%" }
-      ],
-      tableHeaders,
-      tableRows,
-      conclusions: [
-        "Concentric circular interference fringes (Newton's Rings) of equal thickness were observed with a strictly dark central spot due to the pi phase shift upon reflection.",
-        "The diameters of dark rings were verified to scale proportionally with the square root of natural numbers: Dn ~ sqrt(n).",
-        `From linear regression of Dn² versus n, the wavelength of monochromatic light was extracted as λ = ${state.calculatedLambdaNm > 0 ? state.calculatedLambdaNm.toFixed(1) : state.wavelengthNm.toFixed(1)} nm with high precision.`,
-        "The traveling microscope micrometer assembly enabled sub-millimeter horizontal diameter determinations without physical disturbance to the optical film."
-      ]
+    document.querySelectorAll(".nr-spectral-chip").forEach((c) => {
+      c.classList.toggle("active", c.getAttribute("data-source") === "sodium-yellow");
     });
-  }
+    document.querySelectorAll(".nr-zoom-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-zoom") === "1x");
+    });
 
-  /**
-   * CSV Export Handler
-   */
-  function exportLogbookCsv() {
-    if (state.observations.length === 0) {
-      showToast?.("No observations available to export.");
-      return;
+    const calBtn = document.getElementById("nr-btn-caliper-toggle");
+    if (calBtn) {
+      calBtn.textContent = "2-Pt Caliper: OFF";
+      calBtn.classList.remove("active");
+    }
+    const calReadout = document.getElementById("nr-caliper-readout");
+    if (calReadout) {
+      calReadout.innerHTML = "<strong>Ring Selector / Caliper:</strong> Click any ring on the interference pattern to inspect or enable <strong>2-Pt Caliper</strong> to measure directly across a ring.";
     }
 
-    const headers = ["Trial", "Ring_Order", "Left_Reading_mm", "Right_Reading_mm", "Diameter_mm", "Diameter_Squared_mm2", "Medium", "Timestamp"];
-    const rows = state.observations.map((o, idx) => [
-      idx + 1,
-      o.order,
-      o.leftReadingMm.toFixed(3),
-      o.rightReadingMm.toFixed(3),
-      o.diameterMm.toFixed(3),
-      o.dSquaredMm2.toFixed(3),
-      `"${o.mediumName}"`,
-      `"${o.timestamp}"`
-    ]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Newtons_Rings_Logbook_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
+    recomputePhysics();
+    renderAll();
+    showToast?.("Newton's Rings reset to default Sodium Lamp (589 nm), R = 1.00 m, Air.");
   }
 
-  /**
-   * Bind DOM Events
-   */
+  // =========================================================
+  // 9. EVENT BINDINGS
+  // =========================================================
   function bindEvents() {
-    // Spectral chips
-    const spectralChips = document.querySelectorAll(".nr-spectral-chip");
-    spectralChips.forEach(chip => {
+    if (eventsBound) return;
+    eventsBound = true;
+
+    // Header Actions
+    document.getElementById("nr-btn-start")?.addEventListener("click", () => {
+      state.simStatus = "running";
+      state.lampOn = true;
+      renderAll();
+    });
+
+    document.getElementById("nr-btn-pause")?.addEventListener("click", () => {
+      state.simStatus = state.simStatus === "paused" ? "running" : "paused";
+      renderAll();
+    });
+
+    document.getElementById("nr-btn-reset")?.addEventListener("click", resetExperiment);
+    document.getElementById("nr-btn-help")?.addEventListener("click", () => {
+      document.getElementById("btn-open-help")?.click();
+    });
+
+    document.getElementById("nr-btn-power-lamp")?.addEventListener("click", () => {
+      state.lampOn = !state.lampOn;
+      renderAll();
+    });
+
+    // Spectral Chips & Custom Wavelength Slider + Input
+    const wlSlider = document.getElementById("nr-wl-slider");
+    const wlInput = document.getElementById("nr-wl-input");
+
+    document.querySelectorAll(".nr-spectral-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
-        const id = chip.getAttribute("data-source");
-        if (SPECTRAL_SOURCES[id]) {
-          state.sourceKey = id;
-          state.wavelengthNm = SPECTRAL_SOURCES[id].wavelengthNm;
-          spectralChips.forEach(c => c.classList.remove("active"));
-          chip.classList.add("active");
-          const customSlider = document.getElementById("nr-wl-slider");
-          const customVal = document.getElementById("nr-wl-slider-val");
-          if (customSlider) customSlider.value = state.wavelengthNm;
-          if (customVal) customVal.textContent = `${state.wavelengthNm.toFixed(1)} nm`;
-          renderAll();
+        const srcId = chip.getAttribute("data-source");
+        document.querySelectorAll(".nr-spectral-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        if (srcId && SPECTRAL_SOURCES[srcId]) {
+          state.sourceKey = srcId;
+          state.wavelengthNm = SPECTRAL_SOURCES[srcId].wavelengthNm;
+          if (wlSlider) wlSlider.value = String(state.wavelengthNm);
+          if (wlInput) wlInput.value = String(state.wavelengthNm);
+        } else {
+          state.sourceKey = "custom";
         }
+        renderAll();
       });
     });
 
-    // Custom Wavelength Slider
-    const wlSlider = document.getElementById("nr-wl-slider");
-    const wlSliderVal = document.getElementById("nr-wl-slider-val");
-    wlSlider?.addEventListener("input", (e) => {
-      const val = parseFloat(e.target.value);
-      state.wavelengthNm = val;
+    const handleWavelengthChange = (raw) => {
+      state.wavelengthNm = raw;
       state.sourceKey = "custom";
-      spectralChips.forEach(chip => chip.classList.remove("active"));
-      if (wlSliderVal) wlSliderVal.textContent = `${val.toFixed(1)} nm`;
+      document.querySelectorAll(".nr-spectral-chip").forEach((c) => {
+        c.classList.toggle("active", c.getAttribute("data-source") === "custom");
+      });
+      if (wlSlider && Number(raw) >= 400 && Number(raw) <= 700) wlSlider.value = String(raw);
+      if (wlInput && wlInput.value !== String(raw)) wlInput.value = String(raw);
+      renderAll();
+    };
+    wlSlider?.addEventListener("input", (e) => handleWavelengthChange(parseFloat(e.target.value)));
+    wlInput?.addEventListener("input", (e) => handleWavelengthChange(parseFloat(e.target.value)));
+
+    // Radius of Curvature (m) Slider + Numeric Input
+    const radSlider = document.getElementById("nr-radius-slider");
+    const radInput = document.getElementById("nr-radius-input");
+    const handleRadiusChange = (raw) => {
+      state.radiusCurvatureM = raw;
+      if (radSlider && Number(raw) >= 0.5 && Number(raw) <= 5.0) radSlider.value = String(raw);
+      if (radInput && radInput.value !== String(raw)) radInput.value = String(raw);
+      renderAll();
+    };
+    radSlider?.addEventListener("input", (e) => handleRadiusChange(parseFloat(e.target.value)));
+    radInput?.addEventListener("input", (e) => handleRadiusChange(parseFloat(e.target.value)));
+
+    // Ring Order & Ring Type
+    document.getElementById("nr-order-select")?.addEventListener("change", (e) => {
+      state.ringOrder = parseInt(e.target.value, 10) || 5;
+      renderAll();
+    });
+    document.getElementById("nr-btn-type-dark")?.addEventListener("click", () => {
+      state.ringType = "dark";
+      renderAll();
+    });
+    document.getElementById("nr-btn-type-bright")?.addEventListener("click", () => {
+      state.ringType = "bright";
       renderAll();
     });
 
-    // Lens Radius Slider
-    const radiusSlider = document.getElementById("nr-radius-slider");
-    const radiusSliderVal = document.getElementById("nr-radius-slider-val");
-    radiusSlider?.addEventListener("input", (e) => {
-      const val = parseFloat(e.target.value);
-      state.lensRadiusCm = val;
-      if (radiusSliderVal) radiusSliderVal.textContent = `${val.toFixed(0)} cm (${(val / 100).toFixed(2)} m)`;
+    // Film Medium & Refractive Index
+    const medSel = document.getElementById("nr-medium-select");
+    const muInput = document.getElementById("nr-mu-input");
+    medSel?.addEventListener("change", (e) => {
+      const k = e.target.value;
+      state.mediumKey = k;
+      if (MEDIUM_PRESETS[k]) {
+        state.mediumIndex = MEDIUM_PRESETS[k].mu;
+        if (muInput) muInput.value = state.mediumIndex.toFixed(3);
+      }
+      renderAll();
+    });
+    muInput?.addEventListener("input", (e) => {
+      state.mediumKey = "custom";
+      if (medSel) medSel.value = "custom";
+      state.mediumIndex = parseFloat(e.target.value);
       renderAll();
     });
 
-    // Medium Selector
-    const mediumSelect = document.getElementById("nr-medium-select");
-    mediumSelect?.addEventListener("change", (e) => {
-      const key = e.target.value;
-      if (MEDIUM_PRESETS[key]) {
-        state.mediumKey = key;
-        state.mediumIndex = MEDIUM_PRESETS[key].mu;
+    // Observation Mode & Measurement Mode
+    document.getElementById("nr-btn-mode-reflected")?.addEventListener("click", () => {
+      state.observationMode = "reflected";
+      renderAll();
+    });
+    document.getElementById("nr-btn-mode-transmitted")?.addEventListener("click", () => {
+      state.observationMode = "transmitted";
+      renderAll();
+    });
+    document.getElementById("nr-btn-meas-diameter")?.addEventListener("click", () => {
+      state.measurementMode = "diameter";
+      renderAll();
+    });
+    document.getElementById("nr-btn-meas-radius")?.addEventListener("click", () => {
+      state.measurementMode = "radius";
+      renderAll();
+    });
+
+    // Microscope Stepper Controls & Quick Snap
+    const posSlider = document.getElementById("nr-pos-slider");
+    posSlider?.addEventListener("input", (e) => {
+      state.microscopePosMm = parseFloat(e.target.value) || 0;
+      renderAll();
+    });
+    const moveMicro = (delta) => {
+      state.microscopePosMm = Math.max(-15, Math.min(15, Number((state.microscopePosMm + delta).toFixed(3))));
+      if (posSlider) posSlider.value = String(state.microscopePosMm);
+      renderAll();
+    };
+    document.getElementById("nr-btn-step-dec-big")?.addEventListener("click", () => moveMicro(-1.0));
+    document.getElementById("nr-btn-step-dec-med")?.addEventListener("click", () => moveMicro(-0.1));
+    document.getElementById("nr-btn-step-dec-fine")?.addEventListener("click", () => moveMicro(-0.01));
+    document.getElementById("nr-btn-step-inc-fine")?.addEventListener("click", () => moveMicro(0.01));
+    document.getElementById("nr-btn-step-inc-med")?.addEventListener("click", () => moveMicro(0.1));
+    document.getElementById("nr-btn-step-inc-big")?.addEventListener("click", () => moveMicro(1.0));
+    document.getElementById("nr-btn-zero")?.addEventListener("click", () => {
+      state.microscopePosMm = 0;
+      if (posSlider) posSlider.value = "0";
+      renderAll();
+    });
+
+    const setZoomPreset = (preset) => {
+      const map = { "2x": 2.25, "1x": 4.5, "0.5x": 9.0 };
+      state.zoomPreset = map[preset] ? preset : "1x";
+      state.fovRadiusMm = map[state.zoomPreset];
+      document.querySelectorAll(".nr-zoom-btn").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-zoom") === state.zoomPreset);
+      });
+    };
+
+    document.querySelectorAll(".nr-zoom-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setZoomPreset(btn.getAttribute("data-zoom"));
+        renderRingsCanvas();
+        renderIntensityCanvas();
+      });
+    });
+
+    const snapOrder = (order, side = "right") => {
+      const met = computeRingMetrics({
+        wavelengthNm: state.wavelengthNm,
+        radiusCurvatureM: state.radiusCurvatureM,
+        mediumIndex: state.mediumIndex,
+        ringOrder: order,
+        ringType: state.ringType,
+        observationMode: state.observationMode
+      });
+      if (!met.valid) return;
+      state.ringOrder = order;
+      const ordSel = document.getElementById("nr-order-select");
+      if (ordSel) ordSel.value = String(order);
+      if (met.radiusMm > state.fovRadiusMm * 0.96) {
+        setZoomPreset(met.radiusMm <= 4.5 ? "1x" : "0.5x");
+      }
+      state.microscopePosMm = side === "left" ? -met.radiusMm : met.radiusMm;
+      if (posSlider) posSlider.value = String(state.microscopePosMm);
+      renderAll();
+    };
+    document.getElementById("nr-btn-snap-selected")?.addEventListener("click", () => snapOrder(state.ringOrder, "right"));
+    document.getElementById("nr-btn-snap-l5")?.addEventListener("click", () => snapOrder(5, "left"));
+    document.getElementById("nr-btn-snap-r5")?.addEventListener("click", () => snapOrder(5, "right"));
+    document.getElementById("nr-btn-snap-l10")?.addEventListener("click", () => snapOrder(10, "left"));
+    document.getElementById("nr-btn-snap-r10")?.addEventListener("click", () => snapOrder(10, "right"));
+
+    // Interactive Rings Canvas Click (Ring Selection OR 2-Point Caliper)
+    document.getElementById("nr-btn-caliper-toggle")?.addEventListener("click", (e) => {
+      state.caliperActive = !state.caliperActive;
+      state.caliperPoints = [];
+      e.currentTarget.textContent = state.caliperActive ? "2-Pt Caliper: ON" : "2-Pt Caliper: OFF";
+      e.currentTarget.classList.toggle("active", state.caliperActive);
+      const readout = document.getElementById("nr-caliper-readout");
+      if (readout) {
+        readout.innerHTML = state.caliperActive
+          ? "<strong>2-Pt Caliper Active:</strong> Click Point 1 on one side of a ring, then Point 2 across the ring."
+          : "<strong>Ring Selector Active:</strong> Click any fringe to select its nearest order.";
+      }
+      renderRingsCanvas();
+    });
+
+    ringsCanvas?.addEventListener("click", (e) => {
+      if (!state.lampOn || state.validationError) return;
+      const rect = ringsCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const px = ((e.clientX - rect.left) * RINGS_SIZE) / rect.width;
+      const py = ((e.clientY - rect.top) * RINGS_SIZE) / rect.height;
+      const cx = RINGS_SIZE / 2;
+      const cy = RINGS_SIZE / 2;
+      const maxPxR = RINGS_SIZE / 2 - 10;
+      const pxPerMm = maxPxR / state.fovRadiusMm;
+      const xMm = (px - cx) / pxPerMm;
+      const yMm = (py - cy) / pxPerMm;
+
+      if (state.caliperActive) {
+        if (state.caliperPoints.length >= 2) state.caliperPoints = [];
+        state.caliperPoints.push({ px, py, xMm, yMm });
+        const readout = document.getElementById("nr-caliper-readout");
+        if (state.caliperPoints.length === 1 && readout) {
+          readout.innerHTML = `<strong>P1 Set:</strong> (${xMm.toFixed(2)} mm, ${yMm.toFixed(2)} mm) — Click Point 2 across the ring.`;
+        } else if (state.caliperPoints.length === 2 && readout) {
+          const [p1, p2] = state.caliperPoints;
+          const distMm = Math.hypot(p2.xMm - p1.xMm, p2.yMm - p1.yMm);
+          readout.innerHTML = `<strong>Measured Caliper Span:</strong> <strong>${distMm.toFixed(3)} mm</strong> (Radius ≈ ${(distMm / 2).toFixed(3)} mm) &bull; Selected Theoretical Ring D_${state.ringOrder} = ${state.currentMetrics?.diameterMm.toFixed(3)} mm`;
+        }
+        renderRingsCanvas();
+        return;
+      }
+
+      // Snap to nearest ring order 1..20 matching clicked radial distance
+      const clickRMm = Math.hypot(xMm, yMm);
+      let bestOrder = state.ringOrder;
+      let bestDiff = Infinity;
+      for (let m = 1; m <= LIMITS.maxOrder; m++) {
+        const met = computeRingMetrics({
+          wavelengthNm: state.wavelengthNm,
+          radiusCurvatureM: state.radiusCurvatureM,
+          mediumIndex: state.mediumIndex,
+          ringOrder: m,
+          ringType: state.ringType,
+          observationMode: state.observationMode
+        });
+        if (met.valid) {
+          const d = Math.abs(met.radiusMm - clickRMm);
+          if (d < bestDiff) {
+            bestDiff = d;
+            bestOrder = m;
+          }
+        }
+      }
+      snapOrder(bestOrder, xMm < 0 ? "left" : "right");
+      const readout = document.getElementById("nr-caliper-readout");
+      if (readout && state.currentMetrics) {
+        readout.innerHTML = `<strong>Selected Order ${bestOrder} (${state.ringType}):</strong> r = ${state.currentMetrics.radiusMm.toFixed(3)} mm, D = ${state.currentMetrics.diameterMm.toFixed(3)} mm, Film t = ${state.currentMetrics.thicknessUm.toFixed(3)} µm`;
+      }
+    });
+
+    // Comparison Selectors
+    document.getElementById("nr-compare-a")?.addEventListener("change", (e) => {
+      state.compareOrderA = parseInt(e.target.value, 10) || 5;
+      updateComparisonToolUI();
+    });
+    document.getElementById("nr-compare-b")?.addEventListener("change", (e) => {
+      state.compareOrderB = parseInt(e.target.value, 10) || 10;
+      updateComparisonToolUI();
+    });
+
+    // Radius Calculator
+    document.getElementById("nr-btn-calc-run")?.addEventListener("click", runRadiusCalculator);
+    document.getElementById("nr-btn-calc-fill")?.addEventListener("click", fillCalculatorFromDarkObservations);
+
+    // Observations Logbook Buttons + Delete Delegation
+    document.getElementById("nr-btn-record")?.addEventListener("click", recordCurrentObservation);
+    document.getElementById("nr-btn-record-table")?.addEventListener("click", recordCurrentObservation);
+    document.getElementById("nr-btn-export-csv")?.addEventListener("click", exportLogbookCsv);
+    document.getElementById("nr-btn-export-pdf")?.addEventListener("click", exportLabReportPdf);
+    document.getElementById("nr-btn-clear-obs")?.addEventListener("click", () => {
+      if (state.observations.length === 0) {
+        showToast?.("No observations to clear.");
+        return;
+      }
+      if (window.confirm("Clear all recorded Newton's Rings observations?")) {
+        state.observations = [];
+        renderAll();
+        showToast?.("Observation logbook cleared.");
+      }
+    });
+
+    document.getElementById("nr-obs-table-body")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del-nr-obs]");
+      if (!btn) return;
+      const idx = parseInt(btn.getAttribute("data-del-nr-obs"), 10);
+      if (!isNaN(idx) && idx >= 0 && idx < state.observations.length) {
+        state.observations.splice(idx, 1);
         renderAll();
       }
     });
-
-    // Traveling Microscope Slider
-    const posSlider = document.getElementById("nr-pos-slider");
-    posSlider?.addEventListener("input", (e) => {
-      state.microscopePosMm = parseFloat(e.target.value);
-      renderAll();
-    });
-
-    // Stepper Buttons
-    const btnDecBig = document.getElementById("nr-btn-step-dec-big");
-    const btnDecMed = document.getElementById("nr-btn-step-dec-med");
-    const btnDecFine = document.getElementById("nr-btn-step-dec-fine");
-    const btnIncFine = document.getElementById("nr-btn-step-inc-fine");
-    const btnIncMed = document.getElementById("nr-btn-step-inc-med");
-    const btnIncBig = document.getElementById("nr-btn-step-inc-big");
-    const btnZero = document.getElementById("nr-btn-zero");
-
-    btnDecBig?.addEventListener("click", () => moveMicroscope(-1.0));
-    btnDecMed?.addEventListener("click", () => moveMicroscope(-0.1));
-    btnDecFine?.addEventListener("click", () => moveMicroscope(-0.01));
-    btnIncFine?.addEventListener("click", () => moveMicroscope(0.01));
-    btnIncMed?.addEventListener("click", () => moveMicroscope(0.1));
-    btnIncBig?.addEventListener("click", () => moveMicroscope(1.0));
-    btnZero?.addEventListener("click", () => {
-      state.microscopePosMm = 0.00;
-      if (posSlider) posSlider.value = 0;
-      renderAll();
-    });
-
-    // Quick snap alignment buttons
-    const btnSnapL5 = document.getElementById("nr-btn-snap-l5");
-    const btnSnapL10 = document.getElementById("nr-btn-snap-l10");
-    const btnSnapR5 = document.getElementById("nr-btn-snap-r5");
-    const btnSnapR10 = document.getElementById("nr-btn-snap-r10");
-
-    btnSnapL5?.addEventListener("click", () => snapToRing(5, "left"));
-    btnSnapL10?.addEventListener("click", () => snapToRing(10, "left"));
-    btnSnapR5?.addEventListener("click", () => snapToRing(5, "right"));
-    btnSnapR10?.addEventListener("click", () => snapToRing(10, "right"));
-
-    // Lamp switch
-    const btnLamp = document.getElementById("nr-btn-power-lamp");
-    const ledLamp = document.getElementById("nr-led-lamp");
-    btnLamp?.addEventListener("click", () => {
-      state.lampOn = !state.lampOn;
-      btnLamp.textContent = state.lampOn ? "Light ON" : "Light OFF";
-      btnLamp.classList.toggle("active", state.lampOn);
-      ledLamp?.classList.toggle("active", state.lampOn);
-      renderAll();
-    });
-
-    // Record, Export, Clear
-    document.getElementById("nr-btn-record")?.addEventListener("click", recordCurrentObservation);
-    document.getElementById("nr-btn-export-pdf")?.addEventListener("click", exportLabReportPdf);
-    document.getElementById("nr-btn-export-csv")?.addEventListener("click", exportLogbookCsv);
-    document.getElementById("nr-btn-clear-obs")?.addEventListener("click", () => {
-      if (confirm("Clear all recorded Newton's Rings observations?")) {
-        state.observations = [];
-        state.calculatedLambdaNm = 0;
-        state.calculatedErrorPct = 0;
-        state.calculatedMediumIndex = 0;
-        renderObservationsTable();
-        renderGraphCanvas();
-        updateTelemetryUI();
-        showToast?.("Logbook cleared.");
-      }
-    });
-  }
-
-  function moveMicroscope(deltaMm) {
-    state.microscopePosMm = Math.max(-15.0, Math.min(15.0, state.microscopePosMm + deltaMm));
-    const posSlider = document.getElementById("nr-pos-slider");
-    if (posSlider) posSlider.value = state.microscopePosMm;
-    renderAll();
-  }
-
-  function snapToRing(order, side = "left") {
-    const rMm = getDarkRingRadiusMm(order);
-    state.microscopePosMm = side === "left" ? -rMm : rMm;
-    const posSlider = document.getElementById("nr-pos-slider");
-    if (posSlider) posSlider.value = state.microscopePosMm;
-    showToast?.(`Microscope aligned to Ring ${order} (${side})`);
-    renderAll();
   }
 
   function renderAll() {
-    if (ringsCanvas && ringsCanvas.parentElement) {
-      const parentW = ringsCanvas.parentElement.clientWidth;
-      const curW = ringsCanvas.width / (window.devicePixelRatio || 1);
-      if (parentW > 0 && Math.abs(parentW - curW) > 5) {
-        resizeCanvases();
-        return;
-      }
-    }
+    recomputePhysics();
     renderRingsCanvas();
     renderBenchCanvas();
+    renderIntensityCanvas();
     renderGraphCanvas();
+    renderObservationsTable();
     updateTelemetryUI();
   }
-
-  function resizeCanvases() {
-    if (ringsCanvas && ringsCanvas.parentElement) {
-      const rect = ringsCanvas.parentElement.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      const targetW = rect.width > 0 ? rect.width : 480;
-      ringsCanvas.width = targetW * dpr;
-      ringsCanvas.height = targetW * dpr;
-      ringsCtx.setTransform(1, 0, 0, 1, 0, 0);
-      ringsCtx.scale(dpr, dpr);
-    }
-    if (benchCanvas) {
-      const rect = benchCanvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      const targetW = rect.width > 0 ? rect.width : 500;
-      benchCanvas.width = targetW * dpr;
-      benchCanvas.height = 180 * dpr;
-      benchCtx.setTransform(1, 0, 0, 1, 0, 0);
-      benchCtx.scale(dpr, dpr);
-    }
-    if (graphCanvas) {
-      const rect = graphCanvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      const targetW = rect.width > 0 ? rect.width : 500;
-      graphCanvas.width = targetW * dpr;
-      graphCanvas.height = 320 * dpr;
-      graphCtx.setTransform(1, 0, 0, 1, 0, 0);
-      graphCtx.scale(dpr, dpr);
-    }
-    renderRingsCanvas();
-    renderBenchCanvas();
-    renderGraphCanvas();
-    updateTelemetryUI();
-  }
-
-  let isInitialized = false;
 
   function init() {
     if (isInitialized) {
@@ -1118,24 +1601,17 @@ export function createNewtonsRingsExperiment(callbacks = {}) {
 
     ringsCanvas = document.getElementById("nr-rings-canvas");
     if (ringsCanvas) ringsCtx = ringsCanvas.getContext("2d");
-
     benchCanvas = document.getElementById("nr-bench-canvas");
     if (benchCanvas) benchCtx = benchCanvas.getContext("2d");
-
+    intensityCanvas = document.getElementById("nr-intensity-canvas");
+    if (intensityCanvas) intensityCtx = intensityCanvas.getContext("2d");
     graphCanvas = document.getElementById("nr-graph-canvas");
     if (graphCanvas) graphCtx = graphCanvas.getContext("2d");
 
+    populateComparisonDropdowns();
     bindEvents();
     renderChallenges();
-    renderObservationsTable();
-
-    window.addEventListener("resize", resizeCanvases);
-    setTimeout(resizeCanvases, 100);
-  }
-
-  function destroy() {
-    window.removeEventListener("resize", resizeCanvases);
-    isInitialized = false;
+    renderAll();
   }
 
   function hydrateChallenges(completedIds = []) {
@@ -1143,6 +1619,10 @@ export function createNewtonsRingsExperiment(callbacks = {}) {
     if (completedIds.includes("nr.extractLambda")) state.challenges.extractLambda = true;
     if (completedIds.includes("nr.mysteryMedium")) state.challenges.mysteryMedium = true;
     renderChallenges();
+  }
+
+  function destroy() {
+    isInitialized = false;
   }
 
   return {

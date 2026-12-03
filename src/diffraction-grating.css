@@ -1,0 +1,749 @@
+/* ==========================================================================
+   PhysiX — Diffraction Grating Virtual Laboratory
+   Clean light-mode white & lavender design with purple accents and navy text.
+   Scoped strictly under #exp-diffraction-section (and #dg-results-modal).
+   ========================================================================== */
+
+#exp-diffraction-section,
+body.light-mode #exp-diffraction-section {
+  --dg-bg-card: #ffffff;
+  --dg-bg-surface: #f7f5ff;
+  --dg-bg-subtle: #ede7ff;
+  --dg-border: #e2dcf5;
+  --dg-border-strong: #c9bdf2;
+  --dg-text: #0f172a;
+  --dg-text-muted: #475569;
+  --dg-text-soft: #64748b;
+  --dg-accent: #6d28d9;
+  --dg-accent-hover: #5b21b6;
+  --dg-shadow: 0 4px 16px rgba(109, 40, 217, 0.06);
+  color: var(--dg-text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  scroll-margin-top: 84px;
+}
+
+#exp-diffraction-section.hidden {
+  display: none !important;
+}
+
+#exp-diffraction-section .dg-lab-shell {
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 20px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+}
+
+#exp-diffraction-section .dg-lab-header > div,
+#exp-diffraction-section .dg-workspace > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Header */
+#exp-diffraction-section .dg-lab-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: var(--dg-bg-card);
+  border: 1px solid var(--dg-border);
+  border-radius: 14px;
+  padding: 18px 22px;
+  box-shadow: var(--dg-shadow);
+}
+
+#exp-diffraction-section .dg-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dg-accent);
+  background: var(--dg-bg-subtle);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+#exp-diffraction-section .dg-lab-header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--dg-text);
+}
+
+#exp-diffraction-section .dg-lab-header p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--dg-text-muted);
+}
+
+#exp-diffraction-section .dg-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-diffraction-section .dg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--dg-bg-surface);
+  border: 1px solid var(--dg-border);
+  color: var(--dg-text);
+  white-space: nowrap;
+}
+
+#exp-diffraction-section .dg-pill.status-on {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+#exp-diffraction-section .dg-pill.status-off {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+#exp-diffraction-section .dg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--dg-border-strong);
+  background: #ffffff;
+  color: var(--dg-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#exp-diffraction-section .dg-btn:hover {
+  background: var(--dg-bg-surface);
+}
+
+#exp-diffraction-section .dg-btn.btn-primary {
+  background: var(--dg-accent);
+  border-color: var(--dg-accent);
+  color: #ffffff;
+}
+
+#exp-diffraction-section .dg-btn.btn-primary:hover {
+  background: var(--dg-accent-hover);
+}
+
+#exp-diffraction-section .dg-btn.btn-danger {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+/* Workspace Grid */
+#exp-diffraction-section .dg-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) minmax(330px, 0.88fr);
+  gap: 18px;
+  align-items: start;
+}
+
+#exp-diffraction-section .dg-panel {
+  background: var(--dg-bg-card);
+  border: 1px solid var(--dg-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: var(--dg-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+#exp-diffraction-section .dg-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--dg-border);
+}
+
+#exp-diffraction-section .dg-panel-heading h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--dg-text);
+}
+
+#exp-diffraction-section .dg-canvas-box {
+  background: #f8fafc;
+  border: 1px solid var(--dg-border-strong);
+  border-radius: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px;
+}
+
+#exp-diffraction-section .dg-screen-box {
+  background: #0b1120;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px;
+}
+
+#exp-diffraction-section .dg-canvas-box canvas,
+#exp-diffraction-section .dg-screen-box canvas,
+#exp-diffraction-section .dg-graph-card canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+#exp-diffraction-section .dg-screen-box canvas {
+  cursor: crosshair;
+}
+
+#exp-diffraction-section .dg-mobile-view-btn {
+  display: none;
+}
+
+/* Interactive Measurement Strip */
+#exp-diffraction-section .dg-measure-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  background: var(--dg-bg-surface);
+  border: 1px solid var(--dg-border-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+#exp-diffraction-section .dg-measure-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#exp-diffraction-section .dg-measure-item span {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--dg-text-muted);
+}
+
+#exp-diffraction-section .dg-measure-item strong {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--dg-accent-hover);
+}
+
+/* Order Picker Pills */
+#exp-diffraction-section .dg-order-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#exp-diffraction-section .dg-order-select-btn {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--dg-border-strong);
+  background: #ffffff;
+  color: var(--dg-text);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#exp-diffraction-section .dg-order-select-btn:hover:not(:disabled) {
+  border-color: var(--dg-accent);
+  color: var(--dg-accent);
+}
+
+#exp-diffraction-section .dg-order-select-btn.active {
+  background: var(--dg-accent);
+  border-color: var(--dg-accent);
+  color: #ffffff;
+}
+
+#exp-diffraction-section .dg-order-select-btn:disabled {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+#exp-diffraction-section .dg-action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#exp-diffraction-section .dg-control-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--dg-border-strong);
+  background: #ffffff;
+  color: var(--dg-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#exp-diffraction-section .dg-control-btn:hover {
+  border-color: var(--dg-accent);
+  color: var(--dg-accent);
+}
+
+#exp-diffraction-section .dg-control-btn.active {
+  background: var(--dg-accent);
+  border-color: var(--dg-accent);
+  color: #ffffff;
+}
+
+/* Right Parameter Controls */
+#exp-diffraction-section .dg-field-group {
+  background: var(--dg-bg-surface);
+  border: 1px solid var(--dg-border);
+  border-radius: 10px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#exp-diffraction-section .dg-field-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+#exp-diffraction-section .dg-sec-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--dg-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+#exp-diffraction-section .dg-val-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--dg-text);
+}
+
+#exp-diffraction-section .dg-color-chip {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  display: inline-block;
+}
+
+#exp-diffraction-section .dg-input-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#exp-diffraction-section .dg-slider {
+  flex: 1;
+  accent-color: var(--dg-accent);
+  min-width: 110px;
+}
+
+#exp-diffraction-section .dg-num-input,
+#exp-diffraction-section .dg-select {
+  height: 33px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--dg-border-strong);
+  background: #ffffff;
+  color: var(--dg-text);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+#exp-diffraction-section .dg-num-input {
+  width: 86px;
+}
+
+#exp-diffraction-section .dg-presets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+#exp-diffraction-section .dg-wl-preset-btn,
+#exp-diffraction-section .dg-density-preset-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dg-border-strong);
+  background: #ffffff;
+  color: var(--dg-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#exp-diffraction-section .dg-wl-preset-btn.active,
+#exp-diffraction-section .dg-density-preset-btn.active {
+  background: var(--dg-accent);
+  border-color: var(--dg-accent);
+  color: #ffffff;
+}
+
+#exp-diffraction-section .dg-helper-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dg-text-muted);
+}
+
+#exp-diffraction-section .dg-validation-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  color: #991b1b;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+#exp-diffraction-section .dg-validation-box.hidden {
+  display: none;
+}
+
+/* 10-Card Dashboard */
+#exp-diffraction-section .dg-results-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#exp-diffraction-section .dg-kpi-card {
+  background: var(--dg-bg-card);
+  border: 1px solid var(--dg-border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  box-shadow: var(--dg-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+#exp-diffraction-section .dg-kpi-card.is-primary {
+  border: 2px solid var(--dg-accent);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
+}
+
+#exp-diffraction-section .dg-kpi-card span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #334155;
+}
+
+#exp-diffraction-section .dg-kpi-card strong {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #3b0764;
+  overflow-wrap: anywhere;
+}
+
+#exp-diffraction-section .dg-kpi-card small {
+  font-size: 11.5px;
+  color: #475569;
+}
+
+/* Graphs Grid */
+#exp-diffraction-section .dg-graphs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+#exp-diffraction-section .dg-graph-card {
+  background: #ffffff;
+  border: 1px solid var(--dg-border);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+#exp-diffraction-section .dg-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+#exp-diffraction-section .dg-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#exp-diffraction-section .dg-calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#exp-diffraction-section .dg-calc-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dg-text-muted);
+}
+
+#exp-diffraction-section .dg-calc-field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#exp-diffraction-section .dg-result-box {
+  background: var(--dg-bg-surface);
+  border: 1px solid var(--dg-border-strong);
+  border-radius: 10px;
+  padding: 11px 13px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--dg-text);
+}
+
+/* Tables (Allowed Orders & Observations) */
+#exp-diffraction-section .dg-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--dg-border);
+  border-radius: 10px;
+}
+
+#exp-diffraction-section .dg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+#exp-diffraction-section .dg-table th {
+  background: var(--dg-bg-subtle);
+  color: var(--dg-text);
+  font-weight: 700;
+  text-align: left;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--dg-border);
+  white-space: nowrap;
+}
+
+#exp-diffraction-section .dg-table td {
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--dg-border);
+  font-family: "JetBrains Mono", monospace;
+}
+
+#exp-diffraction-section .dg-table tr.is-active-order {
+  background: #ede9fe;
+  font-weight: 700;
+}
+
+#exp-diffraction-section .dg-table.hidden,
+#exp-diffraction-section .dg-empty-state.hidden {
+  display: none;
+}
+
+#exp-diffraction-section .dg-empty-state {
+  text-align: center;
+  padding: 24px 14px;
+  color: var(--dg-text-soft);
+  font-size: 13px;
+}
+
+/* Challenges & Theory */
+#exp-diffraction-section .dg-challenges-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#exp-diffraction-section .dg-challenge-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--dg-border);
+  background: var(--dg-bg-surface);
+}
+
+#exp-diffraction-section .dg-challenge-card.completed {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+#exp-diffraction-section .challenge-status-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--dg-accent);
+}
+
+#exp-diffraction-section .dg-challenge-card.completed .challenge-status-icon {
+  color: #16a34a;
+}
+
+#exp-diffraction-section .challenge-title-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-diffraction-section .challenge-info h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#exp-diffraction-section .challenge-info p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--dg-text-muted);
+}
+
+#exp-diffraction-section .challenge-xp-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dg-accent);
+  background: var(--dg-bg-subtle);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+#exp-diffraction-section .dg-theory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#exp-diffraction-section .dg-theory-box {
+  background: var(--dg-bg-surface);
+  border: 1px solid var(--dg-border);
+  border-radius: 10px;
+  padding: 13px 15px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+#exp-diffraction-section .dg-theory-box h4 {
+  margin: 0 0 8px;
+  color: var(--dg-accent);
+  font-size: 13.5px;
+}
+
+#exp-diffraction-section .dg-theory-box ul,
+#exp-diffraction-section .dg-theory-box ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Responsive Breakpoints (1440, 1280, 1024, 768, 390, 320) */
+@media (max-width: 1320px) {
+  #exp-diffraction-section .dg-results-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1120px) {
+  #exp-diffraction-section .dg-workspace,
+  #exp-diffraction-section .dg-graphs-grid,
+  #exp-diffraction-section .dg-two-col,
+  #exp-diffraction-section .dg-challenges-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 780px) {
+  #exp-diffraction-section .dg-mobile-view-btn {
+    display: inline-flex;
+  }
+  #exp-diffraction-section .dg-canvas-box:not(.is-fit-view) canvas {
+    min-width: 640px;
+  }
+  #exp-diffraction-section .dg-screen-box:not(.is-fit-view) canvas {
+    min-width: 560px;
+  }
+  #exp-diffraction-section .dg-results-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #exp-diffraction-section .dg-measure-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  #exp-diffraction-section .dg-lab-shell {
+    padding: 12px 10px 32px;
+  }
+  #exp-diffraction-section .dg-calc-grid,
+  #exp-diffraction-section .dg-theory-grid {
+    grid-template-columns: 1fr;
+  }
+  #exp-diffraction-section .dg-input-row {
+    flex-wrap: wrap;
+  }
+  #exp-diffraction-section .dg-num-input {
+    width: 78px;
+  }
+}
+
+@media (max-width: 520px) {
+  #exp-diffraction-section .dg-results-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #exp-diffraction-section .dg-lab-header {
+    padding: 14px 14px;
+  }
+  #exp-diffraction-section .dg-lab-header h1 {
+    font-size: 18.5px;
+  }
+}

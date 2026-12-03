@@ -1,0 +1,1072 @@
+/* ==========================================================================
+   PhysiX — TCS3200 Colour Sensor Virtual Laboratory Stylesheet
+   Light-mode white & lavender laboratory instrument aesthetic with purple
+   accents and strategic RGB channel indicators.
+   ========================================================================== */
+
+#exp-colour-sensor-section {
+  --cs-bg-page: #f7f5ff;
+  --cs-bg-card: #ffffff;
+  --cs-bg-surface: #f4f0ff;
+  --cs-bg-subtle: #ede7ff;
+  --cs-border: #e2dcf5;
+  --cs-border-strong: #c9bdf2;
+  --cs-text-main: #0f172a;
+  --cs-text-muted: #475569;
+  --cs-text-soft: #64748b;
+  --cs-accent: #6d28d9;
+  --cs-accent-hover: #5b21b6;
+  --cs-accent-light: #ede9fe;
+  --cs-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+  --cs-shadow-md: 0 8px 24px rgba(109, 40, 217, 0.08);
+  --cs-radius: 14px;
+  --cs-radius-sm: 10px;
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 18px 20px 44px;
+  color: var(--cs-text-main);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+#exp-colour-sensor-section.hidden {
+  display: none !important;
+}
+
+/* 1. COMPACT EXPERIMENT HEADER */
+#exp-colour-sensor-section .cs-lab-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--cs-bg-card);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  padding: 18px 22px;
+  box-shadow: var(--cs-shadow-sm);
+  margin-bottom: 14px;
+}
+
+#exp-colour-sensor-section .cs-header-title-block {
+  max-width: 720px;
+}
+
+#exp-colour-sensor-section .cs-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-accent);
+  background: var(--cs-bg-subtle);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+#exp-colour-sensor-section .cs-header-title-block h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--cs-text-main);
+  line-height: 1.25;
+}
+
+#exp-colour-sensor-section .cs-header-title-block p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--cs-text-muted);
+  line-height: 1.45;
+}
+
+#exp-colour-sensor-section .cs-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-colour-sensor-section .cs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--cs-bg-surface);
+  border: 1px solid var(--cs-border);
+  color: var(--cs-text-main);
+}
+
+#exp-colour-sensor-section .cs-pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+#exp-colour-sensor-section .cs-pill.is-active {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+#exp-colour-sensor-section .cs-pill.is-active .dot {
+  background: #10b981;
+}
+
+#exp-colour-sensor-section .cs-pill.is-scanning {
+  background: #ede9fe;
+  border-color: #c4b5fd;
+  color: #5b21b6;
+}
+
+#exp-colour-sensor-section .cs-pill.is-scanning .dot {
+  background: #7c3aed;
+}
+
+#exp-colour-sensor-section .cs-pill.is-off {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+#exp-colour-sensor-section .cs-pill.is-off .dot {
+  background: #ef4444;
+}
+
+#exp-colour-sensor-section .cs-hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--cs-border-strong);
+  background: var(--cs-bg-card);
+  color: var(--cs-text-main);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+#exp-colour-sensor-section .cs-hdr-btn:hover {
+  background: var(--cs-bg-surface);
+}
+
+#exp-colour-sensor-section .cs-hdr-btn.btn-primary {
+  background: var(--cs-accent);
+  border-color: var(--cs-accent);
+  color: #ffffff;
+}
+
+#exp-colour-sensor-section .cs-hdr-btn.btn-primary:hover {
+  background: var(--cs-accent-hover);
+}
+
+#exp-colour-sensor-section .cs-hdr-btn.btn-running {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Procedure Guide Ribbon */
+#exp-colour-sensor-section .cs-setup-container {
+  margin-bottom: 16px;
+}
+
+#exp-colour-sensor-section .cs-procedure-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--cs-bg-card);
+  border: 1px solid var(--cs-border);
+  border-radius: 12px;
+  padding: 10px 16px;
+  overflow-x: auto;
+}
+
+#exp-colour-sensor-section .cs-proc-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#exp-colour-sensor-section .cs-proc-step .step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--cs-bg-subtle);
+  color: var(--cs-accent);
+  border: 1px solid var(--cs-border-strong);
+}
+
+#exp-colour-sensor-section .cs-proc-step.step-done .step-num {
+  background: #10b981;
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+#exp-colour-sensor-section .cs-proc-step.step-current .step-num {
+  background: var(--cs-accent);
+  border-color: var(--cs-accent);
+  color: #ffffff;
+}
+
+#exp-colour-sensor-section .cs-proc-step .step-details strong {
+  display: block;
+  font-size: 12px;
+  color: var(--cs-text-main);
+}
+
+#exp-colour-sensor-section .cs-proc-step .step-details span {
+  display: block;
+  font-size: 11px;
+  color: var(--cs-text-soft);
+}
+
+/* 2. MAIN WORKSPACE: LEFT BENCH + RIGHT CONTROLS */
+#exp-colour-sensor-section .cs-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(340px, 0.92fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+
+#exp-colour-sensor-section .cs-card {
+  background: var(--cs-bg-card);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  box-shadow: var(--cs-shadow-sm);
+  overflow: hidden;
+}
+
+#exp-colour-sensor-section .cs-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  background: var(--cs-bg-surface);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+#exp-colour-sensor-section .cs-card-head h2,
+#exp-colour-sensor-section .cs-card-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--cs-text-main);
+}
+
+#exp-colour-sensor-section .cs-bench-hud-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cs-accent);
+  background: var(--cs-bg-subtle);
+  border: 1px solid var(--cs-border-strong);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+#exp-colour-sensor-section .cs-canvas-wrapper {
+  background: #faf8ff;
+  padding: 12px;
+  border-bottom: 1px solid var(--cs-border);
+}
+
+#exp-colour-sensor-section .cs-canvas-wrapper canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--cs-border);
+}
+
+#exp-colour-sensor-section .cs-bench-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--cs-bg-card);
+  font-size: 12px;
+  color: var(--cs-text-muted);
+}
+
+/* Control Panel Sections */
+#exp-colour-sensor-section .cs-controls-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+#exp-colour-sensor-section .cs-mobile-ctrl-toggle {
+  display: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cs-accent);
+  background: var(--cs-bg-card);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+#exp-colour-sensor-section .cs-controls-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#exp-colour-sensor-section .cs-ctrl-section {
+  background: var(--cs-bg-surface);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  padding: 12px 14px;
+}
+
+#exp-colour-sensor-section .cs-ctrl-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cs-accent);
+}
+
+#exp-colour-sensor-section .cs-pin-badge {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cs-text-main);
+  background: #ffffff;
+  border: 1px solid var(--cs-border-strong);
+  padding: 2px 8px;
+  border-radius: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+#exp-colour-sensor-section .cs-power-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#exp-colour-sensor-section .cs-toggle-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 54px;
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: 1.5px solid var(--cs-border-strong);
+  background: #ffffff;
+  color: var(--cs-text-main);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+#exp-colour-sensor-section .cs-toggle-tile .tile-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--cs-text-soft);
+}
+
+#exp-colour-sensor-section .cs-toggle-tile.active.power-on {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #065f46;
+}
+
+#exp-colour-sensor-section .cs-toggle-tile.active.illum-on {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+#exp-colour-sensor-section .cs-vcc-seg {
+  display: flex;
+  background: #ffffff;
+  border: 1.5px solid var(--cs-border-strong);
+  border-radius: 9px;
+  overflow: hidden;
+  min-height: 54px;
+}
+
+#exp-colour-sensor-section .cs-vcc-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cs-text-muted);
+  cursor: pointer;
+  padding: 6px 4px;
+}
+
+#exp-colour-sensor-section .cs-vcc-btn.active {
+  background: var(--cs-accent);
+  color: #ffffff;
+}
+
+/* Swatches */
+#exp-colour-sensor-section .cs-swatches-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+#exp-colour-sensor-section .cs-swatch-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1.5px solid var(--cs-border);
+  background: #ffffff;
+  color: var(--cs-text-main);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#exp-colour-sensor-section .cs-swatch-chip:hover {
+  border-color: var(--cs-accent);
+}
+
+#exp-colour-sensor-section .cs-swatch-chip.active {
+  border-color: var(--cs-accent);
+  background: var(--cs-accent-light);
+  color: var(--cs-accent);
+  font-weight: 700;
+}
+
+#exp-colour-sensor-section .cs-swatch-chip .swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+#exp-colour-sensor-section .cs-custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  background: #ffffff;
+  border: 1px solid var(--cs-border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+#exp-colour-sensor-section .cs-slider-block {
+  margin-top: 8px;
+}
+
+#exp-colour-sensor-section .cs-slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cs-text-main);
+  margin-bottom: 4px;
+}
+
+#exp-colour-sensor-section .cs-slider-header strong {
+  font-family: "JetBrains Mono", monospace;
+  color: var(--cs-accent);
+}
+
+#exp-colour-sensor-section .cs-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-colour-sensor-section .cs-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--cs-accent);
+  height: 6px;
+}
+
+#exp-colour-sensor-section .cs-btn-step {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--cs-border-strong);
+  background: #ffffff;
+  color: var(--cs-text-main);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#exp-colour-sensor-section .cs-presets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+#exp-colour-sensor-section .cs-preset-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--cs-border);
+  background: #ffffff;
+  color: var(--cs-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#exp-colour-sensor-section .cs-preset-btn:hover {
+  border-color: var(--cs-accent);
+  color: var(--cs-accent);
+}
+
+#exp-colour-sensor-section .cs-ctrl-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--cs-text-soft);
+}
+
+/* Filter & Scaling Grids */
+#exp-colour-sensor-section .cs-filter-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+#exp-colour-sensor-section .cs-filter-btn,
+#exp-colour-sensor-section .cs-scale-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1.5px solid var(--cs-border);
+  background: #ffffff;
+  color: var(--cs-text-main);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#exp-colour-sensor-section .cs-filter-btn .f-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+#exp-colour-sensor-section .cs-filter-btn.active,
+#exp-colour-sensor-section .cs-scale-btn.active {
+  background: var(--cs-accent);
+  border-color: var(--cs-accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+#exp-colour-sensor-section .cs-scale-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* 3. LIVE MEASUREMENT DASHBOARD & RGB RESULT */
+#exp-colour-sensor-section .cs-measurement-section {
+  background: var(--cs-bg-card);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  padding: 18px;
+  box-shadow: var(--cs-shadow-sm);
+  margin-bottom: 18px;
+}
+
+#exp-colour-sensor-section .cs-section-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+#exp-colour-sensor-section .cs-section-toolbar h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--cs-text-main);
+}
+
+#exp-colour-sensor-section .cs-section-toolbar p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--cs-text-soft);
+}
+
+#exp-colour-sensor-section .cs-toolbar-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#exp-colour-sensor-section .cs-channels-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+#exp-colour-sensor-section .cs-channel-card {
+  background: var(--cs-bg-surface);
+  border: 1.5px solid var(--cs-border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#exp-colour-sensor-section .cs-channel-card.is-selected {
+  background: #ffffff;
+  border-color: var(--cs-accent);
+  box-shadow: 0 4px 14px rgba(109, 40, 217, 0.12);
+}
+
+#exp-colour-sensor-section .cs-ch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+#exp-colour-sensor-section .cs-ch-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--cs-text-main);
+}
+
+#exp-colour-sensor-section .cs-ch-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+#exp-colour-sensor-section .cs-ch-status {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+#exp-colour-sensor-section .cs-ch-status.state-active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+#exp-colour-sensor-section .cs-ch-status.state-latched {
+  background: var(--cs-accent-light);
+  color: var(--cs-accent);
+}
+
+#exp-colour-sensor-section .cs-ch-status.state-stale {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+#exp-colour-sensor-section .cs-ch-freq {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--cs-text-main);
+  margin-bottom: 6px;
+}
+
+#exp-colour-sensor-section .cs-ch-bar-track {
+  height: 7px;
+  background: #e2dcf5;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+#exp-colour-sensor-section .cs-ch-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+#exp-colour-sensor-section .cs-ch-meta {
+  font-size: 11px;
+  color: var(--cs-text-soft);
+  font-family: "JetBrains Mono", monospace;
+}
+
+/* RGB Interpretation Card */
+#exp-colour-sensor-section .cs-rgb-card {
+  background: var(--cs-bg-surface);
+  border: 1px solid var(--cs-border);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+#exp-colour-sensor-section .cs-rgb-previews {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#exp-colour-sensor-section .cs-recon-patch-lg {
+  width: 100%;
+  height: 104px;
+  border-radius: 10px;
+  border: 2px solid var(--cs-border-strong);
+  background: #000000;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.15);
+  transition: background-color 0.2s ease;
+}
+
+#exp-colour-sensor-section .cs-target-compare-mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid var(--cs-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+#exp-colour-sensor-section .cs-mini-chip {
+  width: 24px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.2);
+}
+
+#exp-colour-sensor-section .cs-rgb-details-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#exp-colour-sensor-section .cs-detected-name {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--cs-text-main);
+}
+
+#exp-colour-sensor-section .cs-rgb-triplets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#exp-colour-sensor-section .cs-rgb-pill {
+  background: #ffffff;
+  border: 1px solid var(--cs-border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#exp-colour-sensor-section .cs-rgb-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--cs-text-muted);
+}
+
+#exp-colour-sensor-section .cs-warning-banner {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#exp-colour-sensor-section .cs-warning-banner.hidden {
+  display: none;
+}
+
+/* 4. WAVEFORM & ADDITIONAL OUTPUTS */
+#exp-colour-sensor-section .cs-waveform-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.9fr);
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+#exp-colour-sensor-section .cs-osc-wrap {
+  padding: 12px;
+  background: #faf8ff;
+}
+
+#exp-colour-sensor-section .cs-osc-wrap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--cs-border);
+}
+
+#exp-colour-sensor-section .cs-osc-readout-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--cs-bg-surface);
+  border-top: 1px solid var(--cs-border);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--cs-text-main);
+}
+
+#exp-colour-sensor-section .cs-outputs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+#exp-colour-sensor-section .cs-outputs-table th,
+#exp-colour-sensor-section .cs-outputs-table td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--cs-border);
+  text-align: left;
+}
+
+#exp-colour-sensor-section .cs-outputs-table th {
+  color: var(--cs-text-muted);
+  font-weight: 600;
+  background: var(--cs-bg-surface);
+}
+
+#exp-colour-sensor-section .cs-outputs-table td.val-mono {
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  color: var(--cs-text-main);
+  text-align: right;
+}
+
+/* 5. OBSERVATIONS & CHALLENGES */
+#exp-colour-sensor-section .cs-observations-card,
+#exp-colour-sensor-section .cs-theory-card {
+  background: var(--cs-bg-card);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  padding: 18px;
+  box-shadow: var(--cs-shadow-sm);
+  margin-bottom: 18px;
+}
+
+#exp-colour-sensor-section .cs-theory-card summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--cs-text-main);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#exp-colour-sensor-section .cs-theory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+#exp-colour-sensor-section .cs-theory-box {
+  background: var(--cs-bg-surface);
+  border: 1px solid var(--cs-border);
+  border-radius: 10px;
+  padding: 13px 15px;
+}
+
+#exp-colour-sensor-section .cs-theory-box h4 {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  color: var(--cs-accent);
+}
+
+#exp-colour-sensor-section .cs-theory-box p,
+#exp-colour-sensor-section .cs-theory-box li {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--cs-text-muted);
+  margin: 0 0 6px;
+}
+
+#exp-colour-sensor-section .cs-mini-truth {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin-top: 6px;
+}
+
+#exp-colour-sensor-section .cs-mini-truth th,
+#exp-colour-sensor-section .cs-mini-truth td {
+  border: 1px solid var(--cs-border-strong);
+  padding: 4px 8px;
+  text-align: center;
+}
+
+#exp-colour-sensor-section .cs-mini-truth th {
+  background: var(--cs-bg-subtle);
+  color: var(--cs-text-main);
+}
+
+/* Status Pills & Tables */
+#exp-colour-sensor-section .cs-status-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+#exp-colour-sensor-section .cs-status-pill.pill-offline {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+#exp-colour-sensor-section .cs-status-pill.pill-warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+#exp-colour-sensor-section .cs-status-pill.pill-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+#exp-colour-sensor-section .cs-status-pill.pill-info {
+  background: var(--cs-accent-light);
+  color: var(--cs-accent);
+}
+
+#exp-colour-sensor-section .obs-table-wrapper {
+  overflow-x: auto;
+}
+
+#exp-colour-sensor-section .obs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+#exp-colour-sensor-section .obs-table th,
+#exp-colour-sensor-section .obs-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--cs-border);
+  white-space: nowrap;
+}
+
+#exp-colour-sensor-section .obs-table th {
+  background: var(--cs-bg-surface);
+  color: var(--cs-text-main);
+  font-weight: 700;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1080px) {
+  #exp-colour-sensor-section .cs-workspace-grid,
+  #exp-colour-sensor-section .cs-waveform-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #exp-colour-sensor-section .cs-channels-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  #exp-colour-sensor-section {
+    padding: 12px 12px 32px;
+  }
+
+  #exp-colour-sensor-section .cs-mobile-ctrl-toggle {
+    display: inline-flex;
+  }
+
+  #exp-colour-sensor-section .cs-controls-panel.is-collapsed .cs-controls-body {
+    display: none;
+  }
+
+  #exp-colour-sensor-section .cs-channels-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+  }
+
+  #exp-colour-sensor-section .cs-channel-card {
+    min-width: 220px;
+    scroll-snap-align: start;
+  }
+
+  #exp-colour-sensor-section .cs-rgb-card,
+  #exp-colour-sensor-section .cs-theory-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #exp-colour-sensor-section .cs-swatches-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #exp-colour-sensor-section .cs-power-grid {
+    grid-template-columns: 1fr;
+  }
+}

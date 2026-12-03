@@ -1,1987 +1,1816 @@
 /**
- * PhysiX • Experiment 4: Hall Effect Virtual Laboratory
- * High-precision, gamified, interactive magnetotransport physics simulation.
- * Rigorous Lorentz force kinematics, carrier concentration determination,
- * Hall coefficient calculation, and dual-mode quantum lattice & characteristic graph engine.
- * 100% Zero Emojis compliant.
+ * PhysiX — Hall Effect Semiconductor Virtual Laboratory Controller
+ *
+ * Pure UI / Canvas2D / Logbook controller powered by src/hall-effect-physics.js.
+ * Preserves PhysiX integration API: init, renderAll, hydrateChallenges, getState, destroy.
  */
 
-import { api } from "./api.js";
 import { generateLabReportPdf } from "./pdf-export.js";
+import {
+  MATERIAL_PRESETS,
+  computeHallEffectMetrics,
+  calculateCarrierFromHallMeasurement
+} from "./hall-effect-physics.js";
 
 export function createHallEffectExperiment(callbacks = {}) {
   const {
     onXpAwarded,
     onExperimentRecorded,
     showToast,
-    getActiveUserId,
-    loadUserProfile,
-    getStoredUserProfile,
     unlockBadge,
-    isUserAuthenticated,
-    openLoginModal,
     onChallengeCompleted
   } = callbacks;
 
-  // Calibrated Specimen Semiconductor & Metal Library
-  const SPECIMENS = {
-    "n-ge": {
-      id: "n-ge",
-      name: "n-type Germanium (Ge)",
-      shortName: "n-Ge",
-      material: "Germanium",
-      carrierType: "Electrons (n-type)",
-      carrierSign: -1,
-      thicknessMm: 0.5, // 0.5 mm = 5e-4 m
-      thicknessM: 0.0005,
-      widthMm: 5.0,
-      lengthMm: 10.0,
-      hallCoeff: -3.80e-2, // m^3 / C (-3.80 x 10^-2)
-      carrierDensity: 1.64e20, // m^-3
-      resistivity: 0.098, // Ohm * m
-      mobility: 0.388, // m^2 / (V * s)
-      chipColor: "#38bdf8",
-      accentGlow: "rgba(56, 189, 248, 0.4)",
-      description: "Doped with group-V donors (Antimony). Electrons dominate transport with large negative Hall coefficient."
-    },
-    "p-ge": {
-      id: "p-ge",
-      name: "p-type Germanium (Ge)",
-      shortName: "p-Ge",
-      material: "Germanium",
-      carrierType: "Holes (p-type)",
-      carrierSign: 1,
-      thicknessMm: 0.5,
-      thicknessM: 0.0005,
-      widthMm: 5.0,
-      lengthMm: 10.0,
-      hallCoeff: +3.25e-2, // m^3 / C (+3.25 x 10^-2)
-      carrierDensity: 1.92e20, // m^-3
-      resistivity: 0.171, // Ohm * m
-      mobility: 0.190, // m^2 / (V * s)
-      chipColor: "#f59e0b",
-      accentGlow: "rgba(245, 158, 11, 0.4)",
-      description: "Doped with group-III acceptors (Gallium). Positive valence-band holes dominate transport with positive Hall voltage."
-    },
-    "inas": {
-      id: "inas",
-      name: "n-type Indium Arsenide (InAs)",
-      shortName: "n-InAs",
-      material: "Indium Arsenide",
-      carrierType: "High-Mobility Electrons",
-      carrierSign: -1,
-      thicknessMm: 0.1, // 0.1 mm = 1e-4 m
-      thicknessM: 0.0001,
-      widthMm: 4.0,
-      lengthMm: 8.0,
-      hallCoeff: -1.20e-1, // m^3 / C (-0.120)
-      carrierDensity: 5.21e19, // m^-3
-      resistivity: 0.043, // Ohm * m
-      mobility: 2.79, // m^2 / (V * s)
-      chipColor: "#a855f7",
-      accentGlow: "rgba(168, 85, 247, 0.4)",
-      description: "Narrow-gap III-V compound semiconductor with exceptionally high electron mobility and high Hall sensitivity."
-    },
-    "cu": {
-      id: "cu",
-      name: "Polycrystalline Copper Foil (Cu)",
-      shortName: "Cu Foil",
-      material: "Copper",
-      carrierType: "Free Electrons (Metal)",
-      carrierSign: -1,
-      thicknessMm: 0.05, // 0.05 mm = 5e-5 m
-      thicknessM: 0.00005,
-      widthMm: 6.0,
-      lengthMm: 12.0,
-      hallCoeff: -5.45e-11, // m^3 / C
-      carrierDensity: 1.14e29, // m^-3
-      resistivity: 1.68e-8, // Ohm * m
-      mobility: 0.0032, // m^2 / (V * s)
-      chipColor: "#f97316",
-      accentGlow: "rgba(249, 115, 22, 0.4)",
-      description: "Pure metallic conductor with extremely dense carrier sea; generates microvolt-scale Hall potential."
-    }
-  };
-
-  // Experiment State
   const state = {
-    // Hardware Switches & Controls
-    specimenPowerOn: true,
+    animRunning: true,
     magnetPowerOn: true,
-    bPolarityNormal: true, // true = +B (North top/left), false = -B (Inverted)
-    iPolarityForward: true, // true = +I (Left to right), false = -I (Right to left)
+    specimenPowerOn: true,
+    iPolarityForward: true, // true = +x right, false = -x left
+    bPolarityNormal: true,  // true = -z into plane (+B), false = +z out of plane (-B)
 
-    // Current & Magnetic Field Values
-    currentMa: 20.0, // 0 to 50 mA
-    magneticFieldT: 0.40, // 0.0 to 0.80 Tesla (0 to 800 mT)
-    offsetVoltageMv: 0.0, // Misalignment offset voltage (-2.0 to +2.0 mV)
+    // Adjustable Physical Inputs
+    currentMa: 10.0,
+    magneticFieldT: 0.5,
+    thicknessMm: 0.5,
+    widthMm: 5.0,
+    lengthMm: 20.0,
+    carrierConcentrationM3: 1e22,
+    carrierType: "n-type",
+    materialKey: "custom-n",
+    temperatureK: 300,
+    resistivityOhmM: 0.015,
+    omitResistivity: false,
 
-    // Active Specimen
-    currentSpecimenId: "n-ge",
-
-    // Secondary Screen Display Mode: 'lattice' | 'graph'
-    secondaryScreenMode: "graph",
-
-    // Real-Time Computed Physics Readouts
-    effectiveCurrentA: 0.02,
-    effectiveFieldT: 0.40,
-    hallVoltageMv: 0.0,
-    measuredHallVoltageMv: 0.0, // includes offset
-    evaluatedHallCoeff: 0.0,
-    evaluatedCarrierDensity: 0.0,
-    hallAngleDeg: 0.0,
-
-    // Observations Table
+    validationError: null,
+    metrics: null,
     observations: [],
 
-    // Mastery Challenges
     challenges: {
-      carrierType: {
-        completed: false,
-        xp: 100,
-        testedNGe: false,
-        testedPGe: false,
-        invertedPolarity: false
-      },
-      linearSweep: {
-        completed: false,
-        xp: 125,
-        recordedFields: [] // field values logged at fixed current
-      },
-      carrierDensity: {
-        completed: false,
-        xp: 150,
-        achievedAccurateDensity: false
-      }
+      carrierType: { completed: false, xp: 100, testedN: false, testedP: false, reversedPol: false },
+      linearSweep: { completed: false, xp: 125, fields: [] },
+      carrierDensity: { completed: false, xp: 150, solved: false }
     }
   };
 
-  // Canvas elements & contexts
   let benchCanvas = null;
   let benchCtx = null;
-  let graphCanvas = null;
-  let graphCtx = null;
+  let graphBCanvas = null;
+  let graphBCtx = null;
+  let graphICanvas = null;
+  let graphICtx = null;
+  let graphInvNCanvas = null;
+  let graphInvNCtx = null;
 
-  const BENCH_LOGICAL_W = 800;
-  const BENCH_LOGICAL_H = 380;
-  const GRAPH_LOGICAL_W = 380;
-  const GRAPH_LOGICAL_H = 300;
-
-  // Animation loop variables
+  let isInitialized = false;
+  let eventsBound = false;
   let animationFrameId = null;
-  let simTime = 0;
-  const carrierParticles = [];
+  let carrierPhase = 0;
+  let benchHotspots = [];
+  let hoverHotspotId = null;
 
-  // Initialize carrier stream particles
-  for (let i = 0; i < 48; i++) {
-    carrierParticles.push({
-      x: Math.random() * 220 + 290,
-      y: Math.random() * 70 + 155,
-      vx: (Math.random() * 0.4 + 0.8),
-      vy: (Math.random() - 0.5) * 0.2,
-      phase: Math.random() * Math.PI * 2,
-      size: Math.random() * 1.5 + 2.5
-    });
+  // Deterministic seed lattice (small number of clearly spaced charge carriers)
+  const CARRIER_COUNT = 16;
+  const carriers = Array.from({ length: CARRIER_COUNT }, (_, idx) => ({
+    u: ((idx * 0.6180339887) % 1),       // horizontal normalized position [0..1]
+    vBase: (((idx * 5) % CARRIER_COUNT) + 0.5) / CARRIER_COUNT // vertical slot [0..1]
+  }));
+
+  const BENCH_W = 840;
+  const BENCH_H = 460;
+  const GRAPH_W = 420;
+  const GRAPH_H = 260;
+
+  function prepareDpi(canvas, ctx, w, h) {
+    const dpr = Math.min(3, Math.max(1.5, window.devicePixelRatio || 1));
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  // Microscopic lattice particles for secondary view
-  const latticeParticles = [];
-  for (let i = 0; i < 24; i++) {
-    latticeParticles.push({
-      x: Math.random() * 320 + 30,
-      y: Math.random() * 220 + 40,
-      vx: (Math.random() - 0.5) * 1.8,
-      vy: (Math.random() - 0.5) * 1.8,
-      life: Math.random() * 100
+  function recomputePhysics() {
+    const effCurrentA = state.specimenPowerOn ? (state.iPolarityForward ? 1 : -1) * (state.currentMa * 1e-3) : 0;
+    const effFieldT = state.magnetPowerOn ? (state.bPolarityNormal ? 1 : -1) * state.magneticFieldT : 0;
+
+    if (!state.specimenPowerOn) {
+      state.validationError = null;
+      state.metrics = {
+        valid: true,
+        powerOffCurrent: true,
+        currentA: 0,
+        magneticFieldT: effFieldT,
+        thicknessM: state.thicknessMm * 1e-3,
+        widthM: state.widthMm * 1e-3,
+        lengthM: state.lengthMm * 1e-3,
+        carrierConcentrationM3: state.carrierConcentrationM3,
+        carrierType: state.carrierType,
+        temperatureK: state.temperatureK,
+        hallCoeffM3C: (state.carrierType === "n-type" ? -1 : 1) / (state.carrierConcentrationM3 * 1.602176634e-19),
+        hallVoltageV: 0,
+        hallVoltageMv: 0,
+        hallElectricFieldVm: 0,
+        currentDensityAm2: 0,
+        driftSpeedMs: 0,
+        magneticForceN: 0,
+        mobilityM2Vs: null,
+        polarityLabel: "Zero (Current OFF)",
+        driftDirectionX: 0,
+        lorentzForceDirectionY: 0,
+        accumulatedEdgeTopSign: 0
+      };
+      return;
+    }
+
+    const res = computeHallEffectMetrics({
+      currentA: effCurrentA,
+      magneticFieldT: effFieldT,
+      thicknessM: state.thicknessMm * 1e-3,
+      widthM: state.widthMm * 1e-3,
+      lengthM: state.lengthMm * 1e-3,
+      carrierConcentrationM3: state.carrierConcentrationM3,
+      carrierType: state.carrierType,
+      temperatureK: state.temperatureK,
+      resistivityOhmM: state.omitResistivity ? null : state.resistivityOhmM
     });
-  }
 
-  // Elementary charge constant e
-  const Q_E = 1.602176634e-19;
-
-  function calculatePhysics() {
-    const spec = SPECIMENS[state.currentSpecimenId] || SPECIMENS["n-ge"];
-
-    // Current in Amperes
-    const curSign = state.iPolarityForward ? 1 : -1;
-    const currentA = state.specimenPowerOn ? (state.currentMa / 1000.0) * curSign : 0.0;
-    state.effectiveCurrentA = currentA;
-
-    // Magnetic field in Tesla
-    const magSign = state.bPolarityNormal ? 1 : -1;
-    const fieldT = state.magnetPowerOn ? state.magneticFieldT * magSign : 0.0;
-    state.effectiveFieldT = fieldT;
-
-    // V_H = (R_H * I * B) / t
-    // V_H in Volts:
-    const vH_volts = (spec.hallCoeff * currentA * fieldT) / spec.thicknessM;
-
-    // Convert to mV (or micro-volts for metal)
-    if (spec.id === "cu") {
-      state.hallVoltageMv = vH_volts * 1e6; // displayed in micro-volts for Cu
+    if (!res.valid) {
+      state.validationError = res.error;
+      state.metrics = null;
     } else {
-      state.hallVoltageMv = vH_volts * 1e3; // displayed in mV for semiconductors
+      state.validationError = null;
+      state.metrics = res;
     }
+  }
 
-    // Include offset potentiometer voltage (mV)
-    const effectiveOffset = state.specimenPowerOn ? state.offsetVoltageMv : 0;
-    state.measuredHallVoltageMv = state.hallVoltageMv + effectiveOffset;
+  // =========================================================
+  // 1. 3D-PERSPECTIVE LABORATORY APPARATUS & CARRIER DYNAMICS
+  // =========================================================
+  function registerHotspot(id, x, y, w, h, onClick) {
+    benchHotspots.push({ id, x, y, w, h, onClick });
+  }
 
-    // Evaluated Hall coefficient from measured readings (with offset eliminated):
-    if (Math.abs(currentA) > 1e-6 && Math.abs(fieldT) > 1e-4) {
-      // R_H = (V_H * t) / (I * B)
-      const measuredVolts = (state.measuredHallVoltageMv - effectiveOffset) * (spec.id === "cu" ? 1e-6 : 1e-3);
-      state.evaluatedHallCoeff = (measuredVolts * spec.thicknessM) / (currentA * fieldT);
-      state.evaluatedCarrierDensity = 1.0 / (Math.abs(state.evaluatedHallCoeff) * Q_E);
+  function drawArrow(ctx, x1, y1, x2, y2, color, lw = 2.2) {
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    if (len < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = lw;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 8 * Math.cos(ang - 0.45), y2 - 8 * Math.sin(ang - 0.45));
+    ctx.lineTo(x2 - 8 * Math.cos(ang + 0.45), y2 - 8 * Math.sin(ang + 0.45));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Extruded oblique 3D prism with shaded top/side facets for steel yokes, holders & wafer. */
+  function drawIsoPrism(ctx, x, y, w, h, dx, dy, { front, top, side, stroke = "#334155" }, lw = 1.4) {
+    ctx.save();
+    // Side facet (left if dx < 0, right if dx >= 0)
+    ctx.fillStyle = side;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    if (dx >= 0) {
+      ctx.moveTo(x + w, y);
+      ctx.lineTo(x + w + dx, y + dy);
+      ctx.lineTo(x + w + dx, y + h + dy);
+      ctx.lineTo(x + w, y + h);
     } else {
-      state.evaluatedHallCoeff = spec.hallCoeff;
-      state.evaluatedCarrierDensity = spec.carrierDensity;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dx, y + dy);
+      ctx.lineTo(x + dx, y + h + dy);
+      ctx.lineTo(x, y + h);
     }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
 
-    // Hall Angle theta_H = arctan(mu * B)
-    state.hallAngleDeg = (Math.atan(spec.mobility * Math.abs(fieldT)) * 180) / Math.PI;
+    // Top or Bottom facet
+    ctx.fillStyle = top;
+    ctx.beginPath();
+    if (dy <= 0) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dx, y + dy);
+      ctx.lineTo(x + w + dx, y + dy);
+      ctx.lineTo(x + w, y);
+    } else {
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x + dx, y + h + dy);
+      ctx.lineTo(x + w + dx, y + h + dy);
+      ctx.lineTo(x + w, y + h);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Front face
+    ctx.fillStyle = front;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
   }
 
-  // Scientific notation formatter with clean exponents (e.g. 1.92 × 10²⁰ m⁻³)
-  function formatScientificNotation(num, unit = "") {
-    if (typeof num !== "number" || isNaN(num) || num === 0) {
-      return "0" + (unit ? " " + unit : "");
-    }
-    const [mantissaStr, exponentStr] = num.toExponential().split("e");
-    const exp = parseInt(exponentStr, 10);
-    const mantissa = parseFloat(mantissaStr).toFixed(2);
-    const superscripts = {
-      "-": "⁻", "+": "⁺", "0": "⁰", "1": "¹", "2": "²", "3": "³",
-      "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹"
-    };
-    const expSup = String(exp).split("").map((c) => superscripts[c] || c).join("");
-    return `${mantissa} × 10${expSup}${unit ? " " + unit : ""}`;
+  /** High-contrast annotation pill so labels never fade into coils, wires, or gradient fills. */
+  function drawLabelPill(ctx, cx, cy, text, opts = {}) {
+    const {
+      bg = "rgba(255, 255, 255, 0.96)",
+      border = "#94a3b8",
+      color = "#0f172a",
+      font = "700 13px 'JetBrains Mono', monospace",
+      padX = 8,
+      h = 22,
+      align = "center"
+    } = opts;
+    ctx.save();
+    ctx.font = font;
+    const estW = Math.max(28, text.length * (font.includes("14") ? 8.4 : font.includes("13") ? 7.8 : 7.2) + padX * 2);
+    const rx = align === "center" ? cx - estW / 2 : align === "right" ? cx - estW : cx;
+    const ry = cy - h / 2;
+
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, estW, h, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.fillText(text, rx + estW / 2, cy + 4.5);
+    ctx.restore();
   }
 
-  function updateDomHud() {
-    calculatePhysics();
-    const spec = SPECIMENS[state.currentSpecimenId] || SPECIMENS["n-ge"];
+  /** Metallic cylindrical electromagnet solenoid coil with machined copper turns and brass flanges. */
+  function drawCopperCoil(ctx, cx, cy, rx, ry, depthOffset, isActive, label = "") {
+    ctx.save();
+    const x0 = cx - rx;
+    const x1 = cx + rx;
+    const w = rx * 2;
+    const h = ry * 2;
+    const dz = depthOffset;
 
-    // Telemetry displays
-    const vhValEl = document.getElementById("hall-hud-vh");
-    const bValEl = document.getElementById("hall-hud-b");
-    const rhValEl = document.getElementById("hall-hud-rh");
-    const nValEl = document.getElementById("hall-hud-n");
-    const subCarrierEl = document.getElementById("hall-hud-carrier-sub");
-    const subRhEl = document.getElementById("hall-hud-rh-sub");
+    // Rear brass flange
+    ctx.fillStyle = "#78532a";
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(cx + dz * 0.45, cy - Math.abs(dz) * 0.25, rx + 7, ry + 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-    // Status pill
-    const statusPill = document.getElementById("hall-match-badge");
-    if (statusPill) {
-      if (!state.specimenPowerOn && !state.magnetPowerOn) {
-        statusPill.className = "cs-status-pill pill-offline";
-        statusPill.textContent = "Apparatus Offline";
-      } else if (!state.specimenPowerOn) {
-        statusPill.className = "cs-status-pill pill-offline";
-        statusPill.textContent = "Current Supply OFF";
-      } else if (!state.magnetPowerOn) {
-        statusPill.className = "cs-status-pill pill-offline";
-        statusPill.textContent = "Electromagnet OFF (B = 0)";
-      } else {
-        statusPill.className = "cs-status-pill pill-live";
-        statusPill.textContent = "Active Hall Equilibrium";
-      }
+    // Cylindrical enameled copper winding body
+    const copperGrad = ctx.createLinearGradient(x0, cy - ry, x0, cy + ry);
+    copperGrad.addColorStop(0, isActive ? "#f59e0b" : "#b45309");
+    copperGrad.addColorStop(0.28, isActive ? "#fed7aa" : "#d97706");
+    copperGrad.addColorStop(0.62, isActive ? "#b45309" : "#78350f");
+    copperGrad.addColorStop(1, "#451a03");
+
+    ctx.fillStyle = copperGrad;
+    ctx.strokeStyle = "#5c2d0c";
+    ctx.beginPath();
+    ctx.roundRect(x0, cy - ry, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Fine helical copper wire ribs
+    ctx.strokeStyle = isActive ? "rgba(255, 247, 237, 0.36)" : "rgba(255, 237, 213, 0.2)";
+    ctx.lineWidth = 1;
+    const ribCount = 13;
+    for (let i = 1; i < ribCount; i++) {
+      const gx = x0 + (w * i) / ribCount;
+      ctx.beginPath();
+      ctx.moveTo(gx, cy - ry + 2);
+      ctx.lineTo(gx + 3, cy + ry - 2);
+      ctx.stroke();
     }
 
-    // Hall voltage readout
-    if (vhValEl) {
-      if (spec.id === "cu") {
-        vhValEl.textContent = `${state.measuredHallVoltageMv >= 0 ? "+" : ""}${state.measuredHallVoltageMv.toFixed(2)} μV`;
-      } else {
-        vhValEl.textContent = `${state.measuredHallVoltageMv >= 0 ? "+" : ""}${state.measuredHallVoltageMv.toFixed(2)} mV`;
-      }
-    }
+    // Front brass retaining ring + iron pole collar
+    ctx.fillStyle = "#b45309";
+    ctx.strokeStyle = "#451a03";
+    ctx.beginPath();
+    ctx.roundRect(x0 - 5, cy - ry - 4, 8, h + 8, 3);
+    ctx.roundRect(x1 - 3, cy - ry - 4, 8, h + 8, 3);
+    ctx.fill();
+    ctx.stroke();
 
-    // Magnetic field readout
-    if (bValEl) {
-      const polText = state.bPolarityNormal ? "(+B)" : "(-B)";
-      bValEl.textContent = `${state.effectiveFieldT.toFixed(3)} T ${polText}`;
+    if (label) {
+      drawLabelPill(ctx, cx, cy, label, {
+        bg: "rgba(15, 23, 42, 0.94)",
+        border: "#fbbf24",
+        color: "#fef3c7",
+        font: "800 12px 'JetBrains Mono', monospace",
+        h: 22
+      });
     }
-
-    // Hall coefficient readout
-    if (rhValEl) {
-      if (spec.id === "cu") {
-        rhValEl.textContent = `${state.evaluatedHallCoeff.toExponential(2)} m³/C`;
-      } else {
-        const rhScaled = (state.evaluatedHallCoeff * 1e2).toFixed(2);
-        rhValEl.textContent = `${rhScaled} × 10⁻² m³/C`;
-      }
-    }
-
-    if (subRhEl) {
-      subRhEl.textContent = state.evaluatedHallCoeff < 0 ? "R_H < 0 (Electrons predominate)" : "R_H > 0 (Holes predominate)";
-    }
-
-    // Carrier density readout
-    if (nValEl) {
-      nValEl.textContent = formatScientificNotation(state.evaluatedCarrierDensity, "m⁻³");
-    }
-
-    if (subCarrierEl) {
-      subCarrierEl.textContent = `Type: ${spec.carrierType}`;
-    }
-
-    // Controls indicators
-    const currentValDisplay = document.getElementById("hall-current-val");
-    if (currentValDisplay) {
-      const signStr = state.iPolarityForward ? "+ " : "- ";
-      currentValDisplay.textContent = `${signStr}${state.currentMa.toFixed(1)} mA`;
-    }
-
-    const fieldValDisplay = document.getElementById("hall-field-val");
-    if (fieldValDisplay) {
-      const signStr = state.bPolarityNormal ? "+ " : "- ";
-      fieldValDisplay.textContent = `${signStr}${state.magneticFieldT.toFixed(2)} T (${(state.magneticFieldT * 1000).toFixed(0)} mT)`;
-    }
-
-    const offsetValDisplay = document.getElementById("hall-offset-val");
-    if (offsetValDisplay) {
-      offsetValDisplay.textContent = `${state.offsetVoltageMv >= 0 ? "+" : ""}${state.offsetVoltageMv.toFixed(2)} mV`;
-    }
-
-    // Update switch & concave LED visual states
-    const ledSample = document.getElementById("hall-led-sample");
-    const stateSample = document.getElementById("hall-state-sample");
-    if (ledSample) {
-      ledSample.className = `concave-led-dot led-amber ${state.specimenPowerOn ? "active" : ""}`;
-    }
-    if (stateSample) stateSample.textContent = state.specimenPowerOn ? "ON" : "OFF";
-
-    const ledMagnet = document.getElementById("hall-led-magnet");
-    const stateMagnet = document.getElementById("hall-state-magnet");
-    if (ledMagnet) {
-      ledMagnet.className = `concave-led-dot led-red ${state.magnetPowerOn ? "active" : ""}`;
-    }
-    if (stateMagnet) stateMagnet.textContent = state.magnetPowerOn ? "ON" : "OFF";
-
-    const ledBPol = document.getElementById("hall-led-b-pol");
-    if (ledBPol) {
-      ledBPol.className = `concave-led-dot led-blue ${state.bPolarityNormal ? "active" : "inverted"}`;
-    }
-    const polBState = document.getElementById("hall-state-b-pol");
-    if (polBState) polBState.textContent = state.bPolarityNormal ? "+B (NORM)" : "-B (REV)";
-
-    const ledIPol = document.getElementById("hall-led-i-pol");
-    if (ledIPol) {
-      ledIPol.className = `concave-led-dot led-green ${state.iPolarityForward ? "active" : "inverted"}`;
-    }
-    const polIState = document.getElementById("hall-state-i-pol");
-    if (polIState) polIState.textContent = state.iPolarityForward ? "+I (FWD)" : "-I (REV)";
-
-    // Update specimen card badges in top bar
-    const specHudBadge = document.getElementById("hall-specimen-hud-badge");
-    if (specHudBadge) {
-      specHudBadge.textContent = `${spec.name} • Thickness t = ${spec.thicknessMm} mm`;
-    }
-
-    // Update specimen chips
-    document.querySelectorAll(".hall-specimen-chip").forEach((chip) => {
-      if (chip.getAttribute("data-specimen") === state.currentSpecimenId) {
-        chip.classList.add("active");
-      } else {
-        chip.classList.remove("active");
-      }
-    });
-
-    // Update slider values
-    const curSlider = document.getElementById("hall-slider-current");
-    if (curSlider && Number(curSlider.value) !== state.currentMa) {
-      curSlider.value = state.currentMa;
-    }
-
-    const fieldSlider = document.getElementById("hall-slider-field");
-    if (fieldSlider && Number(fieldSlider.value) !== state.magneticFieldT) {
-      fieldSlider.value = state.magneticFieldT;
-    }
-
-    const offsetSlider = document.getElementById("hall-slider-offset");
-    if (offsetSlider && Number(offsetSlider.value) !== state.offsetVoltageMv) {
-      offsetSlider.value = state.offsetVoltageMv;
-    }
+    ctx.restore();
   }
 
-  // -----------------------------------------------------------
-  // Canvas 1: Main Electromagnetic Apparatus Viewport (Matching Reference Image)
-  // -----------------------------------------------------------
+  /** 4 mm insulated laboratory banana binding post with high-contrast terminal tag. */
+  function drawTerminalPost(ctx, x, y, color, ringLabel = "", labelDx = 0, labelDy = -16) {
+    ctx.save();
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(x, y, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(x, y, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (ringLabel) {
+      drawLabelPill(ctx, x + labelDx, y + labelDy, ringLabel, {
+        bg: "#ffffff",
+        border: color,
+        color: "#0f172a",
+        font: "800 11.5px 'JetBrains Mono', monospace",
+        padX: 5,
+        h: 18
+      });
+    }
+    ctx.restore();
+  }
+
+  /** Routed insulated bench lead with drop shadow and strain-relief ferrules. */
+  function drawInsulatedWire(ctx, p0, c1, c2, p1, color, width = 3) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // Soft table shadow under cable
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.14)";
+    ctx.lineWidth = width + 2;
+    ctx.beginPath();
+    ctx.moveTo(p0[0] + 1, p0[1] + 4);
+    ctx.bezierCurveTo(c1[0] + 1, c1[1] + 4, c2[0] + 1, c2[1] + 4, p1[0] + 1, p1[1] + 4);
+    ctx.stroke();
+
+    // Colored PVC jacket
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], p1[0], p1[1]);
+    ctx.stroke();
+
+    // Subtle glossy cable highlight
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+    ctx.lineWidth = Math.max(0.8, width * 0.28);
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1] - 0.6);
+    ctx.bezierCurveTo(c1[0], c1[1] - 0.6, c2[0], c2[1] - 0.6, p1[0], p1[1] - 0.6);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Clean external bench cable junction block linking Region A wires to Region B instruments. */
+  function drawWirePortBlock(ctx, opts) {
+    const { id, x, y, w, h, title, reading, unitOrSub, accent, postX, postY, onClick } = opts;
+    ctx.save();
+    const hovered = id && hoverHotspotId === id;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.08)";
+    ctx.beginPath();
+    ctx.roundRect(x + 2, y + 3, w, h, 8);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = hovered ? "#4f46e5" : accent;
+    ctx.lineWidth = hovered ? 2.2 : 1.6;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(x, y + 4, 4, h - 8);
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "800 10.5px Inter, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(title, x + 10, y + 17);
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 14.5px 'JetBrains Mono', monospace";
+    ctx.fillText(reading, x + 10, y + 36);
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "600 11px Inter, sans-serif";
+    ctx.fillText(unitOrSub, x + 10, y + 52);
+
+    if (postX !== undefined && postY !== undefined) {
+      drawTerminalPost(ctx, postX, postY, accent);
+    }
+
+    if (id && typeof onClick === "function") {
+      registerHotspot(id, x, y, w, h, onClick);
+    }
+    ctx.restore();
+  }
+
   function renderBenchCanvas() {
-    if (!benchCtx || !benchCanvas) return;
+    if (!benchCanvas || !benchCtx) return;
+    prepareDpi(benchCanvas, benchCtx, BENCH_W, BENCH_H);
+    benchHotspots = [];
+
     const ctx = benchCtx;
-    const w = BENCH_LOGICAL_W;
-    const h = BENCH_LOGICAL_H;
+    const w = BENCH_W;
+    const h = BENCH_H;
+    const m = state.metrics;
+    const bSign = state.bPolarityNormal ? 1 : -1;
+    const bActive = state.magnetPowerOn && state.magneticFieldT > 0;
+    const isN = state.carrierType === "n-type";
+    const iDir = state.iPolarityForward ? 1 : -1;
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Heavy Industrial Textured Slate Faceplate Base
+    // 1. Clean PhysiX Light Studio Benchtop Background
     const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-    bgGrad.addColorStop(0, "#181a20");
-    bgGrad.addColorStop(0.5, "#1f232b");
-    bgGrad.addColorStop(1, "#14161c");
+    bgGrad.addColorStop(0, "#f8fafc");
+    bgGrad.addColorStop(1, "#eceff6");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Chassis Outer Border Bezel
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(4, 4, w - 8, h - 8);
+    // Subtle bench alignment frame around Region A apparatus center
+    ctx.save();
+    ctx.fillStyle = "#f1f4fa";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(178, 48, 476, 398, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
 
-    // Chassis Inner Plate with chamfer
-    const innerX = 36;
-    const innerY = 16;
-    const innerW = w - 72;
-    const innerH = h - 32;
+    const cx = 420;
+    const cy = 242;
 
-    ctx.fillStyle = "#222630";
-    ctx.fillRect(innerX, innerY, innerW, innerH);
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.6)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(innerX, innerY, innerW, innerH);
-
-    // Industrial Mounting Holes (left and right flanges)
-    const drawHole = (hx, hy) => {
-      ctx.fillStyle = "#0c0d11";
-      ctx.beginPath();
-      ctx.arc(hx, hy, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    };
-
-    // 6 Mounting holes along left & right borders (matching reference image)
-    drawHole(20, 30);
-    drawHole(20, h / 2);
-    drawHole(20, h - 30);
-    drawHole(w - 20, 30);
-    drawHole(w - 20, h / 2);
-    drawHole(w - 20, h - 30);
-
-    // Corner Machine Screws on Inner Plate
-    const drawBolt = (bx, by) => {
-      ctx.fillStyle = "#475569";
-      ctx.beginPath();
-      ctx.arc(bx, by, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.strokeStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.moveTo(bx - 3, by);
-      ctx.lineTo(bx + 3, by);
-      ctx.stroke();
-    };
-
-    drawBolt(innerX + 14, innerY + 14);
-    drawBolt(innerX + innerW - 14, innerY + 14);
-    drawBolt(innerX + 14, innerY + innerH - 14);
-    drawBolt(innerX + innerW - 14, innerY + innerH - 14);
-
-    // Specimen & Field Properties
-    const spec = SPECIMENS[state.currentSpecimenId] || SPECIMENS["n-ge"];
-    const fieldMagnitude = state.magnetPowerOn ? state.magneticFieldT : 0;
-    const isNormalB = state.bPolarityNormal;
-    const isForwardI = state.iPolarityForward;
-
-    // 2. Heavy Cast-Iron Electromagnet Yoke Base (Bottom Bar bridging coils)
-    const yokeX = 130;
-    const yokeY = 205;
-    const yokeW = 540;
-    const yokeH = 46;
-
-    const yokeGrad = ctx.createLinearGradient(0, yokeY, 0, yokeY + yokeH);
-    yokeGrad.addColorStop(0, "#2d3340");
-    yokeGrad.addColorStop(0.3, "#3a4252");
-    yokeGrad.addColorStop(0.7, "#242933");
-    yokeGrad.addColorStop(1, "#181b22");
-    ctx.fillStyle = yokeGrad;
-    ctx.fillRect(yokeX, yokeY, yokeW, yokeH);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(yokeX, yokeY, yokeW, yokeH);
-
-    // 3. Two Large Cylindrical Electromagnet Coils (Copper Windings)
-    const leftCoilX = 145;
-    const rightCoilX = 555;
-    const coilW = 100;
-    const coilH = 155;
-    const coilY = 60;
-
-    const drawRealisticCoil = (cx, cy, cw, ch, active) => {
-      // Background core cylinder
-      ctx.fillStyle = "#11141c";
-      ctx.fillRect(cx, cy, cw, ch);
-
-      // Multi-layer lustrous copper winding turns
-      const turns = 28;
-      const turnH = ch / turns;
-      for (let i = 0; i < turns; i++) {
-        const ty = cy + i * turnH;
-        const copperGrad = ctx.createLinearGradient(cx, ty, cx + cw, ty);
-        if (active && fieldMagnitude > 0) {
-          copperGrad.addColorStop(0, "#92400e");
-          copperGrad.addColorStop(0.2, "#d97706");
-          copperGrad.addColorStop(0.5, "#fde68a"); // Bright specular glint
-          copperGrad.addColorStop(0.8, "#b45309");
-          copperGrad.addColorStop(1, "#78350f");
-        } else {
-          copperGrad.addColorStop(0, "#572b0c");
-          copperGrad.addColorStop(0.3, "#92400e");
-          copperGrad.addColorStop(0.6, "#b45309");
-          copperGrad.addColorStop(1, "#451a03");
-        }
-        ctx.fillStyle = copperGrad;
-        ctx.fillRect(cx, ty + 0.5, cw, turnH - 1);
-
-        // Turn separator groove
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(cx, ty);
-        ctx.lineTo(cx + cw, ty);
-        ctx.stroke();
+    // 2. Top Field & Convention Indicator Banner (completely clear above U-magnet)
+    drawLabelPill(
+      ctx,
+      cx,
+      24,
+      bActive
+        ? (bSign > 0
+          ? `Applied Magnetic Field B = +${state.magneticFieldT.toFixed(3)} T  (−z Into Sample: Front N → Rear S)`
+          : `Applied Magnetic Field B = −${state.magneticFieldT.toFixed(3)} T  (+z Out of Sample: Front S ← Rear N)`)
+        : "Electromagnet OFF: Applied Magnetic Field B = 0.000 T",
+      {
+        bg: "#ffffff",
+        border: bActive ? "#6366f1" : "#94a3b8",
+        color: "#0f172a",
+        font: "800 13.5px Inter, sans-serif",
+        padX: 16,
+        h: 28
       }
+    );
 
-      // Top and Bottom Flange Collar Plates with mounting screws
-      const drawFlange = (fy) => {
-        const fGrad = ctx.createLinearGradient(0, fy, 0, fy + 10);
-        fGrad.addColorStop(0, "#475569");
-        fGrad.addColorStop(1, "#1e293b");
-        ctx.fillStyle = fGrad;
-        ctx.fillRect(cx - 8, fy, cw + 16, 10);
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(cx - 8, fy, cw + 16, 10);
-        // Small corner screws on flange
-        drawBolt(cx - 3, fy + 5);
-        drawBolt(cx + cw + 3, fy + 5);
-      };
+    // 3. Physically Accurate U-Shaped Electromagnet Surrounding Air Gap
+    ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
+    ctx.beginPath();
+    ctx.ellipse(cx - 12, 418, 184, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-      drawFlange(cy - 6);
-      drawFlange(cy + ch - 4);
+    drawIsoPrism(ctx, 186, 392, 376, 18, -10, -7, {
+      front: "#475569",
+      top: "#94a3b8",
+      side: "#334155",
+      stroke: "#1e293b"
+    });
 
-      // Active electromagnetic volumetric warmth glow
-      if (active && fieldMagnitude > 0) {
-        ctx.fillStyle = "rgba(245, 158, 11, 0.1)";
-        ctx.fillRect(cx - 10, cy - 8, cw + 20, ch + 16);
-      }
-    };
+    // U-Yoke Left Spine, Upper Bridge Arm, & Lower Bridge Arm
+    drawIsoPrism(ctx, 192, 82, 42, 310, -11, -8, {
+      front: "#64748b",
+      top: "#cbd5e1",
+      side: "#475569",
+      stroke: "#1e293b"
+    });
+    drawIsoPrism(ctx, 192, 70, 278, 30, -11, -8, {
+      front: "#64748b",
+      top: "#e2e8f0",
+      side: "#475569",
+      stroke: "#1e293b"
+    });
+    drawIsoPrism(ctx, 192, 360, 278, 30, -11, -8, {
+      front: "#475569",
+      top: "#94a3b8",
+      side: "#334155",
+      stroke: "#1e293b"
+    });
+    drawIsoPrism(ctx, 404, 92, 46, 86, -11, -8, {
+      front: "#475569",
+      top: "#94a3b8",
+      side: "#334155",
+      stroke: "#1e293b"
+    });
 
-    drawRealisticCoil(leftCoilX, coilY, coilW, coilH, state.magnetPowerOn);
-    drawRealisticCoil(rightCoilX, coilY, coilW, coilH, state.magnetPowerOn);
+    // Copper Solenoid Windings on Upper/Rear Core & Lower/Front Core
+    drawCopperCoil(ctx, 326, 85, 56, 19, -14, bActive, "COIL 1");
+    drawCopperCoil(ctx, 326, 374, 56, 19, 14, bActive, "COIL 2");
 
-    // 4. Heavy Machined Steel Pole Pieces projecting inward
-    const poleY = 100;
-    const poleH = 75;
-    const poleW = 75;
+    // Rear Cylindrical Pole Shoe behind air gap (-z)
+    ctx.save();
+    const rearCx = cx + 6;
+    const rearCy = cy - 4;
+    const rearPoleGrad = ctx.createRadialGradient(rearCx - 10, rearCy - 8, 8, rearCx, rearCy, 66);
+    rearPoleGrad.addColorStop(0, "#cbd5e1");
+    rearPoleGrad.addColorStop(0.76, "#64748b");
+    rearPoleGrad.addColorStop(1, "#334155");
+    ctx.fillStyle = rearPoleGrad;
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(rearCx, rearCy, 66, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
 
-    // Left Pole Piece: NORTH (N)
-    const leftPoleX = 248;
-    const leftPoleGrad = ctx.createLinearGradient(leftPoleX, poleY, leftPoleX + poleW, poleY + poleH);
-    leftPoleGrad.addColorStop(0, "#475569");
-    leftPoleGrad.addColorStop(0.5, "#64748b");
-    leftPoleGrad.addColorStop(1, "#334155");
-    ctx.fillStyle = leftPoleGrad;
-    ctx.fillRect(leftPoleX, poleY, poleW, poleH);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(leftPoleX, poleY, poleW, poleH);
+    const rearPoleChar = bActive ? (bSign > 0 ? "S" : "N") : "OFF";
+    const frontPoleChar = bActive ? (bSign > 0 ? "N" : "S") : "OFF";
 
-    // Right Pole Piece: SOUTH (S)
-    const rightPoleX = 477;
-    const rightPoleGrad = ctx.createLinearGradient(rightPoleX, poleY, rightPoleX + poleW, poleY + poleH);
-    rightPoleGrad.addColorStop(0, "#475569");
-    rightPoleGrad.addColorStop(0.5, "#64748b");
-    rightPoleGrad.addColorStop(1, "#334155");
-    ctx.fillStyle = rightPoleGrad;
-    ctx.fillRect(rightPoleX, poleY, poleW, poleH);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(rightPoleX, poleY, poleW, poleH);
+    // High-contrast Engraved Pole Badges (clear vertical separation above Current label)
+    drawLabelPill(ctx, cx, 128, `REAR POLE: ${rearPoleChar}`, {
+      bg: bActive ? (rearPoleChar === "N" ? "#b91c1c" : "#1d4ed8") : "#475569",
+      border: "#ffffff",
+      color: "#ffffff",
+      font: "800 13.5px 'JetBrains Mono', monospace",
+      padX: 10,
+      h: 24
+    });
 
-    // Pole labels engraved in metal (matching reference image)
-    const leftPoleLabel = isNormalB ? "NORTH (N)" : "SOUTH (S)";
-    const rightPoleLabel = isNormalB ? "SOUTH (S)" : "NORTH (N)";
+    // Lower Front Pole Collar & Badge (+z side)
+    drawIsoPrism(ctx, cx - 44, 336, 88, 28, -8, -6, {
+      front: "#64748b",
+      top: "#cbd5e1",
+      side: "#334155",
+      stroke: "#1e293b"
+    });
+    drawLabelPill(ctx, cx, 418, `FRONT POLE: ${frontPoleChar}`, {
+      bg: bActive ? (frontPoleChar === "N" ? "#b91c1c" : "#1d4ed8") : "#475569",
+      border: "#ffffff",
+      color: "#ffffff",
+      font: "800 13.5px 'JetBrains Mono', monospace",
+      padX: 10,
+      h: 24
+    });
 
-    ctx.font = "800 10px -apple-system, sans-serif";
-    ctx.fillStyle = "#f1f5f9";
-    ctx.textAlign = "center";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
-    ctx.shadowBlur = 3;
-    ctx.fillText(leftPoleLabel, leftPoleX + poleW / 2, poleY + poleH / 2 + 4);
-    ctx.fillText(rightPoleLabel, rightPoleX + poleW / 2, poleY + poleH / 2 + 4);
-    ctx.shadowBlur = 0;
-
-    // 5. Magnetic Flux Lines Across the Air Gap (between leftPoleX + poleW and rightPoleX)
-    const gapLeft = leftPoleX + poleW;
-    const gapRight = rightPoleX;
-
-    if (state.magnetPowerOn && fieldMagnitude > 0) {
-      const lineCount = 7;
-      const intensity = fieldMagnitude / 0.8;
-      for (let i = 0; i < lineCount; i++) {
-        const lineY = poleY + 12 + i * 8.5;
-        const alpha = 0.25 + intensity * 0.55;
-
-        ctx.strokeStyle = isNormalB ? `rgba(56, 189, 248, ${alpha})` : `rgba(244, 63, 94, ${alpha})`;
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([5, 4]);
-
+    // Perpendicular Magnetic Field Indicators (⊗ into sample vs ⊙ out of sample) surrounding slab
+    if (bActive) {
+      ctx.save();
+      const bCol = bSign > 0 ? "#4338ca" : "#0369a1";
+      ctx.strokeStyle = bCol;
+      ctx.fillStyle = bCol;
+      ctx.lineWidth = 1.8;
+      const gapMarkers = [
+        [272, 186], [568, 186],
+        [272, 294], [568, 294]
+      ];
+      for (const [gx, gy] of gapMarkers) {
+        ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.moveTo(gapLeft, lineY);
-        ctx.lineTo(gapRight, lineY);
+        ctx.arc(gx, gy, 10.5, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
-
-        // Directional flow arrow animated along the line
-        const arrowSpacing = 50;
-        const offset = (simTime * 35 * (isNormalB ? 1 : -1)) % arrowSpacing;
-        const arrowX = gapLeft + 25 + ((offset + arrowSpacing) % arrowSpacing);
-
-        if (arrowX > gapLeft + 10 && arrowX < gapRight - 10) {
-          ctx.fillStyle = isNormalB ? "#38bdf8" : "#f43f5e";
+        ctx.fillStyle = bCol;
+        if (bSign > 0) {
           ctx.beginPath();
-          if (isNormalB) {
-            ctx.moveTo(arrowX + 4, lineY);
-            ctx.lineTo(arrowX - 4, lineY - 3);
-            ctx.lineTo(arrowX - 4, lineY + 3);
-          } else {
-            ctx.moveTo(arrowX - 4, lineY);
-            ctx.lineTo(arrowX + 4, lineY - 3);
-            ctx.lineTo(arrowX + 4, lineY + 3);
-          }
+          ctx.moveTo(gx - 5.2, gy - 5.2);
+          ctx.lineTo(gx + 5.2, gy + 5.2);
+          ctx.moveTo(gx + 5.2, gy - 5.2);
+          ctx.lineTo(gx - 5.2, gy + 5.2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 3.4, 0, Math.PI * 2);
           ctx.fill();
         }
       }
-      ctx.setLineDash([]);
+      ctx.restore();
     }
 
-    // 6. Central Hall Probe PCB Card ("PHYSIX HALL PROBE" matching reference image)
-    const pcbW = 110;
-    const pcbH = 100;
-    const pcbX = 400 - pcbW / 2;
-    const poleCenterY = poleY + poleH / 2;
-    const pcbY = poleCenterY - pcbH / 2;
+    // 4. Rectangular Semiconductor Sample Slab & Distinct Terminals
+    const barW = 224;
+    const barH = 84;
+    const barX = cx - barW / 2;
+    const barY = cy - barH / 2;
 
-    // Emerald Green FR4 PCB
-    const pcbGrad = ctx.createLinearGradient(pcbX, pcbY, pcbX + pcbW, pcbY + pcbH);
-    pcbGrad.addColorStop(0, "#047857");
-    pcbGrad.addColorStop(0.5, "#065f46");
-    pcbGrad.addColorStop(1, "#064e3b");
-    ctx.fillStyle = pcbGrad;
-    ctx.fillRect(pcbX, pcbY, pcbW, pcbH);
-    ctx.strokeStyle = "rgba(52, 211, 153, 0.6)";
+    // Non-magnetic ceramic sample carrier base & brass mounting post
+    ctx.save();
+    ctx.fillStyle = "#b45309";
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(cx - 5, barY + barH + 10, 10, 42);
+    ctx.strokeRect(cx - 5, barY + barH + 10, 10, 42);
+    ctx.restore();
+
+    drawIsoPrism(ctx, barX - 12, barY - 10, barW + 24, barH + 20, 5, 4, {
+      front: "#f1f5f9",
+      top: "#e2e8f0",
+      side: "#cbd5e1",
+      stroke: "#64748b"
+    }, 1.2);
+
+    // 3D Semiconductor Wafer (depth reflects thicknessMm)
+    const thickDepth = Math.max(5, Math.min(13, 4 + state.thicknessMm * 4));
+    drawIsoPrism(ctx, barX, barY, barW, barH, thickDepth, -thickDepth * 0.65, {
+      front: isN ? "#e0f2fe" : "#fef3c7",
+      top: isN ? "#bae6fd" : "#fde68a",
+      side: isN ? "#7dd3fc" : "#fcd34d",
+      stroke: isN ? "#0369a1" : "#b45309"
+    }, 2.4);
+
+    // Longitudinal Current Contacts (Wide rectangular metallic end-caps at Left I+ and Right I-)
+    ctx.save();
+    ctx.fillStyle = "#dc2626";
+    ctx.strokeStyle = "#7f1d1d";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(pcbX, pcbY, pcbW, pcbH);
+    ctx.fillRect(barX - 7, cy - 16, 11, 32);
+    ctx.strokeRect(barX - 7, cy - 16, 11, 32);
 
-    // 4 Corner Gold Mounting Eyelets on PCB
-    const drawEyelet = (ex, ey) => {
-      ctx.fillStyle = "#eab308";
+    ctx.fillStyle = "#059669";
+    ctx.strokeStyle = "#064e3b";
+    ctx.fillRect(barX + barW - 4, cy - 16, 11, 32);
+    ctx.strokeRect(barX + barW - 4, cy - 16, 11, 32);
+
+    // Transverse Hall Voltage Contacts (Distinct circular silver/violet studs at Top +y and Bottom -y)
+    for (const [hx, hy, fillC] of [[cx, barY, "#6d28d9"], [cx, barY + barH, "#0f172a"]]) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = fillC;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(ex, ey, 3.5, 0, Math.PI * 2);
+      ctx.arc(hx, hy, 6.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#022c22";
+      ctx.stroke();
+      ctx.fillStyle = fillC;
       ctx.beginPath();
-      ctx.arc(ex, ey, 1.5, 0, Math.PI * 2);
+      ctx.arc(hx, hy, 3, 0, Math.PI * 2);
       ctx.fill();
-    };
-    drawEyelet(pcbX + 6, pcbY + 6);
-    drawEyelet(pcbX + pcbW - 6, pcbY + 6);
-    drawEyelet(pcbX + 6, pcbY + pcbH - 6);
-    drawEyelet(pcbX + pcbW - 6, pcbY + pcbH - 6);
+    }
+    ctx.restore();
 
-    // Silkscreen Text on PCB
-    ctx.font = "800 7.5px -apple-system, monospace";
-    ctx.fillStyle = "#d1fae5";
-    ctx.textAlign = "center";
-    ctx.fillText("PHYSIX HALL PROBE", pcbX + pcbW / 2, pcbY + 16);
+    // Sample Labels & Dimensions (completely clear of U-yoke spine and wires)
+    drawLabelPill(ctx, cx, barY + barH + 34, `Length L = ${state.lengthMm.toFixed(1)} mm`, {
+      bg: "#ffffff", border: "#64748b", color: "#0f172a", font: "700 13px 'JetBrains Mono', monospace", h: 22
+    });
+    drawLabelPill(ctx, barX + 10, cy - 58, `w = ${state.widthMm.toFixed(1)} mm`, {
+      bg: "#ffffff", border: "#64748b", color: "#0f172a", font: "700 13px 'JetBrains Mono', monospace", h: 22, align: "center"
+    });
 
-    // Specimen Wafer Window in Center
-    const chipW = 66;
-    const chipH = 50;
-    const chipX = pcbX + (pcbW - chipW) / 2;
-    const chipY = pcbY + 24;
+    ctx.save();
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(barX + barW + thickDepth * 0.6, barY - thickDepth * 0.4);
+    ctx.lineTo(barX + barW + 14, barY - 26);
+    ctx.stroke();
+    ctx.restore();
+    drawLabelPill(ctx, barX + barW + 14, barY - 30, `t = ${state.thicknessMm.toFixed(2)} mm`, {
+      bg: "#ffffff", border: "#64748b", color: "#0f172a", font: "700 13px 'JetBrains Mono', monospace", h: 22, align: "left"
+    });
 
-    // Wafer Glass / Metallic Window
-    ctx.fillStyle = "#0a0f1d";
-    ctx.fillRect(chipX, chipY, chipW, chipH);
+    drawLabelPill(ctx, cx + 44, barY - 12, "+y Hall", {
+      bg: "#f5f3ff", border: "#7c3aed", color: "#4c1d95", font: "800 12px 'JetBrains Mono', monospace", h: 20
+    });
+    drawLabelPill(ctx, cx - 46, barY + barH + 12, "−y Hall", {
+      bg: "#f8fafc", border: "#334155", color: "#0f172a", font: "800 12px 'JetBrains Mono', monospace", h: 20
+    });
 
-    const chipGrad = ctx.createLinearGradient(chipX, chipY, chipX + chipW, chipY + chipH);
-    chipGrad.addColorStop(0, spec.chipColor);
-    chipGrad.addColorStop(1, "#0f172a");
-    ctx.fillStyle = chipGrad;
-    ctx.fillRect(chipX, chipY, chipW, chipH);
-    ctx.strokeStyle = spec.chipColor;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(chipX, chipY, chipW, chipH);
-
-    // Wafer Label: Material (e.g. n-Ge) & Thickness
-    ctx.font = "800 10px monospace";
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.fillText(spec.shortName, chipX + chipW / 2, chipY + 16);
-
-    ctx.font = "7px monospace";
-    ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
-    ctx.fillText(`t = ${spec.thicknessMm}mm`, pcbX + pcbW / 2, pcbY + pcbH - 6);
-
-    // 7. Live Lorentz Deflected Charge Carriers Inside Wafer
-    if (state.specimenPowerOn && state.currentMa > 0) {
-      const isElectron = spec.carrierSign === -1;
-      const driftDirection = isElectron ? (isForwardI ? -1 : 1) : (isForwardI ? 1 : -1);
-      const currentSpeed = (state.currentMa / 20.0) * 1.4;
-
-      let deflectionFactor = 0;
-      if (state.magnetPowerOn && fieldMagnitude > 0) {
-        deflectionFactor = driftDirection * (isNormalB ? 1 : -1) * spec.carrierSign * (fieldMagnitude / 0.8) * 1.5;
-      }
-
-      carrierParticles.forEach((p) => {
-        if (p.x < chipX + 4) p.x = chipX + chipW - 6;
-        if (p.x > chipX + chipW - 4) p.x = chipX + 6;
-
-        p.x += driftDirection * currentSpeed * p.vx;
-        const targetY = (chipY + chipH / 2) + (deflectionFactor * 16);
-        p.y += (targetY - p.y) * 0.05;
-
-        if (p.y < chipY + 5) p.y = chipY + 5;
-        if (p.y > chipY + chipH - 5) p.y = chipY + chipH - 5;
-
-        ctx.fillStyle = isElectron ? "#38bdf8" : "#f59e0b";
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.font = "bold 6px monospace";
-        ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "center";
-        ctx.fillText(isElectron ? "-" : "+", p.x, p.y + 2);
+    if (state.specimenPowerOn) {
+      drawArrow(ctx, cx - 44 * iDir, barY - 24, cx + 44 * iDir, barY - 24, "#059669", 2.8);
+      drawLabelPill(
+        ctx,
+        cx,
+        158,
+        iDir > 0 ? `Current I = +${state.currentMa.toFixed(2)} mA (+x)` : `Current I = −${state.currentMa.toFixed(2)} mA (−x)`,
+        { bg: "#ecfdf5", border: "#059669", color: "#065f46", font: "800 13px 'JetBrains Mono', monospace", h: 22 }
+      );
+    } else {
+      drawLabelPill(ctx, cx, 158, "Sample Current I = 0.00 mA (OFF)", {
+        bg: "#f8fafc", border: "#94a3b8", color: "#475569", font: "700 13px 'JetBrains Mono', monospace", h: 22
       });
+    }
 
-      // Transverse Hall Electric Field arrow E_H
-      if (Math.abs(state.hallVoltageMv) > 0.05) {
-        const topPositive = state.measuredHallVoltageMv > 0;
-        const midX = chipX + chipW / 2;
+    // 5. Charge Carriers, Surface Edge Polarization & E_H / F_B Vectors Inside Slab
+    if (m) {
+      const deflY = m.lorentzForceDirectionY;
+      const topSign = m.accumulatedEdgeTopSign;
+      const strength = m.hallVoltageMv !== 0 ? Math.min(1, Math.max(0.45, Math.abs(m.hallVoltageMv) / 15)) : 0;
 
-        ctx.strokeStyle = "#e2e8f0";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        if (topPositive) {
-          ctx.moveTo(midX, chipY + 22);
-          ctx.lineTo(midX, chipY + chipH - 6);
-        } else {
-          ctx.moveTo(midX, chipY + chipH - 6);
-          ctx.lineTo(midX, chipY + 22);
+      if (topSign !== 0) {
+        const topSym = topSign > 0 ? "+" : "−";
+        const botSym = topSign > 0 ? "−" : "+";
+        const topCol = topSign > 0 ? "#b45309" : "#0369a1";
+        const botCol = topSign > 0 ? "#0369a1" : "#b45309";
+        ctx.save();
+        ctx.globalAlpha = 0.5 + 0.5 * strength;
+        ctx.font = "800 15px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        for (let k = 0; k < 6; k++) {
+          const ex = barX + 30 + (k * (barW - 60)) / 5;
+          ctx.fillStyle = topCol;
+          ctx.fillText(topSym, ex, barY + 15);
+          ctx.fillStyle = botCol;
+          ctx.fillText(botSym, ex, barY + barH - 5);
         }
-        ctx.stroke();
+        ctx.restore();
+      }
 
-        ctx.font = "7.5px monospace";
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillText("E_H", midX + 11, chipY + 34);
+      // Moving charge carriers kept in central span so E_H and F_B arrows remain 100% clear
+      const driftPxPerFrame = m.driftDirectionX * Math.min(2.2, 0.55 + Math.sqrt(Math.max(0, state.currentMa)) * 0.2);
+      const biasFrac = deflY * (bActive && state.specimenPowerOn ? 0.25 : 0);
+
+      for (let idx = 0; idx < carriers.length; idx++) {
+        const c = carriers[idx];
+        const uWrapped = (((c.u + carrierPhase * driftPxPerFrame) % 1) + 1) % 1;
+        const px = barX + 64 + uWrapped * (barW - 128);
+
+        const targetScreenV = Math.max(0.24, Math.min(0.76, c.vBase - biasFrac));
+        const py = barY + 18 + targetScreenV * (barH - 36);
+
+        ctx.fillStyle = isN ? "#0284c7" : "#d97706";
+        ctx.beginPath();
+        ctx.arc(px, py, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 12px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(isN ? "−" : "+", px, py + 4);
+      }
+
+      if (topSign !== 0) {
+        const ehDirScreen = topSign > 0 ? 1 : -1;
+        drawArrow(ctx, barX + 18, cy - 16 * ehDirScreen, barX + 18, cy + 16 * ehDirScreen, "#dc2626", 2.6);
+        drawLabelPill(ctx, barX + 42, cy, "E_H", {
+          bg: "#ffffff", border: "#dc2626", color: "#991b1b", font: "800 12.5px 'JetBrains Mono', monospace", padX: 4, h: 20
+        });
+
+        const fbScreenDir = -deflY;
+        drawArrow(ctx, barX + barW - 18, cy - 16 * fbScreenDir, barX + barW - 18, cy + 16 * fbScreenDir, "#6d28d9", 2.6);
+        drawLabelPill(ctx, barX + barW - 42, cy, "F_B", {
+          bg: "#ffffff", border: "#6d28d9", color: "#4c1d95", font: "800 12.5px 'JetBrains Mono', monospace", padX: 4, h: 20
+        });
       }
     }
 
-    // 8. 4 Realistic Terminal Lugs with Insulated Flex Wires (Matching Reference Image)
-    // Metallic solder lugs on PCB
-    const drawLug = (lx, ly, isVertical) => {
-      ctx.fillStyle = "#e2e8f0";
-      ctx.beginPath();
-      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#3b82f6"; // Blue insulated crimp sleeve
-      if (isVertical) {
-        ctx.fillRect(lx - 2.5, ly - 5, 5, 10);
-      } else {
-        ctx.fillRect(lx - 5, ly - 2.5, 10, 5);
-      }
-    };
+    // 6. REGION C: Organized Perimeter Cable Port Blocks & Clean Non-Crossing Leads
+    const bStr = bActive ? `${bSign > 0 ? "+" : "-"}${state.magneticFieldT.toFixed(3)} T` : "0.000 T";
+    const iStr = state.specimenPowerOn ? `${state.iPolarityForward ? "+" : "-"}${state.currentMa.toFixed(2)} mA` : "0.00 mA";
+    const vhVal = m ? m.hallVoltageMv : 0;
+    const useUv = Math.abs(vhVal) > 1e-6 && Math.abs(vhVal) < 0.1;
+    const vhStr = useUv
+      ? `${vhVal >= 0 ? "+" : ""}${(vhVal * 1000).toFixed(1)} µV`
+      : `${vhVal >= 0 ? "+" : ""}${vhVal.toFixed(3)} mV`;
 
-    // Left and Right current lugs
-    drawLug(pcbX + 4, pcbY + pcbH / 2, false);
-    drawLug(pcbX + pcbW - 4, pcbY + pcbH / 2, false);
+    drawWirePortBlock(ctx, {
+      id: "port-coils",
+      x: 14, y: 66, w: 150, h: 64,
+      title: "COIL SUPPLY",
+      reading: state.magnetPowerOn ? (bSign > 0 ? "+B (−z)" : "−B (+z)") : "OFF",
+      unitOrSub: "Click to Flip Polarity",
+      accent: "#d97706",
+      postX: 164, postY: 98,
+      onClick: () => { state.bPolarityNormal = !state.bPolarityNormal; renderAll(); }
+    });
+    drawInsulatedWire(ctx, [164, 98], [210, 98], [236, 85], [270, 85], "#d97706", 2.8);
 
-    // Top and Bottom voltage lugs
-    drawLug(pcbX + pcbW / 2 - 8, pcbY + 4, true);
-    drawLug(pcbX + pcbW / 2 + 8, pcbY + 4, true);
-    drawLug(pcbX + pcbW / 2, pcbY + pcbH - 4, true);
+    drawWirePortBlock(ctx, {
+      id: "port-dc",
+      x: 14, y: 192, w: 150, h: 64,
+      title: "DC POWER SUPPLY",
+      reading: iStr,
+      unitOrSub: state.specimenPowerOn ? "To I+ End Contact" : "Output Disabled",
+      accent: "#dc2626",
+      postX: 164, postY: 224,
+      onClick: () => { state.specimenPowerOn = !state.specimenPowerOn; renderAll(); }
+    });
+    drawInsulatedWire(ctx, [164, 224], [240, 224], [260, cy], [barX - 7, cy], "#ef4444", 3);
 
-    // Realistic curved wire harness
-    // Wire 1: Top Green Wire arching upward (Probe lead 1)
-    ctx.strokeStyle = "#10b981";
-    ctx.lineWidth = 2.5;
+    drawWirePortBlock(ctx, {
+      id: "port-gauss",
+      x: 14, y: 318, w: 150, h: 64,
+      title: "GAUSSMETER",
+      reading: bStr,
+      unitOrSub: "Air-Gap Hall Probe",
+      accent: "#4f46e5",
+      postX: 164, postY: 350,
+      onClick: () => { state.magnetPowerOn = !state.magnetPowerOn; renderAll(); }
+    });
+    const wandTipX = barX - 18;
+    const wandTipY = cy + 48;
+    drawInsulatedWire(ctx, [164, 350], [216, 350], [236, wandTipY + 14], [wandTipX - 32, wandTipY + 10], "#4f46e5", 2.4);
+    ctx.save();
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(pcbX + pcbW / 2 - 8, pcbY + 4);
-    ctx.bezierCurveTo(pcbX + pcbW / 2 - 15, pcbY - 40, 360, 10, 370, 0);
+    ctx.moveTo(wandTipX - 32, wandTipY + 10);
+    ctx.lineTo(wandTipX, wandTipY);
     ctx.stroke();
-
-    // Wire 2: Top Purple Wire arching upward (Probe lead 2)
-    ctx.strokeStyle = "#a855f7";
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = "#4f46e5";
     ctx.beginPath();
-    ctx.moveTo(pcbX + pcbW / 2 + 8, pcbY + 4);
-    ctx.bezierCurveTo(pcbX + pcbW / 2 + 15, pcbY - 40, 420, 10, 410, 0);
-    ctx.stroke();
+    ctx.arc(wandTipX, wandTipY, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    // Wire 3: Left Current Lead (Green wire curving down)
-    ctx.strokeStyle = state.specimenPowerOn ? "#10b981" : "#475569";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(pcbX + 4, pcbY + pcbH / 2);
-    ctx.bezierCurveTo(pcbX - 50, pcbY + 60, 240, 260, 230, 290);
-    ctx.stroke();
+    drawWirePortBlock(ctx, {
+      x: 672, y: 66, w: 154, h: 64,
+      title: "HALL VOLTMETER",
+      reading: vhStr,
+      unitOrSub: "+y HI / −y LO Probes",
+      accent: "#7c3aed",
+      postX: 672, postY: 98
+    });
+    // Route +y wire rightward cleanly above slab & clear of Current/REAR POLE
+    drawInsulatedWire(ctx, [cx, barY - 7], [cx + 28, barY - 26], [642, 134], [672, 90], "#7c3aed", 2.8);
+    // Route -y wire horizontally rightward first above Length L pill, then up right corridor
+    drawInsulatedWire(ctx, [cx, barY + barH + 6], [cx + 120, barY + barH + 10], [646, 300], [672, 108], "#1e293b", 2.6);
+    // Re-draw Length L pill cleanly on top layer so brass pedestal stem stays behind pill
+    drawLabelPill(ctx, cx, barY + barH + 34, `Length L = ${state.lengthMm.toFixed(1)} mm`, {
+      bg: "#ffffff", border: "#64748b", color: "#0f172a", font: "700 13px 'JetBrains Mono', monospace", h: 22
+    });
 
-    // Wire 4: Right Current Lead (Purple wire curving down)
-    ctx.strokeStyle = state.specimenPowerOn ? "#a855f7" : "#475569";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(pcbX + pcbW - 4, pcbY + pcbH / 2);
-    ctx.bezierCurveTo(pcbX + pcbW + 50, pcbY + 60, 560, 260, 570, 290);
-    ctx.stroke();
+    drawWirePortBlock(ctx, {
+      x: 672, y: 192, w: 154, h: 64,
+      title: "SERIES AMMETER",
+      reading: iStr,
+      unitOrSub: "From I− End Contact",
+      accent: "#059669",
+      postX: 672, postY: 224
+    });
+    drawInsulatedWire(ctx, [barX + barW + 7, cy], [612, cy], [626, 224], [672, 224], "#10b981", 3);
 
-    // Wire 5: Bottom probe wire (Purple looping down to meter)
-    ctx.strokeStyle = "#9333ea";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(pcbX + pcbW / 2, pcbY + pcbH - 4);
-    ctx.bezierCurveTo(pcbX + pcbW / 2 + 20, pcbY + pcbH + 40, 510, 240, 530, 225);
-    ctx.stroke();
-
-    // 9. Embedded Digital LCD / OLED Mini-Meter on the Yoke (Matching Reference Image)
-    const meterX = 450;
-    const meterY = 210;
-    const meterW = 100;
-    const meterH = 34;
-
-    // Bezel & Screen
-    ctx.fillStyle = "#05070c";
-    ctx.fillRect(meterX, meterY, meterW, meterH);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(meterX, meterY, meterW, meterH);
-
-    // Glowing Speedo/Gauge Icon
-    ctx.strokeStyle = "#38bdf8";
+    // Compact Coordinate Axis & Carrier Color Key (Bottom Right Corner)
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(meterX + 10, meterY + meterH / 2, 6, Math.PI * 0.8, Math.PI * 2.2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(meterX + 10, meterY + meterH / 2);
-    ctx.lineTo(meterX + 13, meterY + meterH / 2 - 3);
+    ctx.roundRect(672, 304, 154, 134, 8);
+    ctx.fill();
     ctx.stroke();
 
-    // Line 1: Magnetic Field Readout (Cyan / Bright Lime)
-    const bPolStr = isNormalB ? "(+B)" : "(-B)";
-    ctx.font = "800 8.5px monospace";
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = "#312e81";
+    ctx.font = "800 11.5px Inter, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(`B: ${state.effectiveFieldT.toFixed(2)} T ${bPolStr}`, meterX + 20, meterY + 13);
+    ctx.fillText("AXES & CARRIERS", 680, 323);
 
-    // Line 2: Hall Voltage Readout (Warm Amber)
-    const vhUnit = spec.id === "cu" ? "μV" : "mV";
-    ctx.fillStyle = "#f59e0b";
-    ctx.fillText(`V_Hall: ${state.measuredHallVoltageMv.toFixed(2)} ${vhUnit}`, meterX + 20, meterY + 27);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "600 12px 'JetBrains Mono', monospace";
+    ctx.fillText("+x : Current (I)", 680, 344);
+    ctx.fillText("+y : +V_H Probe", 680, 363);
+    ctx.fillText("−z : +B Into Plane", 680, 382);
 
-    // Miniature toggle switches beside meter (matching reference image)
-    const drawMiniToggle = (tx, ty) => {
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(tx, ty, 6, 12);
-      ctx.fillStyle = "#94a3b8";
-      ctx.beginPath();
-      ctx.arc(tx + 3, ty + 3, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    drawMiniToggle(meterX + meterW + 6, meterY + 10);
-    drawMiniToggle(meterX + meterW + 15, meterY + 10);
+    ctx.fillStyle = "#0284c7";
+    ctx.beginPath(); ctx.arc(686, 403, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "600 11.5px Inter, sans-serif";
+    ctx.fillText("Electrons (−)", 698, 407);
 
-    // Red & Black Banana Jacks on Yoke Edge
-    const drawJack = (jx, jy, color) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(jx, jy, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#020617";
-      ctx.beginPath();
-      ctx.arc(jx, jy, 2, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    drawJack(meterX + meterW + 36, meterY + 8, "#ef4444");
-    drawJack(meterX + meterW + 36, meterY + 24, "#64748b");
-
-    // Red and black wires leading from banana jacks
-    ctx.strokeStyle = "#ef4444";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(meterX + meterW + 36, meterY + 8);
-    ctx.bezierCurveTo(meterX + meterW + 55, meterY + 8, w - 120, 200, w - 80, 220);
-    ctx.stroke();
-
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(meterX + meterW + 36, meterY + 24);
-    ctx.bezierCurveTo(meterX + meterW + 55, meterY + 24, w - 120, 230, w - 80, 240);
-    ctx.stroke();
+    ctx.fillStyle = "#d97706";
+    ctx.beginPath(); ctx.arc(686, 424, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText("Holes (+)", 698, 428);
+    ctx.restore();
   }
 
-  // -----------------------------------------------------------
-  // Canvas 2: Microscopic Lattice OR Characteristic Plots
-  // -----------------------------------------------------------
-  function renderSecondaryCanvas() {
-    if (!graphCtx || !graphCanvas) return;
-    const ctx = graphCtx;
-    const w = GRAPH_LOGICAL_W;
-    const h = GRAPH_LOGICAL_H;
+  // =========================================================
+  // 2. THREE SCIENTIFICALLY VERIFIED GRAPHS
+  // =========================================================
+  function drawSignedLinearGraph(canvas, ctx, { xLabel, xMax, yMaxMv, pointsFn, activeX, activeYMv, xFormatter }) {
+    if (!canvas || !ctx) return;
+    prepareDpi(canvas, ctx, GRAPH_W, GRAPH_H);
+
+    const w = GRAPH_W;
+    const h = GRAPH_H;
+    const padL = 66;
+    const padR = 16;
+    const padT = 22;
+    const padB = 40;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const zeroY = padT + plotH / 2;
 
     ctx.clearRect(0, 0, w, h);
-
-    // Dark screen background with digital CRT cathode tint
-    ctx.fillStyle = "#0a0f1d";
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, h);
 
-    if (state.secondaryScreenMode === "lattice") {
-      renderMicroscopicLatticeView(ctx, w, h);
-    } else {
-      renderCharacteristicGraphView(ctx, w, h);
-    }
-  }
-
-  function renderMicroscopicLatticeView(ctx, w, h) {
-    const spec = SPECIMENS[state.currentSpecimenId] || SPECIMENS["n-ge"];
-    const isElectron = spec.carrierSign === -1;
-
-    // Header title
-    ctx.font = "bold 11px system-ui, sans-serif";
-    ctx.fillStyle = "#94a3b8";
-    ctx.textAlign = "left";
-    ctx.fillText("MICROSCOPIC CARRIER DYNAMICS", 16, 22);
-
-    ctx.font = "9.5px monospace";
-    ctx.fillStyle = "#38bdf8";
-    ctx.textAlign = "right";
-    ctx.fillText("F_L = q(v × B)", w - 16, 22);
-
-    // Draw crystal lattice atoms (hexagonal/diamond cubic nodes)
-    const cols = 7;
-    const rows = 5;
-    const startX = 35;
-    const startY = 50;
-    const spacingX = 48;
-    const spacingY = 44;
-
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.15)";
+    // Grid
+    ctx.strokeStyle = "#ede9fe";
     ctx.lineWidth = 1;
-
-    // Lattice bonds
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const x = startX + c * spacingX + ((r % 2) * (spacingX / 2));
-        const y = startY + r * spacingY;
-
-        if (c < cols - 1) {
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + spacingX, y);
-          ctx.stroke();
-        }
-        if (r < rows - 1) {
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + (r % 2 ? -spacingX / 2 : spacingX / 2), y + spacingY);
-          ctx.stroke();
-        }
-      }
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+    }
+    for (let i = 0; i <= 5; i++) {
+      const x = padL + (plotW * i) / 5;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
     }
 
-    // Atomic nuclei
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const x = startX + c * spacingX + ((r % 2) * (spacingX / 2));
-        const y = startY + r * spacingY;
+    // Axes (Zero-centered horizontal axis to distinguish +VH and -VH)
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.moveTo(padL, zeroY);
+    ctx.lineTo(padL + plotW, zeroY);
+    ctx.stroke();
 
-        ctx.fillStyle = "#1e293b";
-        ctx.beginPath();
-        ctx.arc(x, y, 7, 0, Math.PI * 2);
-        ctx.fill();
+    // Y labels
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "700 12px 'JetBrains Mono', monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`+${yMaxMv.toFixed(1)}`, padL - 7, padT + 6);
+    ctx.fillText("0.0", padL - 7, zeroY + 4);
+    ctx.fillText(`-${yMaxMv.toFixed(1)}`, padL - 7, padT + plotH + 4);
 
-        ctx.strokeStyle = "#475569";
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "7.5px monospace";
-        ctx.textAlign = "center";
-        ctx.fillText(spec.material.slice(0, 2).toUpperCase(), x, y + 2.5);
-      }
-    }
-
-    // Dynamic drifting charge carriers with velocity and Lorentz force vectors
-    const isForwardI = state.iPolarityForward;
-    const driftDir = isElectron ? (isForwardI ? -1 : 1) : (isForwardI ? 1 : -1);
-    const hasField = state.magnetPowerOn && state.magneticFieldT > 0;
-    const hasCurrent = state.specimenPowerOn && state.currentMa > 0;
-
-    latticeParticles.forEach((lp) => {
-      if (hasCurrent) {
-        lp.x += lp.vx * 0.8 + (driftDir * 1.5);
-        if (hasField) {
-          const magSign = state.bPolarityNormal ? 1 : -1;
-          const defl = driftDir * magSign * spec.carrierSign * (state.magneticFieldT / 0.8) * 1.2;
-          lp.y += defl;
-        }
-      } else {
-        lp.x += (Math.random() - 0.5) * 0.6;
-        lp.y += (Math.random() - 0.5) * 0.6;
-      }
-
-      // Wrap around bounds
-      if (lp.x < 20) lp.x = w - 20;
-      if (lp.x > w - 20) lp.x = 20;
-      if (lp.y < 35) lp.y = h - 35;
-      if (lp.y > h - 35) lp.y = 35;
-
-      // Particle
-      ctx.fillStyle = isElectron ? "#38bdf8" : "#f59e0b";
-      ctx.beginPath();
-      ctx.arc(lp.x, lp.y, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Sign
-      ctx.font = "bold 8px monospace";
-      ctx.fillStyle = "#ffffff";
-      ctx.textAlign = "center";
-      ctx.fillText(isElectron ? "-" : "+", lp.x, lp.y + 3);
-
-      // Lorentz vector arrow on sample particle
-      if (hasField && hasCurrent && lp === latticeParticles[0]) {
-        ctx.strokeStyle = "#f43f5e";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(lp.x, lp.y);
-        ctx.lineTo(lp.x, lp.y - 25);
-        ctx.stroke();
-
-        ctx.fillStyle = "#f43f5e";
-        ctx.beginPath();
-        ctx.moveTo(lp.x, lp.y - 27);
-        ctx.lineTo(lp.x - 4, lp.y - 21);
-        ctx.lineTo(lp.x + 4, lp.y - 21);
-        ctx.fill();
-
-        ctx.font = "bold 9px monospace";
-        ctx.fillText("F_L", lp.x + 12, lp.y - 20);
-      }
-    });
-
-    // Lower footer explanation
-    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-    ctx.fillRect(10, h - 38, w - 20, 28);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.strokeRect(10, h - 38, w - 20, 28);
-
-    ctx.font = "10px system-ui, sans-serif";
-    ctx.fillStyle = "#cbd5e1";
+    // X labels
     ctx.textAlign = "center";
-    ctx.fillText(
-      `Carrier: ${spec.carrierType} • Hall Angle: θ_H = ${state.hallAngleDeg.toFixed(2)}°`,
-      w / 2,
-      h - 20
-    );
-  }
-
-  function renderCharacteristicGraphView(ctx, w, h) {
-    const spec = SPECIMENS[state.currentSpecimenId] || SPECIMENS["n-ge"];
-
-    // Header
-    ctx.font = "bold 11px system-ui, sans-serif";
-    ctx.fillStyle = "#94a3b8";
-    ctx.textAlign = "left";
-    ctx.fillText("CHARACTERISTIC CURVE: V_H vs B", 16, 22);
-
-    ctx.font = "9.5px monospace";
-    ctx.fillStyle = "#a855f7";
-    ctx.textAlign = "right";
-    ctx.fillText(`I_S = ${state.currentMa.toFixed(1)} mA`, w - 16, 22);
-
-    // Graph Area Bounds
-    const gx = 45;
-    const gy = 40;
-    const gw = w - 65;
-    const gh = h - 80;
-
-    // Grid lines & Axis
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
-    ctx.lineWidth = 1;
-
-    for (let i = 0; i <= 4; i++) {
-      const y = gy + (i * gh) / 4;
-      ctx.beginPath();
-      ctx.moveTo(gx, y);
-      ctx.lineTo(gx + gw, y);
-      ctx.stroke();
+    for (let i = 0; i <= 5; i++) {
+      const xv = (i / 5) * xMax;
+      ctx.fillText(xFormatter(xv), padL + (plotW * i) / 5, padT + plotH + 17);
     }
-    for (let i = 0; i <= 4; i++) {
-      const x = gx + (i * gw) / 4;
-      ctx.beginPath();
-      ctx.moveTo(x, gy);
-      ctx.lineTo(x, gy + gh);
-      ctx.stroke();
-    }
+    ctx.font = "700 12.5px Inter, sans-serif";
+    ctx.fillText(xLabel, padL + plotW / 2, h - 6);
 
-    // Origin axis (B = 0 and V_H = 0)
-    // Middle horizontal axis line
-    const zeroY = gy + gh / 2;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    if (!state.metrics) return;
+
+    // Curve
+    ctx.strokeStyle = "#6d28d9";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    const steps = 60;
+    for (let i = 0; i <= steps; i++) {
+      const xv = (i / steps) * xMax;
+      const yv = pointsFn(xv);
+      const px = padL + (xv / xMax) * plotW;
+      const py = zeroY - (yv / yMaxMv) * (plotH / 2);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Active Point Marker
+    const ax = padL + (Math.min(xMax, Math.max(0, activeX)) / xMax) * plotW;
+    const ay = zeroY - (Math.max(-yMaxMv, Math.min(yMaxMv, activeYMv)) / yMaxMv) * (plotH / 2);
+    ctx.fillStyle = activeYMv >= 0 ? "#d97706" : "#0284c7";
+    ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(gx, zeroY);
-    ctx.lineTo(gx + gw, zeroY);
-    ctx.stroke();
-
-    // Left vertical axis
-    ctx.beginPath();
-    ctx.moveTo(gx, gy);
-    ctx.lineTo(gx, gy + gh);
-    ctx.stroke();
-
-    // Axis Labels
-    ctx.font = "9px monospace";
-    ctx.fillStyle = "#94a3b8";
-    ctx.textAlign = "right";
-    ctx.fillText("+60mV", gx - 6, gy + 10);
-    ctx.fillText("0", gx - 6, zeroY + 3);
-    ctx.fillText("-60mV", gx - 6, gy + gh);
-
-    ctx.textAlign = "center";
-    ctx.fillText("0.0T", gx, gy + gh + 14);
-    ctx.fillText("0.4T", gx + gw / 2, gy + gh + 14);
-    ctx.fillText("0.8T", gx + gw, gy + gh + 14);
-
-    // Theoretical Linear Fit Curve
-    // V_H(B) = (R_H * I * B) / t
-    const curA = (state.currentMa / 1000.0) * (state.iPolarityForward ? 1 : -1);
-    const maxB = 0.8;
-    const vH_at_maxB = ((spec.hallCoeff * curA * maxB) / spec.thicknessM) * 1e3; // mV
-
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(gx, zeroY);
-
-    // Point at B = 0.8T
-    // Scale: 60 mV = gh / 2
-    const yEnd = zeroY - (vH_at_maxB / 60.0) * (gh / 2);
-    ctx.lineTo(gx + gw, Math.max(gy, Math.min(gy + gh, yEnd)));
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Recorded Observation Points in current session for this specimen
-    state.observations
-      .filter((obs) => obs.specimenId === state.currentSpecimenId)
-      .forEach((obs) => {
-        const obsB = Math.abs(obs.fieldT);
-        const ptX = gx + (obsB / 0.8) * gw;
-        const ptY = zeroY - (obs.vHMv / 60.0) * (gh / 2);
-
-        ctx.fillStyle = "#c084fc";
-        ctx.beginPath();
-        ctx.arc(ptX, Math.max(gy, Math.min(gy + gh, ptY)), 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-      });
-
-    // Current Operating Point (Live cursor indicator)
-    const curB = state.magneticFieldT;
-    const curPtX = gx + (curB / 0.8) * gw;
-    const liveVh = state.hallVoltageMv;
-    const curPtY = zeroY - (liveVh / 60.0) * (gh / 2);
-    const boundedY = Math.max(gy, Math.min(gy + gh, curPtY));
-
-    // Glowing live reticle
-    ctx.fillStyle = "#ec4899";
-    ctx.beginPath();
-    ctx.arc(curPtX, boundedY, 6, 0, Math.PI * 2);
+    ctx.arc(ax, ay, 5, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
     ctx.stroke();
-
-    // Live Readout Label
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 9.5px monospace";
-    ctx.textAlign = curPtX > w - 80 ? "right" : "left";
-    ctx.fillText(`(${curB.toFixed(2)}T, ${liveVh.toFixed(1)}mV)`, curPtX > w - 80 ? curPtX - 10 : curPtX + 10, boundedY - 6);
-
-    // Slope & Linearity formula footer
-    ctx.font = "9.5px monospace";
-    ctx.fillStyle = "#cbd5e1";
-    ctx.textAlign = "center";
-    const slope = maxB > 0 ? (vH_at_maxB / maxB).toFixed(2) : "0.00";
-    ctx.fillText(`Slope dV_H/dB = ${slope} mV/T • Linearity R² ≈ 0.999`, w / 2, h - 10);
   }
 
-  // -----------------------------------------------------------
-  // Observations Logbook, Export, and Report
-  // -----------------------------------------------------------
-  function recordCurrentObservation() {
-    if (!state.specimenPowerOn) {
-      if (showToast) showToast("Switch ON sample current power supply before logging readings.");
+  function renderGraphs() {
+    if (!state.metrics) return;
+    const m = state.metrics;
+    const effISign = state.specimenPowerOn ? (state.iPolarityForward ? 1 : -1) : 0;
+    const effBSign = state.magnetPowerOn ? (state.bPolarityNormal ? 1 : -1) : 0;
+    const iValA = effISign * (state.currentMa * 1e-3);
+    const bValT = effBSign * state.magneticFieldT;
+
+    // Graph 1: VH vs B (0 .. 1.0 T)
+    const maxVH_B = Math.max(1, Math.abs(
+      computeHallEffectMetrics({
+        currentA: iValA || 0.01,
+        magneticFieldT: effBSign * 1.0,
+        thicknessM: m.thicknessM,
+        widthM: m.widthM,
+        lengthM: m.lengthM,
+        carrierConcentrationM3: m.carrierConcentrationM3,
+        carrierType: m.carrierType
+      }).hallVoltageMv || 15
+    ) * 1.1);
+
+    drawSignedLinearGraph(graphBCanvas, graphBCtx, {
+      xLabel: "Magnetic Flux Density |B| (T)",
+      xMax: 1.0,
+      yMaxMv: maxVH_B,
+      activeX: state.magnetPowerOn ? state.magneticFieldT : 0,
+      activeYMv: m.hallVoltageMv,
+      xFormatter: (v) => v.toFixed(1),
+      pointsFn: (bMag) => {
+        if (!state.specimenPowerOn || bMag === 0) return 0;
+        return computeHallEffectMetrics({
+          currentA: iValA,
+          magneticFieldT: effBSign * bMag,
+          thicknessM: m.thicknessM,
+          widthM: m.widthM,
+          lengthM: m.lengthM,
+          carrierConcentrationM3: m.carrierConcentrationM3,
+          carrierType: m.carrierType
+        }).hallVoltageMv;
+      }
+    });
+
+    // Graph 2: VH vs I (0 .. 50 mA)
+    const maxVH_I = Math.max(1, Math.abs(
+      computeHallEffectMetrics({
+        currentA: (effISign || 1) * 0.05,
+        magneticFieldT: bValT,
+        thicknessM: m.thicknessM,
+        widthM: m.widthM,
+        lengthM: m.lengthM,
+        carrierConcentrationM3: m.carrierConcentrationM3,
+        carrierType: m.carrierType
+      }).hallVoltageMv || 15
+    ) * 1.1);
+
+    drawSignedLinearGraph(graphICanvas, graphICtx, {
+      xLabel: "Sample Current |I| (mA)",
+      xMax: 50,
+      yMaxMv: maxVH_I,
+      activeX: state.specimenPowerOn ? state.currentMa : 0,
+      activeYMv: m.hallVoltageMv,
+      xFormatter: (v) => v.toFixed(0),
+      pointsFn: (iMa) => {
+        if (!state.magnetPowerOn || iMa < 0.01) return 0;
+        return computeHallEffectMetrics({
+          currentA: (effISign || 1) * (iMa * 1e-3),
+          magneticFieldT: bValT,
+          thicknessM: m.thicknessM,
+          widthM: m.widthM,
+          lengthM: m.lengthM,
+          carrierConcentrationM3: m.carrierConcentrationM3,
+          carrierType: m.carrierType
+        }).hallVoltageMv;
+      }
+    });
+
+    // Graph 3: VH vs Inverse Carrier Concentration (1/n) scaled cleanly around active 1/n
+    const invNActive = 1 / m.carrierConcentrationM3;
+    const invNMax = Math.max(invNActive * 2, 2e-22);
+    const maxVH_N = Math.max(1, Math.abs(
+      computeHallEffectMetrics({
+        currentA: iValA || 0.01,
+        magneticFieldT: bValT,
+        thicknessM: m.thicknessM,
+        widthM: m.widthM,
+        lengthM: m.lengthM,
+        carrierConcentrationM3: 1 / invNMax,
+        carrierType: m.carrierType
+      }).hallVoltageMv || 15
+    ) * 1.1);
+
+    drawSignedLinearGraph(graphInvNCanvas, graphInvNCtx, {
+      xLabel: "Inverse Density 1/n (×10⁻²² m³)",
+      xMax: invNMax * 1e22,
+      yMaxMv: maxVH_N,
+      activeX: invNActive * 1e22,
+      activeYMv: m.hallVoltageMv,
+      xFormatter: (v) => v.toFixed(1),
+      pointsFn: (scaledInvN) => {
+        if (!state.specimenPowerOn || !state.magnetPowerOn || scaledInvN <= 0) return 0;
+        const nVal = 1 / (scaledInvN * 1e-22);
+        return computeHallEffectMetrics({
+          currentA: iValA,
+          magneticFieldT: bValT,
+          thicknessM: m.thicknessM,
+          widthM: m.widthM,
+          lengthM: m.lengthM,
+          carrierConcentrationM3: nVal,
+          carrierType: m.carrierType
+        }).hallVoltageMv;
+      }
+    });
+  }
+
+  // =========================================================
+  // 3. DASHBOARD & MODE B SOLVER
+  // =========================================================
+  function formatSci(val, unit = "") {
+    if (val === 0) return `0${unit ? " " + unit : ""}`;
+    return `${val.toExponential(3)}${unit ? " " + unit : ""}`;
+  }
+
+  function updateDashboardUI() {
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+
+    const errEl = document.getElementById("hall-validation-error");
+    if (state.validationError) {
+      if (errEl) {
+        errEl.textContent = state.validationError;
+        errEl.classList.remove("hidden");
+      }
+      return;
+    } else if (errEl) {
+      errEl.classList.add("hidden");
+    }
+
+    const m = state.metrics;
+    if (!m) return;
+
+    // Header & status pills
+    const stPill = document.getElementById("hall-status-pill");
+    if (stPill) {
+      stPill.textContent = state.animRunning ? "Animation: Running" : "Animation: Paused";
+      stPill.className = `hall-pill ${state.animRunning ? "status-running" : "status-paused"}`;
+    }
+    const animBtn = document.getElementById("hall-btn-anim-toggle");
+    if (animBtn) animBtn.textContent = state.animRunning ? "Pause Animation" : "Start Animation";
+    setText("hall-supply-pill", `Current: ${state.specimenPowerOn ? "ON" : "OFF"} • B: ${state.magnetPowerOn ? "ON" : "OFF"}`);
+
+    // Power & polarity buttons
+    const magBtn = document.getElementById("hall-btn-power-magnet");
+    if (magBtn) { magBtn.textContent = `Magnet: ${state.magnetPowerOn ? "ON" : "OFF"}`; magBtn.classList.toggle("active", state.magnetPowerOn); }
+    const sampBtn = document.getElementById("hall-btn-power-sample");
+    if (sampBtn) { sampBtn.textContent = `Current: ${state.specimenPowerOn ? "ON" : "OFF"}`; sampBtn.classList.toggle("active", state.specimenPowerOn); }
+    const polIBtn = document.getElementById("hall-btn-pol-i");
+    if (polIBtn) { polIBtn.textContent = state.iPolarityForward ? "Reverse Current (+I → right)" : "Reverse Current (-I ← left)"; }
+    const polBBtn = document.getElementById("hall-btn-pol-b");
+    if (polBBtn) { polBBtn.textContent = state.bPolarityNormal ? "Reverse B-Field (+B into plane)" : "Reverse B-Field (-B out of plane)"; }
+
+    document.getElementById("hall-btn-type-n")?.classList.toggle("active", state.carrierType === "n-type");
+    document.getElementById("hall-btn-type-p")?.classList.toggle("active", state.carrierType === "p-type");
+
+    // Control badges
+    const matLabel = MATERIAL_PRESETS[state.materialKey]?.shortName || (state.carrierType === "n-type" ? "Custom n-Type" : "Custom p-Type");
+    setText("hall-specimen-hud-badge", `${matLabel} • t = ${state.thicknessMm.toFixed(2)} mm`);
+    setText("hall-current-val", state.specimenPowerOn ? `${state.iPolarityForward ? "+" : "-"}${state.currentMa.toFixed(1)} mA` : "0.0 mA (OFF)");
+    setText("hall-field-val", state.magnetPowerOn ? `${state.bPolarityNormal ? "+" : "-"}${state.magneticFieldT.toFixed(2)} T` : "0.00 T (OFF)");
+    setText("hall-carrier-conc-display", `${state.carrierConcentrationM3.toExponential(2)} m⁻³`);
+
+    // Region B: Dedicated 4-Instrument Console Readouts & Region D Summary Bar (DOM)
+    const useUv = Math.abs(m.hallVoltageMv) > 1e-6 && Math.abs(m.hallVoltageMv) < 0.1;
+    const dvmEl = document.getElementById("hall-dvm-readout");
+    if (dvmEl) {
+      const sign = m.hallVoltageMv > 0 ? "+" : "";
+      dvmEl.textContent = useUv
+        ? `${sign}${(m.hallVoltageMv * 1000).toFixed(1)} µV`
+        : `${sign}${m.hallVoltageMv.toFixed(3)} mV`;
+      dvmEl.className = `hall-dvm-screen ${m.hallVoltageMv > 1e-6 ? "pos" : m.hallVoltageMv < -1e-6 ? "neg" : "zero"}`;
+    }
+    setText(
+      "hall-dvm-polarity",
+      m.hallVoltageMv > 1e-6
+        ? "Top (+y) Positive • Bottom (−y) Negative"
+        : m.hallVoltageMv < -1e-6
+        ? "Top (+y) Negative • Bottom (−y) Positive"
+        : "Zero Transverse Potential (Equilibrium)"
+    );
+    setText("hall-console-vh-unit", useUv ? "RANGE: µV" : "RANGE: mV");
+
+    const signedMaStr = state.specimenPowerOn ? `${state.iPolarityForward ? "+" : "-"}${state.currentMa.toFixed(2)} mA` : "0.00 mA";
+    setText("hall-console-ammeter", signedMaStr);
+    setText("hall-console-ammeter-sub", state.specimenPowerOn ? `Current Density J = ${formatSci(m.currentDensityAm2, "A/m²")}` : "Loop Open (Zero Drift Current)");
+
+    const bActiveNow = state.magnetPowerOn && state.magneticFieldT > 0;
+    const bSignNow = state.bPolarityNormal ? 1 : -1;
+    const bStrFull = bActiveNow ? `${bSignNow > 0 ? "+" : "-"}${state.magneticFieldT.toFixed(3)} T` : "0.000 T";
+    setText("hall-console-gauss", bStrFull);
+    setText("hall-console-gauss-sub", bActiveNow ? `${(bSignNow * state.magneticFieldT * 1000).toFixed(1)} mT • ${bSignNow > 0 ? "N-Front → S-Rear" : "S-Front ← N-Rear"}` : "Electromagnet De-energized (OFF)");
+    const gaussLed = document.getElementById("hall-console-gauss-led");
+    if (gaussLed) {
+      gaussLed.textContent = state.magnetPowerOn ? "PROBE ACTIVE" : "MAGNET OFF";
+      gaussLed.className = `hall-meter-badge ${state.magnetPowerOn ? "is-on" : "is-off"}`;
+    }
+
+    setText("hall-console-supply", state.specimenPowerOn ? `${state.iPolarityForward ? "+" : "-"}${state.currentMa.toFixed(2)} mA` : "OFF (0.00 mA)");
+    setText("hall-console-supply-sub", state.specimenPowerOn ? `Constant Current • Pol: ${state.iPolarityForward ? "+I (+x right)" : "−I (−x left)"}` : "Current Output Disabled");
+    const supLed = document.getElementById("hall-console-supply-led");
+    if (supLed) {
+      supLed.textContent = state.specimenPowerOn ? "OUTPUT ON" : "OUTPUT OFF";
+      supLed.className = `hall-meter-badge ${state.specimenPowerOn ? "is-on" : "is-off"}`;
+    }
+
+    // Sync Region B Instrument Faceplate Buttons
+    document.getElementById("hall-inst-i-pwr")?.classList.toggle("active", state.specimenPowerOn);
+    document.getElementById("hall-inst-i-pol")?.classList.toggle("active", !state.iPolarityForward);
+    document.getElementById("hall-inst-b-pwr")?.classList.toggle("active", state.magnetPowerOn);
+    document.getElementById("hall-inst-b-pol")?.classList.toggle("active", !state.bPolarityNormal);
+
+    // Region D Top Summary Bar
+    setText("hall-sum-i", signedMaStr);
+    setText("hall-sum-b", bStrFull);
+    setText("hall-sum-dims", `Sample: ${m.carrierType === "n-type" ? "N-Type" : "P-Type"} • ${state.lengthMm.toFixed(1)} × ${state.widthMm.toFixed(1)} × ${state.thicknessMm.toFixed(2)} mm`);
+
+    // 10-Card Dashboard
+    setText("hall-res-vh", `${m.hallVoltageMv >= 0 ? "+" : ""}${m.hallVoltageMv.toFixed(3)} mV`);
+    setText("hall-res-rh", formatSci(m.hallCoeffM3C, "m³/C"));
+    setText("hall-res-n", formatSci(m.carrierConcentrationM3, "m⁻³"));
+    setText("hall-res-eh", `${m.hallElectricFieldVm >= 0 ? "+" : ""}${m.hallElectricFieldVm.toFixed(3)} V/m`);
+    setText("hall-res-j", formatSci(m.currentDensityAm2, "A/m²"));
+    setText("hall-res-vd", `${m.driftSpeedMs.toFixed(3)} m/s`);
+    setText("hall-res-vd-dir", m.driftDirectionX === 0 ? "Zero drift" : `Along ${m.driftDirectionX > 0 ? "+x" : "−x"} (${m.carrierType === "n-type" ? "Electrons" : "Holes"})`);
+
+    if (m.mobilityM2Vs !== null) {
+      setText("hall-res-mu", `${m.mobilityM2Vs.toFixed(4)} m²/(V·s)`);
+      setText("hall-res-mu-note", `Derived from |RH| / ρ (ρ=${state.resistivityOhmM} Ω·m)`);
+    } else {
+      setText("hall-res-mu", "Unavailable");
+      setText("hall-res-mu-note", "Provide resistivity ρ or σ to determine μ");
+    }
+
+    setText("hall-res-fb", formatSci(m.magneticForceN, "N"));
+    setText("hall-res-type", m.carrierType === "n-type" ? "N-type (Electrons)" : "P-type (Holes)");
+    setText("hall-res-temp", `Ambient T = ${state.temperatureK} K`);
+    setText("hall-res-pol", m.hallVoltageV > 0 ? "Positive (+y > −y)" : m.hallVoltageV < 0 ? "Negative (+y < −y)" : "Zero (No Field/I)");
+
+    // Mode A live box
+    const modeABox = document.getElementById("hall-mode-a-summary");
+    if (modeABox) {
+      modeABox.innerHTML = `<strong>Live Forward State:</strong> R<sub>H</sub> = ${m.hallCoeffM3C.toExponential(3)} m³/C, V<sub>H</sub> = ${m.hallVoltageMv >= 0 ? "+" : ""}${m.hallVoltageMv.toFixed(3)} mV, |v<sub>d</sub>| = ${m.driftSpeedMs.toFixed(3)} m/s.`;
+    }
+  }
+
+  function runModeBSolver() {
+    const out = document.getElementById("hall-modeb-output");
+    if (!out) return;
+
+    const vhMv = parseFloat(document.getElementById("hall-b-vh")?.value);
+    const iMa = parseFloat(document.getElementById("hall-b-i")?.value);
+    const bT = parseFloat(document.getElementById("hall-b-b")?.value);
+    const tMm = parseFloat(document.getElementById("hall-b-t")?.value);
+    const rho = state.omitResistivity ? null : state.resistivityOhmM;
+
+    const res = calculateCarrierFromHallMeasurement({
+      hallVoltageV: vhMv * 1e-3,
+      currentA: iMa * 1e-3,
+      magneticFieldT: bT,
+      thicknessM: tMm * 1e-3,
+      resistivityOhmM: rho
+    });
+
+    if (!res.valid) {
+      out.innerHTML = `<span style="color:#b91c1c; font-weight:700;">Cannot Solve:</span> ${res.error}`;
       return;
     }
 
-    const spec = SPECIMENS[state.currentSpecimenId] || SPECIMENS["n-ge"];
-    calculatePhysics();
+    const typeLabel = res.carrierType === "n-type" ? "N-type (Electrons, R_H < 0)" : "P-type (Holes, R_H > 0)";
+    const muLine = res.mobilityM2Vs !== null
+      ? ` &bull; Hall Mobility μ = <strong>${res.mobilityM2Vs.toFixed(4)} m²/(V·s)</strong>`
+      : " &bull; Mobility μ: Unavailable (omit ρ)";
+    out.innerHTML = `
+      <div><strong>Solved Hall Coefficient:</strong> R<sub>H</sub> = V<sub>H</sub>·t / (I·B) = <strong>${res.hallCoeffM3C.toExponential(4)} m³/C</strong></div>
+      <div><strong>Carrier Concentration:</strong> n = 1 / (e·|R<sub>H</sub>|) = <strong>${res.carrierConcentrationM3.toExponential(4)} m⁻³</strong></div>
+      <div style="margin-top:4px; color:#5b21b6;"><strong>Inferred Type:</strong> ${typeLabel}${muLine}</div>
+      <div style="font-size:11.5px; color:#475569; margin-top:4px;">Note: Single-carrier formula assumes one dominant carrier (n ≫ p or p ≫ n) and Hall factor r<sub>H</sub> = 1.</div>
+    `;
 
-    const reading = {
-      id: state.observations.length + 1,
-      specimenId: spec.id,
-      specimenName: spec.name,
-      shortName: spec.shortName,
-      material: spec.material,
-      carrierType: spec.carrierType,
-      currentMa: Number((state.currentMa * (state.iPolarityForward ? 1 : -1)).toFixed(1)),
-      fieldT: Number((state.magneticFieldT * (state.bPolarityNormal ? 1 : -1)).toFixed(3)),
-      offsetMv: Number(state.offsetVoltageMv.toFixed(2)),
-      vHMv: Number(state.measuredHallVoltageMv.toFixed(2)),
-      hallCoeff: Number(state.evaluatedHallCoeff.toExponential(3)),
-      carrierDensity: Number(state.evaluatedCarrierDensity.toExponential(3)),
-      thicknessMm: spec.thicknessMm,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-    };
-
-    state.observations.push(reading);
-    renderObservationsTable();
-
-    // Check Challenges Progress
-    evaluateChallengesOnRecord(reading);
-
-    if (onExperimentRecorded) {
-      onExperimentRecorded("hall-effect", {
-        experimentName: "Hall Effect in Semiconductor & Metal Probes",
-        completed: true,
-        score: 95,
-        xpEarned: 25
-      });
-    }
-
-    if (showToast) {
-      showToast(`Recorded Observation #${reading.id}: ${spec.shortName} (V_H = ${reading.vHMv} mV)`);
+    // Challenge 3 check
+    if (!state.challenges.carrierDensity.completed) {
+      state.challenges.carrierDensity.solved = true;
+      evaluateChallenges();
     }
   }
 
+  // =========================================================
+  // 4. OBSERVATION LOGBOOK & CSV / PDF EXPORTS
+  // =========================================================
   function renderObservationsTable() {
-    const emptyState = document.getElementById("hall-obs-empty");
-    const table = document.getElementById("hall-obs-table");
     const tbody = document.getElementById("hall-obs-tbody");
-    const countBadge = document.getElementById("hall-obs-count-badge");
+    const table = document.getElementById("hall-obs-table");
+    const empty = document.getElementById("hall-obs-empty");
+    const badge = document.getElementById("hall-obs-count-badge");
 
-    if (countBadge) {
-      countBadge.textContent = `${state.observations.length} Reading${state.observations.length === 1 ? "" : "s"}`;
-    }
-
-    if (!table || !tbody) return;
+    if (badge) badge.textContent = `${state.observations.length} Reading${state.observations.length === 1 ? "" : "s"}`;
 
     if (state.observations.length === 0) {
-      if (emptyState) emptyState.classList.remove("hidden");
-      table.classList.add("hidden");
-      tbody.innerHTML = "";
-      updateObservationsSummaryBar();
+      table?.classList.add("hidden");
+      empty?.classList.remove("hidden");
+    } else {
+      table?.classList.remove("hidden");
+      empty?.classList.add("hidden");
+      if (tbody) {
+        tbody.innerHTML = state.observations
+          .map((o, idx) => `
+            <tr>
+              <td>#${idx + 1}</td>
+              <td>${o.currentA.toFixed(4)}</td>
+              <td>${o.fieldT.toFixed(3)}</td>
+              <td>${o.thicknessM.toExponential(3)}</td>
+              <td>${o.hallVoltageV.toExponential(4)}</td>
+              <td>${o.hallCoeffM3C !== null ? o.hallCoeffM3C.toExponential(4) : "— (B=0)"}</td>
+              <td>${o.carrierDensityM3 !== null ? o.carrierDensityM3.toExponential(3) : "—"}</td>
+              <td>${o.carrierType === "n-type" ? "N-type" : "P-type"}</td>
+              <td>${o.timestampLabel}</td>
+              <td><button type="button" class="hall-control-btn" data-del-hall-obs="${idx}">Delete</button></td>
+            </tr>
+          `)
+          .join("");
+      }
+    }
+  }
+
+  function recordCurrentObservation() {
+    if (state.validationError || !state.metrics || !state.specimenPowerOn) {
+      showToast?.("Cannot record invalid or zero-current state. Ensure current ON and valid inputs.");
       return;
     }
 
-    if (emptyState) emptyState.classList.add("hidden");
-    table.classList.remove("hidden");
-    tbody.innerHTML = "";
+    const m = state.metrics;
+    // Full precision SI storage matching physics engine
+    const canInvertModeB = m.magneticFieldT !== 0 && m.currentA !== 0 && m.hallVoltageV !== 0;
+    const rhMeasured = canInvertModeB ? (m.hallVoltageV * m.thicknessM) / (m.currentA * m.magneticFieldT) : m.hallCoeffM3C;
+    const nMeasured = canInvertModeB ? 1 / (1.602176634e-19 * Math.abs(rhMeasured)) : m.carrierConcentrationM3;
 
-    state.observations.forEach((obs) => {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td><strong>#${obs.id}</strong></td>
-        <td><span class="obs-tag" style="background:rgba(139, 92, 246, 0.2); color:#c084fc; border:1px solid rgba(139, 92, 246, 0.4); border-radius:4px; padding:2px 6px;">${obs.shortName}</span></td>
-        <td>${obs.currentMa >= 0 ? "+" : ""}${obs.currentMa} mA</td>
-        <td>${obs.fieldT >= 0 ? "+" : ""}${obs.fieldT} T</td>
-        <td><strong>${obs.vHMv >= 0 ? "+" : ""}${obs.vHMv} ${obs.specimenId === "cu" ? "μV" : "mV"}</strong></td>
-        <td><code>${obs.hallCoeff}</code></td>
-        <td><code>${formatScientificNotation(obs.carrierDensity, "m⁻³")}</code></td>
-        <td>${obs.carrierType.split(" ")[0]}</td>
-        <td><span style="font-size:11px; color:#94a3b8;">${obs.timestamp}</span></td>
-        <td>
-          <button type="button" class="btn-obs-del" data-del-id="${obs.id}" title="Delete Reading" style="background:none; border:none; color:#f43f5e; cursor:pointer; font-size:14px; padding:2px 6px;">
-            ✕
-          </button>
-        </td>
-      `;
-      tbody.appendChild(tr);
+    const now = new Date();
+    state.observations.push({
+      currentA: m.currentA,
+      fieldT: m.magneticFieldT,
+      thicknessM: m.thicknessM,
+      hallVoltageV: m.hallVoltageV,
+      hallCoeffM3C: rhMeasured,
+      carrierDensityM3: nMeasured,
+      carrierType: m.carrierType,
+      timestampIso: now.toISOString(),
+      timestampLabel: now.toLocaleTimeString()
     });
 
-    tbody.querySelectorAll(".btn-obs-del").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        const idToDelete = Number(btn.getAttribute("data-del-id"));
-        state.observations = state.observations.filter((o) => o.id !== idToDelete);
-        renderObservationsTable();
-        if (showToast) showToast(`Deleted Observation #${idToDelete}`);
-      });
-    });
-
-    updateObservationsSummaryBar();
-  }
-
-  function updateObservationsSummaryBar() {
-    const meanVhEl = document.getElementById("hall-mean-vh");
-    const meanRhEl = document.getElementById("hall-mean-rh");
-    const meanDensityEl = document.getElementById("hall-mean-density");
-    const totalSamplesEl = document.getElementById("hall-total-samples");
-
-    if (state.observations.length === 0) {
-      if (meanVhEl) meanVhEl.textContent = "--";
-      if (meanRhEl) meanRhEl.textContent = "--";
-      if (meanDensityEl) meanDensityEl.textContent = "--";
-      if (totalSamplesEl) totalSamplesEl.textContent = "0";
-      return;
-    }
-
-    const totalVh = state.observations.reduce((acc, o) => acc + o.vHMv, 0);
-    const meanVh = (totalVh / state.observations.length).toFixed(2);
-
-    const validSemi = state.observations.filter((o) => o.specimenId !== "cu");
-    let meanDensityStr = "--";
-    let meanRhStr = "--";
-
-    if (validSemi.length > 0) {
-      const avgN = validSemi.reduce((acc, o) => acc + Number(o.carrierDensity), 0) / validSemi.length;
-      meanDensityStr = formatScientificNotation(avgN, "m⁻³");
-
-      const avgRh = validSemi.reduce((acc, o) => acc + Number(o.hallCoeff), 0) / validSemi.length;
-      meanRhStr = `${(avgRh * 1e2).toFixed(2)} × 10⁻²`;
-    }
-
-    const uniqueSamples = new Set(state.observations.map((o) => o.specimenId)).size;
-
-    if (meanVhEl) meanVhEl.textContent = `${meanVh} mV`;
-    if (meanRhEl) meanRhEl.textContent = meanRhStr;
-    if (meanDensityEl) meanDensityEl.textContent = meanDensityStr;
-    if (totalSamplesEl) totalSamplesEl.textContent = `${uniqueSamples}`;
-  }
-
-  function clearObservations() {
-    state.observations = [];
     renderObservationsTable();
-    if (showToast) showToast("All Hall Effect observations cleared.");
+    evaluateChallenges(m);
+
+    if (typeof onExperimentRecorded === "function") {
+      onExperimentRecorded("hall-effect", {
+        currentA: m.currentA,
+        magneticFieldT: m.magneticFieldT,
+        hallVoltageV: m.hallVoltageV,
+        hallCoeffM3C: rhMeasured,
+        carrierConcentrationM3: nMeasured,
+        observationsCount: state.observations.length
+      });
+    }
+    showToast?.(`Recorded Hall trial: I=${(m.currentA * 1e3).toFixed(1)} mA, B=${m.magneticFieldT.toFixed(2)} T, VH=${m.hallVoltageMv.toFixed(3)} mV.`);
   }
 
-  function exportObservationsCsv() {
-    if (isUserAuthenticated && !isUserAuthenticated()) {
-      if (openLoginModal) {
-        openLoginModal("Exporting Hall Effect observations requires account sign-in. Sign in to download your CSV dataset!");
-      } else if (showToast) {
-        showToast("Please sign in to export observations to CSV.");
-      }
-      return;
-    }
-
+  function exportCsv() {
     if (state.observations.length === 0) {
-      if (showToast) showToast("No observations to export.");
+      showToast?.("No observations recorded to export.");
       return;
     }
-
-    let csv = "data:text/csv;charset=utf-8,";
-    csv += "Reading_ID,Specimen_Name,Material,Carrier_Type,Current_mA,Field_Tesla,Offset_mV,Hall_Voltage_mV,Hall_Coefficient_m3_per_C,Carrier_Density_per_m3,Thickness_mm,Timestamp\n";
-
-    state.observations.forEach((o) => {
-      csv += `${o.id},"${o.specimenName}","${o.material}","${o.carrierType}",${o.currentMa},${o.fieldT},${o.offsetMv},${o.vHMv},${o.hallCoeff},${o.carrierDensity},${o.thicknessMm},"${o.timestamp}"\n`;
+    let csv = "Trial,Current (A),Magnetic Field (T),Thickness (m),Hall Voltage (V),Hall Coefficient (m^3/C),Carrier Concentration (m^-3),Carrier Type,Timestamp\n";
+    state.observations.forEach((o, idx) => {
+      csv += `${idx + 1},${o.currentA},${o.fieldT},${o.thicknessM},${o.hallVoltageV},${o.hallCoeffM3C},${o.carrierDensityM3},${o.carrierType},${o.timestampIso}\n`;
     });
-
-    const encodedUri = encodeURI(csv);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `PhysiX_Hall_Effect_Lab_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
-
-    if (showToast) showToast("Exported observation data to CSV.");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Hall_Effect_Observations_${state.carrierType}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    window.dispatchEvent(new CustomEvent("physix:csv-exported"));
+    showToast?.("Exported Hall Effect CSV.");
   }
 
-  function exportObservationsPdf() {
-    if (isUserAuthenticated && !isUserAuthenticated()) {
-      if (openLoginModal) {
-        openLoginModal("Generating official Hall Effect PDF lab reports requires account sign-in. Sign in to download your report!");
-      } else if (showToast) {
-        showToast("Please sign in to download PDF reports.");
-      }
-      return;
-    }
-
+  function exportPdf() {
     if (state.observations.length === 0) {
-      if (showToast) showToast("No observations recorded yet. Record observations first!");
+      showToast?.("Record at least one observation before exporting PDF.");
       return;
     }
-
-    const profile = getStoredUserProfile ? getStoredUserProfile() : {};
-    const studentName = (profile?.name || "").trim() || "Guest Student";
-    const collegeName = (profile?.college || profile?.occ || "").trim() || "---";
-    const studentEmail = profile?.email || (getActiveUserId && getActiveUserId() !== "guest" && String(getActiveUserId()).includes("@") ? `${getActiveUserId()}` : "guest@physix.lab");
-    const studentRole = profile?.edu || "Student Researcher";
-
-    const totalVh = state.observations.reduce((acc, o) => acc + o.vHMv, 0);
-    const meanVh = (totalVh / state.observations.length).toFixed(2);
-    const uniqueSamples = new Set(state.observations.map((o) => o.specimenName)).size;
-
-    const columns = [
-      "ID",
-      "Specimen",
-      "Carrier Type",
-      "Current (mA)",
-      "Field B (T)",
-      "Hall Voltage (mV)",
-      "Hall Coeff (m³/C)",
-      "Carrier Density (m⁻³)",
-      "Time"
-    ];
-
-    const rows = state.observations.map((obs) => [
-      `#${obs.id}`,
-      obs.shortName,
-      obs.carrierType.split(" ")[0],
-      `${obs.currentMa >= 0 ? "+" : ""}${obs.currentMa}`,
-      `${obs.fieldT >= 0 ? "+" : ""}${obs.fieldT}`,
-      `${obs.vHMv >= 0 ? "+" : ""}${obs.vHMv}`,
-      obs.hallCoeff,
-      obs.carrierDensity,
-      obs.timestamp
+    const rows = state.observations.map((o, idx) => [
+      `#${idx + 1}`,
+      `${o.currentA.toFixed(4)} A`,
+      `${o.fieldT.toFixed(3)} T`,
+      `${o.thicknessM.toExponential(3)} m`,
+      `${o.hallVoltageV.toExponential(4)} V`,
+      `${o.hallCoeffM3C.toExponential(4)}`,
+      `${o.carrierDensityM3.toExponential(3)}`
     ]);
 
-    const btn = document.getElementById("hall-btn-export-pdf");
-    if (btn && btn.disabled) return;
-    if (btn) {
-      btn.disabled = true;
-      btn.setAttribute("data-orig-html", btn.innerHTML);
-      btn.innerHTML = `<span>Generating Report...</span>`;
-    }
-
-    try {
-      generateLabReportPdf({
-        labTitle: "Hall Effect in Semiconductor & Metal Probes Logbook",
-        labSubtitle: "Lorentz Force Magnetotransport, Carrier Concentration & Hall Coefficient Evaluation",
-        experimentCode: "EXP-04",
-        studentName,
-        collegeName,
-        studentEmail,
-        studentRole,
-        summaryMetrics: [
-          { label: "Total Observations", value: `${state.observations.length} Readings`, color: [139, 92, 246] },
-          { label: "Mean Hall Voltage", value: `${meanVh} mV`, color: [56, 189, 248] },
-          { label: "Specimens Tested", value: `${uniqueSamples} Types`, color: [16, 185, 129] },
-          { label: "Peak Magnetic Field", value: "0.80 Tesla", color: [245, 158, 11] }
-        ],
-        columns,
-        rows,
-        filename: `PhysiX_Hall_Effect_Report_${Date.now()}.pdf`,
-        orientation: "landscape"
-      });
-
-      if (showToast) showToast("Generated official Hall Effect Laboratory Report (PDF)!");
-      if (btn) btn.innerHTML = `<span>Report Exported!</span>`;
-    } catch (err) {
-      console.error("[PDF Export] Error generating report:", err);
-      if (showToast) showToast("Failed to generate PDF. Check console for details.");
-    } finally {
-      if (btn) {
-        setTimeout(() => {
-          btn.disabled = false;
-          btn.innerHTML = btn.getAttribute("data-orig-html") || `<span>Export PDF Logbook</span>`;
-        }, 1500);
-      }
-    }
+    const last = state.observations[state.observations.length - 1];
+    generateLabReportPdf({
+      labTitle: "Hall Effect Semiconductor Laboratory",
+      labSubtitle: "Lorentz Carrier Deflection, Hall Coefficient & Carrier Concentration Analysis",
+      experimentCode: "PHYS-HALL",
+      summaryCards: [
+        { label: "Latest Current I", value: `${last.currentA.toFixed(4)} A` },
+        { label: "Latest Field B", value: `${last.fieldT.toFixed(3)} T` },
+        { label: "Hall Coeff R_H", value: `${last.hallCoeffM3C.toExponential(3)} m³/C` },
+        { label: "Carrier Density n", value: `${last.carrierDensityM3.toExponential(3)} m⁻³` }
+      ],
+      columns: ["Trial", "Current (A)", "Field (T)", "Thickness (m)", "V_H (V)", "R_H (m³/C)", "n (m⁻³)"],
+      rows,
+      conclusions: [
+        `Equations: R_H = +/-1/(ne), V_H = R_H·I·B/t, E_H = V_H/w, n = 1/(e|R_H|).`,
+        `Recorded date: ${new Date().toLocaleDateString()} | Carrier Type: ${last.carrierType}.`,
+        `Latest determination yields R_H = ${last.hallCoeffM3C.toExponential(4)} m³/C and n = ${last.carrierDensityM3.toExponential(3)} m⁻³.`
+      ]
+    });
   }
 
-  function openLabResultsModal() {
-    const modal = document.getElementById("hall-results-modal");
-    if (!modal) return;
+  // =========================================================
+  // 5. CHALLENGES & RESET
+  // =========================================================
+  function evaluateChallenges(latestMetric = null) {
+    if (latestMetric) {
+      if (latestMetric.carrierType === "n-type") state.challenges.carrierType.testedN = true;
+      if (latestMetric.carrierType === "p-type") state.challenges.carrierType.testedP = true;
+      if (latestMetric.magneticFieldT < 0 || latestMetric.currentA < 0) state.challenges.carrierType.reversedPol = true;
+      const bAbs = Math.abs(latestMetric.magneticFieldT);
+      if (bAbs > 0 && !state.challenges.linearSweep.fields.some((f) => Math.abs(f - bAbs) < 0.04)) {
+        state.challenges.linearSweep.fields.push(bAbs);
+      }
+    }
 
-    // Populate report metrics
-    const resCount = document.getElementById("hall-res-count");
-    const resVh = document.getElementById("hall-res-vh");
-    const resDensity = document.getElementById("hall-res-density");
-    const resXp = document.getElementById("hall-res-xp");
-    const resTbody = document.getElementById("hall-res-tbody");
+    const ch1Done = state.challenges.carrierType.completed || (state.challenges.carrierType.testedN && state.challenges.carrierType.testedP && state.challenges.carrierType.reversedPol);
+    const ch2Done = state.challenges.linearSweep.completed || state.challenges.linearSweep.fields.length >= 4;
+    const ch3Done = state.challenges.carrierDensity.completed || (state.challenges.carrierDensity.solved && state.observations.length >= 1);
 
-    const totalObs = state.observations.length;
-    if (resCount) resCount.textContent = `${totalObs}`;
-
-    const totalVh = state.observations.reduce((acc, o) => acc + o.vHMv, 0);
-    const meanVh = totalObs > 0 ? (totalVh / totalObs).toFixed(2) : "0.00";
-    if (resVh) resVh.textContent = `${meanVh} mV`;
-
-    const semiObs = state.observations.filter((o) => o.specimenId !== "cu");
-    if (resDensity) {
-      if (semiObs.length > 0) {
-        const avgN = semiObs.reduce((acc, o) => acc + Number(o.carrierDensity), 0) / semiObs.length;
-        resDensity.textContent = formatScientificNotation(avgN, "m⁻³");
+    const syncCh = (key, cardId, tagId, chId, xp, name, done, progText) => {
+      const card = document.getElementById(cardId);
+      const tag = document.getElementById(tagId);
+      if (tag) tag.textContent = done ? "Completed ✓" : progText;
+      if (done) {
+        if (!state.challenges[key].completed) {
+          state.challenges[key].completed = true;
+          if (typeof onChallengeCompleted === "function") {
+            onChallengeCompleted({ challengeId: chId, xp, name });
+          } else {
+            onXpAwarded?.(xp, name);
+            unlockBadge?.(chId, name);
+          }
+        }
+        card?.classList.add("completed");
+        if (tag) tag.className = "challenge-status-tag completed";
       } else {
-        resDensity.textContent = "--";
+        card?.classList.remove("completed");
+        if (tag) tag.className = "challenge-status-tag pending";
       }
-    }
+    };
 
-    // Calculate earned XP from challenges
-    let xpSum = 0;
-    if (state.challenges.carrierType.completed) xpSum += state.challenges.carrierType.xp;
-    if (state.challenges.linearSweep.completed) xpSum += state.challenges.linearSweep.xp;
-    if (state.challenges.carrierDensity.completed) xpSum += state.challenges.carrierDensity.xp;
-    if (resXp) resXp.textContent = `+${xpSum} XP`;
-
-    // Populate observations summary in report modal
-    if (resTbody) {
-      resTbody.innerHTML = "";
-      state.observations.slice(0, 10).forEach((o) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td>#${o.id}</td>
-          <td>${o.shortName}</td>
-          <td>${o.currentMa} mA</td>
-          <td>${o.fieldT} T</td>
-          <td><strong>${o.vHMv} ${o.specimenId === "cu" ? "μV" : "mV"}</strong></td>
-          <td>${formatScientificNotation(o.carrierDensity, "m⁻³")}</td>
-        `;
-        resTbody.appendChild(tr);
-      });
-    }
-
-    modal.classList.remove("hidden");
-  }
-
-  function closeLabResultsModal() {
-    const modal = document.getElementById("hall-results-modal");
-    if (modal) modal.classList.add("hidden");
-  }
-
-  // -----------------------------------------------------------
-  // Gamified Mastery Challenges Engine
-  // -----------------------------------------------------------
-  function evaluateChallengesOnRecord(reading) {
-    // Challenge 1: Carrier Type & Polarity Inversion (+100 XP)
-    if (!state.challenges.carrierType.completed) {
-      if (reading.specimenId === "n-ge") state.challenges.carrierType.testedNGe = true;
-      if (reading.specimenId === "p-ge") state.challenges.carrierType.testedPGe = true;
-      if (reading.fieldT < 0 || reading.currentMa < 0) state.challenges.carrierType.invertedPolarity = true;
-
-      const tag1 = document.getElementById("hall-ch-tag-1");
-      let stepsCompleted = 0;
-      if (state.challenges.carrierType.testedNGe) stepsCompleted++;
-      if (state.challenges.carrierType.testedPGe) stepsCompleted++;
-      if (state.challenges.carrierType.invertedPolarity) stepsCompleted++;
-
-      if (tag1 && !state.challenges.carrierType.completed) {
-        tag1.textContent = `${stepsCompleted} / 3 Verified`;
-      }
-
-      if (state.challenges.carrierType.testedNGe && state.challenges.carrierType.testedPGe && state.challenges.carrierType.invertedPolarity) {
-        state.challenges.carrierType.completed = true;
-        if (tag1) {
-          tag1.className = "challenge-status-tag completed";
-          tag1.textContent = "Completed (+100 XP)";
-        }
-        if (onChallengeCompleted) {
-          onChallengeCompleted({ challengeId: "hall-effect.carrierType", xp: 100, name: "Carrier Type & Polarity Law" });
-        }
-        if (onXpAwarded) onXpAwarded(100, "Mastered Hall Effect Carrier Type & Polarity Reversal!");
-        if (showToast) showToast("Challenge Unlocked: Carrier Type & Polarity Law (+100 XP)!");
-      }
-    }
-
-    // Challenge 2: Magnetic Field Linear Sweep (+125 XP)
-    if (!state.challenges.linearSweep.completed) {
-      const bAbs = Math.abs(reading.fieldT);
-      if (bAbs >= 0.05 && !state.challenges.linearSweep.recordedFields.some((f) => Math.abs(f - bAbs) < 0.08)) {
-        state.challenges.linearSweep.recordedFields.push(bAbs);
-      }
-
-      const count = state.challenges.linearSweep.recordedFields.length;
-      const tag2 = document.getElementById("hall-ch-tag-2");
-      if (tag2 && !state.challenges.linearSweep.completed) {
-        tag2.textContent = `${count} / 4 Field Points Logged`;
-      }
-
-      if (count >= 4) {
-        state.challenges.linearSweep.completed = true;
-        if (tag2) {
-          tag2.className = "challenge-status-tag completed";
-          tag2.textContent = "Completed (+125 XP)";
-        }
-        if (onChallengeCompleted) {
-          onChallengeCompleted({ challengeId: "hall-effect.linearSweep", xp: 125, name: "Magnetic Linearity Sweep" });
-        }
-        if (onXpAwarded) onXpAwarded(125, "Mastered Hall Voltage Linearity vs Magnetic Flux Density!");
-        if (showToast) showToast("Challenge Unlocked: Magnetic Linearity Sweep (+125 XP)!");
-      }
-    }
-
-    // Challenge 3: Quantum Carrier Concentration Determination (+150 XP)
-    if (!state.challenges.carrierDensity.completed) {
-      // Must be calibrated with offset ~ 0, and non-zero B and I
-      if (Math.abs(state.offsetVoltageMv) < 0.05 && Math.abs(reading.fieldT) >= 0.20 && Math.abs(reading.currentMa) >= 15.0) {
-        const spec = SPECIMENS[reading.specimenId];
-        const evaluatedN = Number(reading.carrierDensity);
-        const theoryN = spec.carrierDensity;
-        const errorPct = Math.abs((evaluatedN - theoryN) / theoryN) * 100;
-
-        if (errorPct <= 5.0) {
-          state.challenges.carrierDensity.completed = true;
-          const tag3 = document.getElementById("hall-ch-tag-3");
-          if (tag3) {
-            tag3.className = "challenge-status-tag completed";
-            tag3.textContent = "Completed (+150 XP)";
-          }
-          if (onChallengeCompleted) {
-            onChallengeCompleted({ challengeId: "hall-effect.carrierDensity", xp: 150, name: "Quantum Carrier Concentration" });
-          }
-          if (onXpAwarded) onXpAwarded(150, "Mastered High-Precision Carrier Concentration Evaluation!");
-          if (showToast) showToast("Challenge Unlocked: Quantum Carrier Concentration (+150 XP)!");
-        }
-      }
-    }
+    const c1Count = (state.challenges.carrierType.testedN ? 1 : 0) + (state.challenges.carrierType.testedP ? 1 : 0) + (state.challenges.carrierType.reversedPol ? 1 : 0);
+    syncCh("carrierType", "hall-ch-card-1", "hall-ch-tag-1", "hall-effect.carrierType", 100, "Carrier Type & Polarity Law", ch1Done, `${c1Count} / 3 Verified`);
+    syncCh("linearSweep", "hall-ch-card-2", "hall-ch-tag-2", "hall-effect.linearSweep", 125, "Magnetic Linearity Sweep", ch2Done, `${Math.min(4, state.challenges.linearSweep.fields.length)} / 4 Field Points Logged`);
+    syncCh("carrierDensity", "hall-ch-card-3", "hall-ch-tag-3", "hall-effect.carrierDensity", 150, "Carrier Density Extraction", ch3Done, "Pending Analysis");
 
     updateChallengeCounters();
-    saveChallengesToStorage();
   }
 
   function updateChallengeCounters() {
-    const totalCountEl = document.getElementById("hall-challenges-completed-count");
-    const totalXpEl = document.getElementById("hall-user-total-challenge-xp");
-
-    let completed = 0;
-    let xpSum = 0;
-
-    if (state.challenges.carrierType.completed) {
-      completed++;
-      xpSum += state.challenges.carrierType.xp;
+    let count = 0;
+    let xp = 0;
+    for (const c of Object.values(state.challenges)) {
+      if (c.completed) { count += 1; xp += c.xp; }
     }
-    if (state.challenges.linearSweep.completed) {
-      completed++;
-      xpSum += state.challenges.linearSweep.xp;
-    }
-    if (state.challenges.carrierDensity.completed) {
-      completed++;
-      xpSum += state.challenges.carrierDensity.xp;
-    }
-
-    if (totalCountEl) totalCountEl.textContent = `${completed} / 3 Complete`;
-    if (totalXpEl) totalXpEl.textContent = `+${xpSum} XP`;
-  }
-
-  function saveChallengesToStorage() {
-    try {
-      const data = {
-        carrierType: { completed: state.challenges.carrierType.completed },
-        linearSweep: { completed: state.challenges.linearSweep.completed },
-        carrierDensity: { completed: state.challenges.carrierDensity.completed }
-      };
-      localStorage.setItem("physix_hall_challenges", JSON.stringify(data));
-    } catch (e) {}
-  }
-
-  function loadChallengesFromStorage() {
-    try {
-      const saved = JSON.parse(localStorage.getItem("physix_hall_challenges") || "{}");
-      if (saved.carrierType?.completed) {
-        state.challenges.carrierType.completed = true;
-        const tag1 = document.getElementById("hall-ch-tag-1");
-        if (tag1) {
-          tag1.className = "challenge-status-tag completed";
-          tag1.textContent = "Completed (+100 XP)";
-        }
-      }
-      if (saved.linearSweep?.completed) {
-        state.challenges.linearSweep.completed = true;
-        const tag2 = document.getElementById("hall-ch-tag-2");
-        if (tag2) {
-          tag2.className = "challenge-status-tag completed";
-          tag2.textContent = "Completed (+125 XP)";
-        }
-      }
-      if (saved.carrierDensity?.completed) {
-        state.challenges.carrierDensity.completed = true;
-        const tag3 = document.getElementById("hall-ch-tag-3");
-        if (tag3) {
-          tag3.className = "challenge-status-tag completed";
-          tag3.textContent = "Completed (+150 XP)";
-        }
-      }
-      updateChallengeCounters();
-    } catch (e) {}
+    const cEl = document.getElementById("hall-challenges-completed-count");
+    if (cEl) cEl.textContent = `${count} / 3 Complete`;
+    const xEl = document.getElementById("hall-user-total-challenge-xp");
+    if (xEl) xEl.textContent = `+${xp} XP`;
   }
 
   function hydrateChallenges(candidateList = []) {
-    const set = new Set(candidateList);
-    if (set.has("hall-effect.carrierType") && !state.challenges.carrierType.completed) {
-      state.challenges.carrierType.completed = true;
-      const tag1 = document.getElementById("hall-ch-tag-1");
-      if (tag1) {
-        tag1.className = "challenge-status-tag completed";
-        tag1.textContent = "Completed (+100 XP)";
-      }
-    }
-    if (set.has("hall-effect.linearSweep") && !state.challenges.linearSweep.completed) {
-      state.challenges.linearSweep.completed = true;
-      const tag2 = document.getElementById("hall-ch-tag-2");
-      if (tag2) {
-        tag2.className = "challenge-status-tag completed";
-        tag2.textContent = "Completed (+125 XP)";
-      }
-    }
-    if (set.has("hall-effect.carrierDensity") && !state.challenges.carrierDensity.completed) {
-      state.challenges.carrierDensity.completed = true;
-      const tag3 = document.getElementById("hall-ch-tag-3");
-      if (tag3) {
-        tag3.className = "challenge-status-tag completed";
-        tag3.textContent = "Completed (+150 XP)";
-      }
-    }
-    updateChallengeCounters();
+    const ids = new Set(candidateList.map((c) => (typeof c === "string" ? c : c?.challengeId)).filter(Boolean));
+    if (ids.has("hall-effect.carrierType")) state.challenges.carrierType.completed = true;
+    if (ids.has("hall-effect.linearSweep")) state.challenges.linearSweep.completed = true;
+    if (ids.has("hall-effect.carrierDensity")) state.challenges.carrierDensity.completed = true;
+    evaluateChallenges();
   }
 
-  // -----------------------------------------------------------
-  // Event Bindings
-  // -----------------------------------------------------------
+  function resetExperiment() {
+    state.animRunning = true;
+    state.magnetPowerOn = true;
+    state.specimenPowerOn = true;
+    state.iPolarityForward = true;
+    state.bPolarityNormal = true;
+    state.currentMa = 10.0;
+    state.magneticFieldT = 0.5;
+    state.thicknessMm = 0.5;
+    state.widthMm = 5.0;
+    state.lengthMm = 20.0;
+    state.carrierConcentrationM3 = 1e22;
+    state.carrierType = "n-type";
+    state.materialKey = "custom-n";
+    state.temperatureK = 300;
+    state.resistivityOhmM = 0.015;
+    state.omitResistivity = false;
+
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal("hall-slider-current", "10");
+    setVal("hall-input-current", "10");
+    setVal("hall-slider-field", "0.50");
+    setVal("hall-input-field", "0.50");
+    setVal("hall-material-select", "custom-n");
+    setVal("hall-slider-conc-exp", "22");
+    setVal("hall-input-conc", "1e22");
+    setVal("hall-slider-temp", "300");
+    setVal("hall-input-temp", "300");
+    setVal("hall-input-t", "0.50");
+    setVal("hall-input-w", "5.0");
+    setVal("hall-input-l", "20.0");
+    setVal("hall-slider-rho", "0.015");
+    setVal("hall-input-rho", "0.015");
+    const chk = document.getElementById("hall-chk-rho-na");
+    if (chk) chk.checked = false;
+
+    renderAll();
+    showToast?.("Reset Hall Effect experiment to baseline (10 mA, 0.5 T, t=0.5 mm, n=10²² m⁻³, N-type).");
+  }
+
+  // =========================================================
+  // 6. EVENT BINDINGS & ANIMATION LOOP
+  // =========================================================
   function bindEvents() {
-    // Hardware Power Switches
-    const btnPowerSample = document.getElementById("hall-btn-power-sample");
-    btnPowerSample?.addEventListener("click", () => {
-      state.specimenPowerOn = !state.specimenPowerOn;
-      updateDomHud();
-      if (showToast) showToast(`Sample Current Supply: ${state.specimenPowerOn ? "ENABLED" : "OFF"}`);
+    if (eventsBound) return;
+    eventsBound = true;
+
+    document.getElementById("hall-btn-anim-toggle")?.addEventListener("click", () => {
+      state.animRunning = !state.animRunning;
+      updateDashboardUI();
+    });
+    document.getElementById("hall-btn-reset")?.addEventListener("click", resetExperiment);
+    document.getElementById("hall-btn-help")?.addEventListener("click", () => {
+      document.getElementById("btn-open-help")?.click();
     });
 
-    const btnPowerMagnet = document.getElementById("hall-btn-power-magnet");
-    btnPowerMagnet?.addEventListener("click", () => {
-      state.magnetPowerOn = !state.magnetPowerOn;
-      updateDomHud();
-      if (showToast) showToast(`Electromagnet Field Supply: ${state.magnetPowerOn ? "ENABLED" : "OFF"}`);
+    document.getElementById("hall-btn-power-magnet")?.addEventListener("click", () => { state.magnetPowerOn = !state.magnetPowerOn; renderAll(); });
+    document.getElementById("hall-btn-power-sample")?.addEventListener("click", () => { state.specimenPowerOn = !state.specimenPowerOn; renderAll(); });
+    document.getElementById("hall-btn-pol-i")?.addEventListener("click", () => { state.iPolarityForward = !state.iPolarityForward; renderAll(); });
+    document.getElementById("hall-btn-pol-b")?.addEventListener("click", () => { state.bPolarityNormal = !state.bPolarityNormal; renderAll(); });
+
+    // Current controls
+    const curSlider = document.getElementById("hall-slider-current");
+    const curInput = document.getElementById("hall-input-current");
+    const setCurrent = (val, src = null) => {
+      state.currentMa = val;
+      if (curSlider && src !== curSlider && val >= 1 && val <= 50) curSlider.value = String(val);
+      if (curInput && src !== curInput) curInput.value = String(val);
+      renderAll();
+    };
+    curSlider?.addEventListener("input", (e) => setCurrent(parseFloat(e.target.value), curSlider));
+    curInput?.addEventListener("input", (e) => setCurrent(parseFloat(e.target.value), curInput));
+    document.getElementById("hall-btn-inc-current")?.addEventListener("click", () => setCurrent(Math.min(50, Number((state.currentMa + 1).toFixed(1)))));
+    document.getElementById("hall-btn-dec-current")?.addEventListener("click", () => setCurrent(Math.max(1, Number((state.currentMa - 1).toFixed(1)))));
+
+    // Magnetic field controls
+    const bSlider = document.getElementById("hall-slider-field");
+    const bInput = document.getElementById("hall-input-field");
+    const setField = (val, src = null) => {
+      state.magneticFieldT = val;
+      if (bSlider && src !== bSlider && val >= 0 && val <= 1) bSlider.value = String(val);
+      if (bInput && src !== bInput) bInput.value = String(val);
+      renderAll();
+    };
+    bSlider?.addEventListener("input", (e) => setField(parseFloat(e.target.value), bSlider));
+    bInput?.addEventListener("input", (e) => setField(parseFloat(e.target.value), bInput));
+    document.getElementById("hall-btn-inc-field")?.addEventListener("click", () => setField(Math.min(1.0, Number((state.magneticFieldT + 0.05).toFixed(2)))));
+    document.getElementById("hall-btn-dec-field")?.addEventListener("click", () => setField(Math.max(0.0, Number((state.magneticFieldT - 0.05).toFixed(2)))));
+
+    // Region B Instrument Faceplate Switches (placed after setCurrent & setField declarations)
+    document.getElementById("hall-inst-i-pwr")?.addEventListener("click", () => { state.specimenPowerOn = !state.specimenPowerOn; renderAll(); });
+    document.getElementById("hall-inst-i-pol")?.addEventListener("click", () => { state.iPolarityForward = !state.iPolarityForward; renderAll(); });
+    document.getElementById("hall-inst-i-dec")?.addEventListener("click", () => setCurrent(Math.max(1, Number((state.currentMa - 2).toFixed(1)))));
+    document.getElementById("hall-inst-i-inc")?.addEventListener("click", () => setCurrent(Math.min(50, Number((state.currentMa + 2).toFixed(1)))));
+    document.getElementById("hall-inst-b-pwr")?.addEventListener("click", () => { state.magnetPowerOn = !state.magnetPowerOn; renderAll(); });
+    document.getElementById("hall-inst-b-pol")?.addEventListener("click", () => { state.bPolarityNormal = !state.bPolarityNormal; renderAll(); });
+    document.getElementById("hall-inst-b-dec")?.addEventListener("click", () => setField(Math.max(0, Number((state.magneticFieldT - 0.05).toFixed(2)))));
+    document.getElementById("hall-inst-b-inc")?.addEventListener("click", () => setField(Math.min(1.0, Number((state.magneticFieldT + 0.05).toFixed(2)))));
+
+    // Resistivity controls (for mobility)
+    const rhoSlider = document.getElementById("hall-slider-rho");
+    const rhoInput = document.getElementById("hall-input-rho");
+    const setRho = (val, src = null) => {
+      state.resistivityOhmM = val;
+      if (rhoSlider && src !== rhoSlider && val >= 0.001 && val <= 1) rhoSlider.value = String(val);
+      if (rhoInput && src !== rhoInput) rhoInput.value = String(val);
+      renderAll();
+    };
+    rhoSlider?.addEventListener("input", (e) => setRho(parseFloat(e.target.value), rhoSlider));
+    rhoInput?.addEventListener("input", (e) => setRho(parseFloat(e.target.value), rhoInput));
+    document.getElementById("hall-chk-rho-na")?.addEventListener("change", (e) => {
+      state.omitResistivity = !!e.target.checked;
+      renderAll();
     });
 
-    // Polarity Inversion Switches
-    const btnPolB = document.getElementById("hall-btn-pol-b");
-    btnPolB?.addEventListener("click", () => {
-      state.bPolarityNormal = !state.bPolarityNormal;
-      updateDomHud();
-      if (showToast) showToast(`Magnetic Polarity: ${state.bPolarityNormal ? "+B (Normal)" : "-B (Inverted)"}`);
+    // Material preset, Carrier Type & Concentration
+    const matSel = document.getElementById("hall-material-select");
+    const expSlider = document.getElementById("hall-slider-conc-exp");
+    const concInput = document.getElementById("hall-input-conc");
+    matSel?.addEventListener("change", (e) => {
+      const k = e.target.value;
+      state.materialKey = k;
+      const preset = MATERIAL_PRESETS[k];
+      if (preset) {
+        state.carrierType = preset.carrierType;
+        state.carrierConcentrationM3 = preset.carrierConcentrationM3;
+        state.resistivityOhmM = preset.resistivityOhmM;
+        state.thicknessMm = preset.thicknessMm;
+        state.widthMm = preset.widthMm;
+        state.lengthMm = preset.lengthMm;
+        if (expSlider) expSlider.value = String(Math.log10(preset.carrierConcentrationM3));
+        if (concInput) concInput.value = preset.carrierConcentrationM3.toExponential(2);
+        if (rhoInput) rhoInput.value = String(preset.resistivityOhmM);
+        document.getElementById("hall-input-t").value = String(preset.thicknessMm);
+        document.getElementById("hall-input-w").value = String(preset.widthMm);
+        document.getElementById("hall-input-l").value = String(preset.lengthMm);
+      }
+      renderAll();
     });
 
-    const btnPolI = document.getElementById("hall-btn-pol-i");
-    btnPolI?.addEventListener("click", () => {
-      state.iPolarityForward = !state.iPolarityForward;
-      updateDomHud();
-      if (showToast) showToast(`Current Direction: ${state.iPolarityForward ? "+I (Forward)" : "-I (Reverse)"}`);
+    document.getElementById("hall-btn-type-n")?.addEventListener("click", () => {
+      state.carrierType = "n-type";
+      state.materialKey = "custom";
+      if (matSel) matSel.value = "custom";
+      renderAll();
+    });
+    document.getElementById("hall-btn-type-p")?.addEventListener("click", () => {
+      state.carrierType = "p-type";
+      state.materialKey = "custom";
+      if (matSel) matSel.value = "custom";
+      renderAll();
     });
 
-    // Specimen Material Selector Chips
-    document.querySelectorAll(".hall-specimen-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        const specId = chip.getAttribute("data-specimen");
-        if (SPECIMENS[specId]) {
-          state.currentSpecimenId = specId;
-          updateDomHud();
-          if (showToast) showToast(`Mounted Specimen: ${SPECIMENS[specId].name}`);
-        }
-      });
+    expSlider?.addEventListener("input", (e) => {
+      const exp = parseFloat(e.target.value);
+      state.carrierConcentrationM3 = Math.pow(10, exp);
+      state.materialKey = "custom";
+      if (matSel) matSel.value = "custom";
+      if (concInput) concInput.value = state.carrierConcentrationM3.toExponential(2);
+      renderAll();
+    });
+    concInput?.addEventListener("input", (e) => {
+      const n = parseFloat(e.target.value);
+      state.carrierConcentrationM3 = n;
+      state.materialKey = "custom";
+      if (matSel) matSel.value = "custom";
+      if (expSlider && Number.isFinite(n) && n > 0) expSlider.value = String(Math.min(25, Math.max(20, Math.log10(n))));
+      renderAll();
     });
 
-    // Secondary Screen Mode Toggle Buttons (Lattice vs Characteristic Graph)
-    const btnModeGraph = document.getElementById("hall-btn-mode-graph");
-    const btnModeLattice = document.getElementById("hall-btn-mode-lattice");
-
-    btnModeGraph?.addEventListener("click", () => {
-      state.secondaryScreenMode = "graph";
-      btnModeGraph.classList.add("active");
-      btnModeLattice?.classList.remove("active");
+    // Temperature
+    const tSlider = document.getElementById("hall-slider-temp");
+    const tInput = document.getElementById("hall-input-temp");
+    tSlider?.addEventListener("input", (e) => {
+      state.temperatureK = parseFloat(e.target.value);
+      if (tInput) tInput.value = String(state.temperatureK);
+      renderAll();
+    });
+    tInput?.addEventListener("input", (e) => {
+      state.temperatureK = parseFloat(e.target.value);
+      if (tSlider && state.temperatureK >= 200 && state.temperatureK <= 400) tSlider.value = String(state.temperatureK);
+      renderAll();
     });
 
-    btnModeLattice?.addEventListener("click", () => {
-      state.secondaryScreenMode = "lattice";
-      btnModeLattice.classList.add("active");
-      btnModeGraph?.classList.remove("active");
+    // Geometry
+    document.getElementById("hall-input-t")?.addEventListener("input", (e) => { state.thicknessMm = parseFloat(e.target.value); renderAll(); });
+    document.getElementById("hall-input-w")?.addEventListener("input", (e) => { state.widthMm = parseFloat(e.target.value); renderAll(); });
+    document.getElementById("hall-input-l")?.addEventListener("input", (e) => { state.lengthMm = parseFloat(e.target.value); renderAll(); });
+
+    // Mode B Unknown Carrier Solver
+    document.getElementById("hall-btn-fill-modeb")?.addEventListener("click", () => {
+      if (!state.metrics) return;
+      const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setV("hall-b-vh", state.metrics.hallVoltageMv.toFixed(4));
+      setV("hall-b-i", ((state.metrics.currentA) * 1e3).toFixed(2));
+      setV("hall-b-b", state.metrics.magneticFieldT.toFixed(3));
+      setV("hall-b-t", state.thicknessMm.toFixed(3));
+      runModeBSolver();
+    });
+    document.getElementById("hall-btn-solve-modeb")?.addEventListener("click", runModeBSolver);
+
+    // Observations & Exports
+    document.getElementById("hall-btn-record")?.addEventListener("click", recordCurrentObservation);
+    document.getElementById("hall-btn-record-table")?.addEventListener("click", recordCurrentObservation);
+    document.getElementById("hall-btn-export-csv")?.addEventListener("click", exportCsv);
+    document.getElementById("hall-btn-export-pdf")?.addEventListener("click", exportPdf);
+    document.getElementById("hall-btn-clear-obs")?.addEventListener("click", () => {
+      if (state.observations.length === 0) {
+        showToast?.("No observations to clear.");
+        return;
+      }
+      if (window.confirm("Clear all recorded Hall Effect observations?")) {
+        state.observations = [];
+        renderObservationsTable();
+        showToast?.("Cleared Hall Effect observation logbook.");
+      }
+    });
+    // Fit-to-View vs Scroll-Pan Toggle on narrow viewports & live HiDPI resize recalculation
+    const fitBtn = document.getElementById("hall-btn-fit-view");
+    const scrollBox = document.getElementById("hall-canvas-scroll-box");
+    fitBtn?.addEventListener("click", () => {
+      const fitted = scrollBox?.classList.toggle("is-fit-view");
+      fitBtn.textContent = fitted ? "Zoom / Pan View" : "Fit Apparatus";
+    });
+    window?.addEventListener?.("resize", () => {
+      if (isInitialized) renderAll();
     });
 
-    // Current Slider & Steppers
-    const sliderCurrent = document.getElementById("hall-slider-current");
-    sliderCurrent?.addEventListener("input", (e) => {
-      state.currentMa = parseFloat(e.target.value);
-      updateDomHud();
+    // Interactive Apparatus Canvas Instrument Hotspots
+    const toLogicalPt = (e) => {
+      if (!benchCanvas || typeof benchCanvas.getBoundingClientRect !== "function") {
+        return { x: e.offsetX ?? 0, y: e.offsetY ?? 0 };
+      }
+      const rect = benchCanvas.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) {
+        return { x: e.offsetX ?? 0, y: e.offsetY ?? 0 };
+      }
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * BENCH_W,
+        y: ((e.clientY - rect.top) / rect.height) * BENCH_H
+      };
+    };
+
+    benchCanvas?.addEventListener("mousemove", (e) => {
+      const pt = toLogicalPt(e);
+      const hit = benchHotspots.find((h) => pt.x >= h.x && pt.x <= h.x + h.w && pt.y >= h.y && pt.y <= h.y + h.h);
+      const nextId = hit ? hit.id : null;
+      if (nextId !== hoverHotspotId) {
+        hoverHotspotId = nextId;
+        benchCanvas.classList?.toggle("is-interactive", !!hit);
+        renderBenchCanvas();
+      }
     });
 
-    const btnDecCurrent = document.getElementById("hall-btn-dec-current");
-    btnDecCurrent?.addEventListener("click", () => {
-      state.currentMa = Math.max(0.0, parseFloat((state.currentMa - 5.0).toFixed(1)));
-      updateDomHud();
+    benchCanvas?.addEventListener("mouseleave", () => {
+      if (hoverHotspotId !== null) {
+        hoverHotspotId = null;
+        benchCanvas?.classList?.remove("is-interactive");
+        renderBenchCanvas();
+      }
     });
 
-    const btnIncCurrent = document.getElementById("hall-btn-inc-current");
-    btnIncCurrent?.addEventListener("click", () => {
-      state.currentMa = Math.min(50.0, parseFloat((state.currentMa + 5.0).toFixed(1)));
-      updateDomHud();
+    benchCanvas?.addEventListener("click", (e) => {
+      const pt = toLogicalPt(e);
+      const hit = benchHotspots.find((h) => pt.x >= h.x && pt.x <= h.x + h.w && pt.y >= h.y && pt.y <= h.y + h.h);
+      if (hit && typeof hit.onClick === "function") {
+        hit.onClick();
+      }
     });
 
-    // Current Quick Presets
-    document.querySelectorAll(".hall-preset-btn-cur").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const val = parseFloat(btn.getAttribute("data-cur"));
-        if (!isNaN(val)) {
-          state.currentMa = val;
-          updateDomHud();
-        }
-      });
+    document.getElementById("hall-obs-tbody")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del-hall-obs]");
+      if (!btn) return;
+      const idx = parseInt(btn.getAttribute("data-del-hall-obs"), 10);
+      if (!isNaN(idx) && idx >= 0 && idx < state.observations.length) {
+        state.observations.splice(idx, 1);
+        renderObservationsTable();
+      }
     });
-
-    // Magnetic Field Slider & Steppers
-    const sliderField = document.getElementById("hall-slider-field");
-    sliderField?.addEventListener("input", (e) => {
-      state.magneticFieldT = parseFloat(e.target.value);
-      updateDomHud();
-    });
-
-    const btnDecField = document.getElementById("hall-btn-dec-field");
-    btnDecField?.addEventListener("click", () => {
-      state.magneticFieldT = Math.max(0.0, parseFloat((state.magneticFieldT - 0.1).toFixed(2)));
-      updateDomHud();
-    });
-
-    const btnIncField = document.getElementById("hall-btn-inc-field");
-    btnIncField?.addEventListener("click", () => {
-      state.magneticFieldT = Math.min(0.8, parseFloat((state.magneticFieldT + 0.1).toFixed(2)));
-      updateDomHud();
-    });
-
-    // Field Quick Presets
-    document.querySelectorAll(".hall-preset-btn-field").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const val = parseFloat(btn.getAttribute("data-field"));
-        if (!isNaN(val)) {
-          state.magneticFieldT = val;
-          updateDomHud();
-        }
-      });
-    });
-
-    // Offset Null Potentiometer Slider
-    const sliderOffset = document.getElementById("hall-slider-offset");
-    sliderOffset?.addEventListener("input", (e) => {
-      state.offsetVoltageMv = parseFloat(e.target.value);
-      updateDomHud();
-    });
-
-    const btnZeroOffset = document.getElementById("hall-btn-zero-offset");
-    btnZeroOffset?.addEventListener("click", () => {
-      state.offsetVoltageMv = 0.0;
-      updateDomHud();
-      if (showToast) showToast("Zero-Null Potentiometer Balanced: V_offset = 0.00 mV");
-    });
-
-    // Action Buttons
-    const btnRecord = document.getElementById("hall-btn-record");
-    btnRecord?.addEventListener("click", recordCurrentObservation);
-
-    const btnLabReport = document.getElementById("hall-btn-view-results");
-    btnLabReport?.addEventListener("click", openLabResultsModal);
-
-    const btnCloseReport = document.getElementById("hall-btn-close-results");
-    btnCloseReport?.addEventListener("click", closeLabResultsModal);
-
-    const btnExportCsv = document.getElementById("hall-btn-export-csv");
-    btnExportCsv?.addEventListener("click", exportObservationsCsv);
-
-    const btnExportPdf = document.getElementById("hall-btn-export-pdf");
-    btnExportPdf?.addEventListener("click", exportObservationsPdf);
-
-    const btnClearObs = document.getElementById("hall-btn-clear-obs");
-    btnClearObs?.addEventListener("click", clearObservations);
-
-    // Click regions on canvas
-    if (benchCanvas) {
-      benchCanvas.addEventListener("click", (e) => {
-        const rect = benchCanvas.getBoundingClientRect();
-        const scaleX = BENCH_LOGICAL_W / rect.width;
-        const scaleY = BENCH_LOGICAL_H / rect.height;
-        const clickX = (e.clientX - rect.left) * scaleX;
-        const clickY = (e.clientY - rect.top) * scaleY;
-
-        // Click on specimen chip toggles next specimen
-        if (clickX >= 356 && clickX <= 444 && clickY >= 156 && clickY <= 224) {
-          const keys = Object.keys(SPECIMENS);
-          const nextIdx = (keys.indexOf(state.currentSpecimenId) + 1) % keys.length;
-          state.currentSpecimenId = keys[nextIdx];
-          updateDomHud();
-          if (showToast) showToast(`Swapped Specimen: ${SPECIMENS[state.currentSpecimenId].name}`);
-        }
-      });
-    }
   }
 
-  // -----------------------------------------------------------
-  // Continuous Animation Loop
-  // -----------------------------------------------------------
-  function animationLoop() {
-    simTime += 0.016;
+  function renderAll() {
+    recomputePhysics();
+    updateDashboardUI();
     renderBenchCanvas();
-    renderSecondaryCanvas();
+    renderGraphs();
+  }
+
+  function animationLoop() {
+    if (state.animRunning) {
+      carrierPhase += 0.008;
+      renderBenchCanvas();
+    }
     animationFrameId = requestAnimationFrame(animationLoop);
   }
 
-  return {
-    init() {
-      benchCanvas = document.getElementById("hall-bench-canvas");
-      if (benchCanvas) benchCtx = benchCanvas.getContext("2d");
+  function init() {
+    if (isInitialized) {
+      renderAll();
+      return;
+    }
+    isInitialized = true;
 
-      graphCanvas = document.getElementById("hall-graph-canvas");
-      if (graphCanvas) graphCtx = graphCanvas.getContext("2d");
+    benchCanvas = document.getElementById("hall-bench-canvas");
+    if (benchCanvas) benchCtx = benchCanvas.getContext("2d");
+    graphBCanvas = document.getElementById("hall-graph-b-canvas");
+    if (graphBCanvas) graphBCtx = graphBCanvas.getContext("2d");
+    graphICanvas = document.getElementById("hall-graph-canvas");
+    if (graphICanvas) graphICtx = graphICanvas.getContext("2d");
+    graphInvNCanvas = document.getElementById("hall-graph-invn-canvas");
+    if (graphInvNCanvas) graphInvNCtx = graphInvNCanvas.getContext("2d");
 
-      loadChallengesFromStorage();
-      bindEvents();
-      updateDomHud();
-      renderObservationsTable();
-      updateChallengeCounters();
+    bindEvents();
+    renderObservationsTable();
+    updateChallengeCounters();
+    renderAll();
 
+    if (typeof requestAnimationFrame === "function") {
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
       animationFrameId = requestAnimationFrame(animationLoop);
-    },
+    }
+  }
 
-    renderAll() {
-      updateDomHud();
-      renderBenchCanvas();
-      renderSecondaryCanvas();
-      updateChallengeCounters();
-    },
-
+  return {
+    init,
+    renderAll,
     updateChallengeCounters,
     hydrateChallenges,
-
-    getState() {
-      const spec = SPECIMENS[state.currentSpecimenId] || SPECIMENS["n-ge"];
-      return {
-        specimenPowerOn: state.specimenPowerOn,
-        magnetPowerOn: state.magnetPowerOn,
-        specimenName: spec.name,
-        carrierType: spec.carrierType,
-        currentMa: state.currentMa,
-        magneticFieldT: state.magneticFieldT,
-        hallVoltageMv: state.measuredHallVoltageMv,
-        hallCoeff: state.evaluatedHallCoeff,
-        carrierDensity: state.evaluatedCarrierDensity,
-        hallAngleDeg: state.hallAngleDeg,
-        observationsCount: state.observations.length
-      };
-    },
-
+    getState: () => ({ ...state }),
     destroy() {
-      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      isInitialized = false;
+      if (animationFrameId && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(animationFrameId);
+      }
+      animationFrameId = null;
     }
   };
 }

@@ -44,13 +44,16 @@ import "./ultrasonic-sensor.css";
 import { createWedgeFilmExperiment } from "./wedge-film.js";
 import "./wedge-film.css";
 import { createNewtonsRingsExperiment } from "./newtons-rings.js";
-import "./newtons-rings.css";
 import { createRtdSensorExperiment } from "./rtd-sensor.js";
 import "./rtd-sensor.css";
 import "./custom-cursor.css";
 import "./card-animation.css";
 import "./leaderboard/leaderboard.css";
 import "./light-mode.css";
+import "./colour-sensor.css";
+import "./hall-effect.css";
+import "./diffraction-grating.css";
+import "./newtons-rings.css";
 import { createLeaderboardPageController } from "./leaderboard/pages/LeaderboardPage.js";
 import {
   syncLeaderboardProfile,

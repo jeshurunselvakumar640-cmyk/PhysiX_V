@@ -1,1408 +1,1615 @@
-import { generateLabReportPdf } from "./pdf-export.js";
 /**
- * PhysiX • Experiment: Wedge Shaped Film (Thin-Film Interference)
- * 
- * High-precision scientific laboratory simulation:
- * - Reflected-light thin air-film interference between two optically flat glass plates
- * - Determination of microscopic wire diameter / paper gauge: d = (λ · L) / (2 · β)
- * - Two-view visual apparatus: Optical Bench Elevation + Travelling Microscope Reticle
- * - Dynamic monochromatic spectral renderer (Sodium 589.3nm, He-Ne 632.8nm, Green 532nm, Violet 405nm)
- * - Micrometric crosswire translation with fine sub-millimeter stepper
- * - Interactive Observation Logbook with dynamic least-squares regression graph (x_m vs m)
- * - Result & Error analysis, XP challenge progression, and CSV export
+ * PhysiX — Wedge-Shaped Film Interference Virtual Laboratory Controller
+ *
+ * Modular interactive controller driving:
+ *  - Pure SI physics engine (src/wedge-film-physics.js)
+ *  - Pixel-accurate straight parallel equal-thickness fringes I(x)
+ *  - Side-view optical bench apparatus with exaggerated-angle annotation
+ *  - Intensity vs Position & Position vs Fringe Order graphs
+ *  - Travelling microscope carriage, Method A (consecutive) & Method B (N-interval) metrology
+ *  - Unknown spacer thickness calculator, observation logbook, CSV & PDF export
  */
+
+import { generateLabReportPdf } from "./pdf-export.js";
+import {
+  WAVELENGTH_PRESETS,
+  MEDIUM_PRESETS,
+  LIMITS,
+  wavelengthToHex,
+  wavelengthToRgbTuple,
+  computeWedgeAngleFromSpacer,
+  computeSpacerThicknessFromAngle,
+  computeFringePosition,
+  computeRelativeIntensity,
+  calculateFringeWidthFromPositions,
+  calculateSpacerThicknessFromFringes,
+  computeAllMetrics
+} from "./wedge-film-physics.js";
 
 export function createWedgeFilmExperiment(callbacks = {}) {
   const {
     onXpAwarded,
     onExperimentRecorded,
     showToast,
-    getActiveUserId,
-    loadUserProfile,
-    getStoredUserProfile,
     unlockBadge,
-    isUserAuthenticated,
-    openLoginModal,
     onChallengeCompleted
   } = callbacks;
 
-  // Physical State
   const state = {
-    // Optical Parameters
-    wavelengthNm: 589.3, // Sodium D-line 589.3 nm default
-    wedgeLengthMm: 100.0, // Length from contact edge to spacer L = 100 mm (10 cm)
-    wireDiameterUm: 40.0, // Spacer diameter d = 40.0 µm = 0.040 mm
-    
-    // Travelling Microscope State
-    microscopePosMm: 12.0, // Position x along the wedge (0 to L)
-    zoomLevel: 1.0, // Reticle field of view zoom (1x, 2x, 4x)
+    simStatus: "running",
     lightOn: true,
-    slitWidthMm: 0.5,
+    wavelengthNm: 589,
+    plateLengthMm: 50,
+    spacerThicknessMm: 0.05,
+    wedgeAngleRad: 0.001,
+    coupledDriver: "spacer", // "spacer" | "angle"
+    mediumKey: "air",
+    mediumIndex: 1.0,
+    incidentAngleDeg: 0,
+    fringeOrder: 1,
+    fringeType: "dark",
+    observationMode: "reflected",
+    microscopePosMm: 0.2945,
 
-    // Calculated Optics (Air wedge: mu = 1.0)
-    // alpha = d / L (rad)
-    // beta = lambda / (2 * alpha) = (lambda * L) / (2 * d)
-    wedgeAngleRad: 0,
-    wedgeAngleArcSec: 0,
-    fringeWidthMm: 0,
-    filmThicknessUm: 0,
+    // Interference Viewer Controls
+    baseFovSpanMm: 4.0,
+    zoomLevel: 1.0,
+    viewStartMm: 0,
+    showScale: true,
+    showCrosshair: true,
+    highlightSelected: true,
 
-    // Observations
+    // Metrics & Data
+    validationError: null,
+    metrics: null,
     observations: [],
-    challengesCompleted: new Set()
+    challengesCompleted: new Set(),
+    hasSwitchedWavelength: false
   };
 
-  // Canvas & Context References
-  let setupCanvas = null;
-  let setupCtx = null;
   let reticleCanvas = null;
   let reticleCtx = null;
+  let setupCanvas = null;
+  let setupCtx = null;
+  let intensityCanvas = null;
+  let intensityCtx = null;
   let graphCanvas = null;
   let graphCtx = null;
-  let animFrameId = null;
 
-  // DOM Element References Cache
-  let dom = {};
-
-  function computePhysics() {
-    const lambdaM = state.wavelengthNm * 1e-9;
-    const lengthM = state.wedgeLengthMm * 1e-3;
-    const diamM = state.wireDiameterUm * 1e-6;
-
-    // Wedge angle alpha = d / L (rad)
-    state.wedgeAngleRad = diamM / lengthM;
-    state.wedgeAngleArcSec = (state.wedgeAngleRad * (180 / Math.PI)) * 3600;
-
-    // Fringe width beta = (lambda * L) / (2 * d) in meters -> convert to mm
-    const betaM = (lambdaM * lengthM) / (2 * diamM);
-    state.fringeWidthMm = betaM * 1e3;
-
-    // Film thickness t(x) = (x / L) * d
-    const xRatio = Math.max(0, Math.min(1, state.microscopePosMm / state.wedgeLengthMm));
-    state.filmThicknessUm = xRatio * state.wireDiameterUm;
-  }
-
-  function getWavelengthColor(nm) {
-    if (nm < 440) return { r: 138, g: 43, b: 226, hex: "#8a2be2" }; // Violet
-    if (nm < 490) return { r: 0, g: 150, b: 255, hex: "#0096ff" }; // Blue
-    if (nm < 560) return { r: 34, g: 197, b: 94, hex: "#22c55e" }; // Green
-    if (nm < 610) return { r: 234, g: 179, b: 8, hex: "#eab308" }; // Yellow (Sodium 589.3)
-    if (nm < 640) return { r: 249, g: 115, b: 22, hex: "#f97316" }; // Orange
-    return { r: 239, g: 68, b: 68, hex: "#ef4444" }; // Red (He-Ne 632.8)
-  }
-
-  function initDom() {
-    setupCanvas = document.getElementById("wf-setup-canvas");
-    if (setupCanvas) setupCtx = setupCanvas.getContext("2d");
-
-    reticleCanvas = document.getElementById("wf-reticle-canvas");
-    if (reticleCanvas) reticleCtx = reticleCanvas.getContext("2d");
-
-    graphCanvas = document.getElementById("wf-graph-canvas");
-    if (graphCanvas) graphCtx = graphCanvas.getContext("2d");
-
-    dom = {
-      // Sliders & Inputs
-      wavelengthSlider: document.getElementById("wf-slider-wavelength"),
-      wavelengthVal: document.getElementById("wf-val-wavelength"),
-      lengthSlider: document.getElementById("wf-slider-length"),
-      lengthVal: document.getElementById("wf-val-length"),
-      diameterSlider: document.getElementById("wf-slider-diameter"),
-      diameterVal: document.getElementById("wf-val-diameter"),
-      posSlider: document.getElementById("wf-slider-pos"),
-      posVal: document.getElementById("wf-val-pos"),
-
-      // Telemetry HUD
-      hudBeta: document.getElementById("wf-hud-beta"),
-      hudAngle: document.getElementById("wf-hud-angle"),
-      hudThickness: document.getElementById("wf-hud-thickness"),
-      hudOrder: document.getElementById("wf-hud-order"),
-      hudRefDiam: document.getElementById("wf-hud-ref-diam"),
-      hudCalcDiam: document.getElementById("wf-hud-calc-diam"),
-      hudError: document.getElementById("wf-hud-error"),
-
-      // Controls
-      btnLightToggle: document.getElementById("wf-btn-light-toggle"),
-      btnAlignFringe: document.getElementById("wf-btn-align-fringe"),
-      btnStepBackFine: document.getElementById("wf-btn-step-back-fine"),
-      btnStepFwdFine: document.getElementById("wf-btn-step-fwd-fine"),
-      btnStepBackCoarse: document.getElementById("wf-btn-step-back-coarse"),
-      btnStepFwdCoarse: document.getElementById("wf-btn-step-fwd-coarse"),
-      btnZoom1: document.getElementById("wf-btn-zoom-1"),
-      btnZoom2: document.getElementById("wf-btn-zoom-2"),
-      btnZoom4: document.getElementById("wf-btn-zoom-4"),
-
-      // Observation Table & Actions
-      tableBody: document.getElementById("wf-obs-table-body"),
-      btnRecord: document.getElementById("wf-btn-record"),
-      btnRecordDeck: document.getElementById("wf-btn-record-deck"),
-      btnClear: document.getElementById("wf-btn-clear"),
-      btnExportCsv: document.getElementById("wf-btn-export-csv"),
-      obsCountBadge: document.getElementById("wf-obs-count-badge"),
-
-      // Wavelength Preset Pills
-      presetSodium: document.getElementById("wf-preset-sodium"),
-      presetHene: document.getElementById("wf-preset-hene"),
-      presetGreen: document.getElementById("wf-preset-green"),
-      presetViolet: document.getElementById("wf-preset-violet"),
-
-      // Tab Buttons in Manual
-      manualTabBtns: document.querySelectorAll(".wf-manual-tab-btn"),
-      manualPanels: document.querySelectorAll(".wf-manual-panel")
-    };
-  }
-
+  let isInitialized = false;
   let eventsBound = false;
+
+  const RETICLE_W = 680;
+  const RETICLE_H = 270;
+  const SETUP_W = 760;
+  const SETUP_H = 260;
+  const PLOT_W = 560;
+  const PLOT_H = 260;
+
+  function prepareDpi(canvas, ctx, w, h) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function getViewerWindow() {
+    const viewSpanMm = state.baseFovSpanMm / state.zoomLevel;
+    let startMm = 0;
+    if (state.microscopePosMm > viewSpanMm * 0.85) {
+      startMm = Math.max(0, Math.min(Math.max(0, state.plateLengthMm - viewSpanMm), state.microscopePosMm - viewSpanMm * 0.5));
+    }
+    return { viewStartMm: startMm, viewSpanMm, viewEndMm: startMm + viewSpanMm };
+  }
+
+  function recomputePhysics() {
+    const win = getViewerWindow();
+    state.viewStartMm = win.viewStartMm;
+
+    const res = computeAllMetrics({
+      wavelengthNm: state.wavelengthNm,
+      wedgeAngleRad: state.wedgeAngleRad,
+      mediumIndex: state.mediumIndex,
+      plateLengthMm: state.plateLengthMm,
+      spacerThicknessMm: state.spacerThicknessMm,
+      incidentAngleDeg: state.incidentAngleDeg,
+      fringeOrder: state.fringeOrder,
+      fringeType: state.fringeType,
+      observationMode: state.observationMode,
+      microscopePosMm: state.microscopePosMm,
+      viewerSpanMm: win.viewSpanMm
+    });
+
+    if (!res.valid) {
+      state.validationError = res.error;
+      state.metrics = null;
+    } else {
+      state.validationError = null;
+      state.metrics = res;
+    }
+  }
+
+  // =========================================================
+  // 1. LIVE STRAIGHT PARALLEL INTERFERENCE VIEWER
+  // =========================================================
+  function renderReticleCanvas() {
+    if (!reticleCanvas || !reticleCtx) return;
+    prepareDpi(reticleCanvas, reticleCtx, RETICLE_W, RETICLE_H);
+
+    const ctx = reticleCtx;
+    const w = RETICLE_W;
+    const h = RETICLE_H;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(0, 0, w, h);
+
+    if (!state.lightOn || state.validationError || !state.metrics) {
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "700 13px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        state.validationError ? "INVALID PARAMETER INPUT" : "ILLUMINATION SOURCE OFF",
+        w / 2,
+        h / 2
+      );
+      return;
+    }
+
+    const { viewStartMm, viewSpanMm, viewEndMm } = getViewerWindow();
+    const renderScale = Math.min(2, window.devicePixelRatio || 1);
+    const bufW = Math.round(w * renderScale);
+    const bufH = Math.round(h * renderScale);
+
+    const rect = reticleCanvas.getBoundingClientRect?.();
+    const cssW = rect && rect.width > 40 ? rect.width : w;
+    const displayScale = Math.min(1, cssW / w);
+    const pxPerMmCss = (w / viewSpanMm) * displayScale;
+    const displayPxSizeM = (1 / pxPerMmCss) * 1e-3;
+
+    const wlM = state.wavelengthNm * 1e-9;
+    const mData = state.metrics;
+    const [rgbR, rgbG, rgbB] = wavelengthToRgbTuple(state.wavelengthNm);
+
+    // Spatial frequency in cycles per display pixel along horizontal x (constant across uniform wedge!)
+    const cyclesPerDisplayPx = (2 * state.mediumIndex * state.wedgeAngleRad * mData.cosR * displayPxSizeM) / wlM;
+    let mod = 1;
+    if (cyclesPerDisplayPx > 0.24) {
+      const u = Math.min(1, (cyclesPerDisplayPx - 0.24) / (0.48 - 0.24));
+      mod = 0.5 * (1 + Math.cos(Math.PI * u));
+    }
+
+    // Compute strict 1D horizontal intensity along x ONLY -> perfectly straight vertical parallel fringes
+    const colR = new Uint8ClampedArray(bufW);
+    const colG = new Uint8ClampedArray(bufW);
+    const colB = new Uint8ClampedArray(bufW);
+
+    for (let px = 0; px < bufW; px++) {
+      const xMm = viewStartMm + (px / bufW) * viewSpanMm;
+      const intensity = computeRelativeIntensity({
+        positionMm: xMm,
+        wavelengthNm: state.wavelengthNm,
+        wedgeAngleRad: state.wedgeAngleRad,
+        mediumIndex: state.mediumIndex,
+        observationMode: state.observationMode,
+        incidentAngleDeg: state.incidentAngleDeg
+      });
+      const bandLimited = 0.5 + (intensity - 0.5) * mod;
+      const vis = Math.pow(bandLimited, 0.85);
+      colR[px] = Math.round(rgbR * vis);
+      colG[px] = Math.round(rgbG * vis);
+      colB[px] = Math.round(rgbB * vis);
+    }
+
+    const imgData = new ImageData(bufW, bufH);
+    const data = imgData.data;
+    for (let y = 0; y < bufH; y++) {
+      const rowOffset = y * bufW * 4;
+      for (let x = 0; x < bufW; x++) {
+        const idx = rowOffset + x * 4;
+        data[idx] = colR[x];
+        data[idx + 1] = colG[x];
+        data[idx + 2] = colB[x];
+        data[idx + 3] = 255;
+      }
+    }
+
+    const tmpCanvas = renderReticleCanvas._tmp || (renderReticleCanvas._tmp = document.createElement("canvas"));
+    tmpCanvas.width = bufW;
+    tmpCanvas.height = bufH;
+    tmpCanvas.getContext("2d").putImageData(imgData, 0, 0);
+    ctx.drawImage(tmpCanvas, 0, 0, w, h);
+
+    // Contact Edge Marker when x = 0 is in view
+    if (viewStartMm <= 0.0001) {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+      ctx.fillRect(6, 8, 152, 20);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(
+        `x=0 Contact (${state.observationMode === "reflected" ? "Dark" : "Bright"})`,
+        12,
+        21
+      );
+      ctx.restore();
+    }
+
+    // Highlight Selected Fringe Order (without obscuring other fringes)
+    const selXMm = mData.selectedPositionMm;
+    if (state.highlightSelected && selXMm >= viewStartMm && selXMm <= viewEndMm) {
+      const selX = ((selXMm - viewStartMm) / viewSpanMm) * w;
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "rgba(9, 13, 22, 0.78)";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(selX, 0);
+      ctx.lineTo(selX, h);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(selX, 0);
+      ctx.lineTo(selX, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const labelX = Math.min(w - 134, Math.max(8, selX + 8));
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(labelX, 34, 126, 20, 4);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(`m=${state.fringeOrder} (${state.fringeType.toUpperCase()})`, labelX + 6, 48);
+      ctx.restore();
+    }
+
+    // Scale Overlay (mm ruler along bottom edge)
+    if (state.showScale) {
+      ctx.save();
+      ctx.fillStyle = "rgba(9, 13, 22, 0.75)";
+      ctx.fillRect(0, h - 28, w, 28);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h - 28);
+      ctx.lineTo(w, h - 28);
+      ctx.stroke();
+
+      const stepMm = viewSpanMm <= 1.2 ? 0.1 : viewSpanMm <= 3.0 ? 0.25 : viewSpanMm <= 6.0 ? 0.5 : 1.0;
+      const firstTick = Math.ceil(viewStartMm / stepMm) * stepMm;
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "700 9.5px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      for (let xm = firstTick; xm <= viewEndMm + 1e-9; xm += stepMm) {
+        const tx = ((xm - viewStartMm) / viewSpanMm) * w;
+        ctx.beginPath();
+        ctx.moveTo(tx, h - 28);
+        ctx.lineTo(tx, h - 20);
+        ctx.stroke();
+        if (tx >= 18 && tx <= w - 18) {
+          ctx.fillText(`${xm.toFixed(stepMm < 0.5 ? 2 : 1)}`, tx, h - 7);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Travelling Microscope Crosshair
+    if (state.showCrosshair && state.microscopePosMm >= viewStartMm && state.microscopePosMm <= viewEndMm) {
+      const mx = ((state.microscopePosMm - viewStartMm) / viewSpanMm) * w;
+      const my = h / 2;
+      ctx.save();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(mx, 0);
+      ctx.lineTo(mx, h);
+      ctx.moveTo(0, my);
+      ctx.lineTo(w, my);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(mx, my, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // =========================================================
+  // 2. SIDE-VIEW EXPERIMENTAL APPARATUS DIAGRAM
+  // =========================================================
+  function renderSetupCanvas() {
+    if (!setupCanvas || !setupCtx) return;
+    prepareDpi(setupCanvas, setupCtx, SETUP_W, SETUP_H);
+
+    const ctx = setupCtx;
+    const w = SETUP_W;
+    const h = SETUP_H;
+    const wlColor = wavelengthToHex(state.wavelengthNm);
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#faf9ff";
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle bench base
+    ctx.fillStyle = "#ede9fe";
+    ctx.fillRect(20, 212, w - 40, 18);
+    ctx.strokeStyle = "#c4b5fd";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(20, 212, w - 40, 18);
+
+    // Left: Monochromatic Light Source + Collimator Lens
+    ctx.fillStyle = state.lightOn ? wlColor : "#94a3b8";
+    ctx.beginPath();
+    ctx.roundRect(28, 72, 54, 34, 6);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 9.5px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(state.lightOn ? `${state.wavelengthNm}nm` : "OFF", 55, 93);
+    ctx.fillStyle = "#334155";
+    ctx.fillText("Light Source", 55, 64);
+
+    // Collimator Lens
+    ctx.fillStyle = "rgba(109, 40, 217, 0.12)";
+    ctx.strokeStyle = "#6d28d9";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(122, 89, 7, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 9.5px Inter, sans-serif";
+    ctx.fillText("Collimator", 122, 56);
+
+    // 45 deg Beam Splitter above wedge center
+    const wedgeX0 = 230;
+    const wedgeW = 360;
+    const bsX = wedgeX0 + wedgeW * 0.45;
+    const bsY = 89;
+
+    ctx.save();
+    ctx.strokeStyle = "#6366f1";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(bsX - 24, bsY + 24);
+    ctx.lineTo(bsX + 24, bsY - 24);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#4338ca";
+    ctx.font = "600 9.5px Inter, sans-serif";
+    ctx.fillText("45° Beam Splitter", bsX + 54, bsY - 12);
+
+    // Glass Plates + Wedge Film + Spacer at Right Edge
+    const baseY = 198;
+    // Visually enlarged separation proportional to selected spacer thickness (0.001..0.500 mm)
+    const gapPx = Math.max(4, Math.min(34, 4 + (state.spacerThicknessMm / 0.5) * 30));
+
+    // Lower Flat Glass Plate
+    ctx.fillStyle = "#dbeafe";
+    ctx.strokeStyle = "#3b82f6";
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(wedgeX0, baseY, wedgeW, 13);
+    ctx.strokeRect(wedgeX0, baseY, wedgeW, 13);
+
+    // Film Medium Fill (Air / Water / Glycerin)
+    const filmTint =
+      state.mediumKey === "water"
+        ? "rgba(56, 189, 248, 0.25)"
+        : state.mediumKey === "glycerin"
+        ? "rgba(167, 139, 250, 0.28)"
+        : "rgba(226, 232, 240, 0.35)";
+    ctx.fillStyle = filmTint;
+    ctx.beginPath();
+    ctx.moveTo(wedgeX0, baseY);
+    ctx.lineTo(wedgeX0 + wedgeW, baseY);
+    ctx.lineTo(wedgeX0 + wedgeW, baseY - gapPx);
+    ctx.closePath();
+    ctx.fill();
+
+    // Upper Glass Plate tilted around contact point (wedgeX0, baseY)
+    ctx.save();
+    ctx.fillStyle = "rgba(191, 219, 254, 0.85)";
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(wedgeX0, baseY);
+    ctx.lineTo(wedgeX0 + wedgeW, baseY - gapPx);
+    ctx.lineTo(wedgeX0 + wedgeW, baseY - gapPx - 12);
+    ctx.lineTo(wedgeX0, baseY - 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Spacer / Wire at right end (x = L)
+    const spacerR = Math.max(2.5, gapPx / 2);
+    ctx.fillStyle = "#f59e0b";
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(wedgeX0 + wedgeW - 4, baseY - gapPx / 2, spacerR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Contact Point Marker (x = 0)
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(wedgeX0, baseY, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Travelling Microscope above wedge scaled by microscopePosMm / plateLengthMm
+    const xFrac = Math.max(0, Math.min(1, state.microscopePosMm / Math.max(1, state.plateLengthMm)));
+    const scopeX = wedgeX0 + xFrac * wedgeW;
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(scopeX - 11, 20, 22, 34);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(scopeX - 6, 54, 12, 10);
+    ctx.fillStyle = "#6d28d9";
+    ctx.font = "700 9.5px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Travelling Microscope", scopeX, 14);
+
+    // Light Rays (Incident & Reflected / Transmitted)
+    if (state.lightOn) {
+      ctx.save();
+      ctx.strokeStyle = wlColor;
+      ctx.lineWidth = 1.7;
+      // Horizontal rays from source -> beam splitter
+      for (const dy of [-8, 0, 8]) {
+        ctx.beginPath();
+        ctx.moveTo(82, bsY + dy);
+        ctx.lineTo(bsX - dy, bsY + dy);
+        ctx.stroke();
+      }
+      // Downward incident rays (slanted by incidentAngleDeg inside drawing)
+      const tiltDx = Math.tan((state.incidentAngleDeg * Math.PI) / 180) * 65;
+      for (const offset of [-8, 0, 8]) {
+        const hitX = bsX + offset;
+        ctx.beginPath();
+        ctx.moveTo(hitX - tiltDx, bsY + offset);
+        ctx.lineTo(hitX, baseY - gapPx * 0.45);
+        ctx.stroke();
+
+        // Reflected rays upward toward microscope OR transmitted rays below lower plate
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        if (state.observationMode === "reflected") {
+          ctx.moveTo(hitX, baseY - gapPx * 0.45);
+          ctx.lineTo(hitX + tiltDx * 0.6, 62);
+        } else {
+          ctx.moveTo(hitX, baseY + 13);
+          ctx.lineTo(hitX + tiltDx * 0.5, baseY + 42);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+
+    // Educational Labels
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "700 10px Inter, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Incident light", 136, 78);
+    ctx.fillText(
+      state.observationMode === "reflected" ? "Reflected light" : "Transmitted light",
+      bsX + 22,
+      state.observationMode === "reflected" ? 48 : baseY + 42
+    );
+    ctx.fillText("Upper glass plate", wedgeX0 + 18, baseY - gapPx * 0.4 - 18);
+    ctx.fillText("Lower glass plate", wedgeX0 + 18, baseY + 26);
+
+    const medLabel = MEDIUM_PRESETS[state.mediumKey]?.name || `Medium (μ=${state.mediumIndex.toFixed(2)})`;
+    ctx.fillStyle = "#6d28d9";
+    ctx.fillText(medLabel, wedgeX0 + wedgeW * 0.58, baseY - gapPx * 0.52 + 3);
+
+    ctx.fillStyle = "#b45309";
+    ctx.fillText(`Spacer d=${state.spacerThicknessMm.toFixed(3)} mm`, wedgeX0 + wedgeW + 10, baseY - gapPx / 2 + 3);
+
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "center";
+    ctx.fillText("Contact point (x=0)", wedgeX0, baseY + 40);
+    ctx.fillText(`Wedge angle θ = ${state.wedgeAngleRad.toFixed(5)} rad`, wedgeX0 + 96, baseY - gapPx * 0.15 - 6);
+
+    // Explicit Exaggerated-Angle Disclaimer
+    ctx.fillStyle = "#475569";
+    ctx.font = "600 10px 'JetBrains Mono', monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(
+      `Note: Wedge angle visually enlarged for clarity (true θ = ${state.wedgeAngleRad.toFixed(5)} rad, L = ${state.plateLengthMm.toFixed(1)} mm)`,
+      w - 22,
+      h - 10
+    );
+  }
+
+  // =========================================================
+  // 3. GRAPH 1: INTENSITY VS POSITION
+  // =========================================================
+  function renderIntensityCanvas() {
+    if (!intensityCanvas || !intensityCtx) return;
+    prepareDpi(intensityCanvas, intensityCtx, PLOT_W, PLOT_H);
+
+    const ctx = intensityCtx;
+    const w = PLOT_W;
+    const h = PLOT_H;
+    const padL = 52;
+    const padR = 20;
+    const padT = 22;
+    const padB = 38;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+
+    const { viewStartMm, viewSpanMm, viewEndMm } = getViewerWindow();
+
+    // Gridlines
+    ctx.strokeStyle = "#ede9fe";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+      const y = padT + (plotH * i) / 5;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+    }
+    for (let i = 0; i <= 8; i++) {
+      const x = padL + (plotW * i) / 8;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+    }
+
+    // Axes
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.lineTo(padL + plotW, padT + plotH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 9.5px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    for (let i = 0; i <= 8; i += 2) {
+      const val = viewStartMm + (i / 8) * viewSpanMm;
+      ctx.fillText(val.toFixed(2), padL + (plotW * i) / 8, padT + plotH + 14);
+    }
+    ctx.fillText("Distance from Contact Point x (mm)", padL + plotW / 2, h - 6);
+
+    ctx.textAlign = "right";
+    ctx.fillText("1.0", padL - 6, padT + 4);
+    ctx.fillText("0.5", padL - 6, padT + plotH / 2 + 4);
+    ctx.fillText("0.0", padL - 6, padT + plotH + 4);
+
+    if (!state.lightOn || state.validationError || !state.metrics) return;
+
+    // Curve
+    const steps = 600;
+    ctx.strokeStyle = "#6d28d9";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const xMm = viewStartMm + (i / steps) * viewSpanMm;
+      const intensity = computeRelativeIntensity({
+        positionMm: xMm,
+        wavelengthNm: state.wavelengthNm,
+        wedgeAngleRad: state.wedgeAngleRad,
+        mediumIndex: state.mediumIndex,
+        observationMode: state.observationMode,
+        incidentAngleDeg: state.incidentAngleDeg
+      });
+      const px = padL + (i / steps) * plotW;
+      const py = padT + plotH - intensity * plotH;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Highlight Selected Fringe Marker
+    const selXMm = state.metrics.selectedPositionMm;
+    if (selXMm >= viewStartMm && selXMm <= viewEndMm) {
+      const sx = padL + ((selXMm - viewStartMm) / viewSpanMm) * plotW;
+      const sy = padT + plotH - state.metrics.selectedIntensity * plotH;
+      ctx.save();
+      ctx.strokeStyle = "#dc2626";
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(sx, padT);
+      ctx.lineTo(sx, padT + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // =========================================================
+  // 4. GRAPH 2: FRINGE POSITION VS FRINGE ORDER
+  // =========================================================
+  function renderGraphCanvas() {
+    if (!graphCanvas || !graphCtx) return;
+    prepareDpi(graphCanvas, graphCtx, PLOT_W, PLOT_H);
+
+    const ctx = graphCtx;
+    const w = PLOT_W;
+    const h = PLOT_H;
+    const padL = 54;
+    const padR = 20;
+    const padT = 26;
+    const padB = 38;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+
+    const maxOrder = 10;
+    const beta = state.metrics ? state.metrics.fringeWidthMm : 0.2945;
+    const maxY = Math.max(0.5, (maxOrder + 1) * beta);
+
+    // Grid
+    ctx.strokeStyle = "#ede9fe";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+      const y = padT + (plotH * i) / 5;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+    }
+    for (let m = 0; m <= maxOrder; m += 2) {
+      const x = padL + (m / maxOrder) * plotW;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+    }
+
+    // Axes
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.lineTo(padL + plotW, padT + plotH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 9.5px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    for (let m = 0; m <= maxOrder; m += 2) {
+      ctx.fillText(`${m}`, padL + (m / maxOrder) * plotW, padT + plotH + 14);
+    }
+    ctx.fillText("Fringe Order m", padL + plotW / 2, h - 6);
+
+    ctx.textAlign = "right";
+    for (let i = 0; i <= 5; i++) {
+      const val = (maxY * (5 - i)) / 5;
+      ctx.fillText(val.toFixed(2), padL - 6, padT + (plotH * i) / 5 + 3);
+    }
+
+    if (!state.metrics) return;
+
+    // Theoretical dark linear line (slope = beta)
+    const d0 = computeFringePosition({
+      wavelengthNm: state.wavelengthNm,
+      mediumIndex: state.mediumIndex,
+      wedgeAngleRad: state.wedgeAngleRad,
+      fringeOrder: 0,
+      fringeType: "dark",
+      observationMode: state.observationMode,
+      incidentAngleDeg: state.incidentAngleDeg
+    }).positionMm;
+    const dMax = computeFringePosition({
+      wavelengthNm: state.wavelengthNm,
+      mediumIndex: state.mediumIndex,
+      wedgeAngleRad: state.wedgeAngleRad,
+      fringeOrder: maxOrder,
+      fringeType: "dark",
+      observationMode: state.observationMode,
+      incidentAngleDeg: state.incidentAngleDeg
+    }).positionMm;
+
+    ctx.strokeStyle = "#6d28d9";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT + plotH - (d0 / maxY) * plotH);
+    ctx.lineTo(padL + plotW, padT + plotH - (dMax / maxY) * plotH);
+    ctx.stroke();
+
+    // Separate Dark (circle) and Bright (diamond) markers
+    for (let m = 0; m <= maxOrder; m++) {
+      const px = padL + (m / maxOrder) * plotW;
+      const posD = computeFringePosition({
+        wavelengthNm: state.wavelengthNm,
+        mediumIndex: state.mediumIndex,
+        wedgeAngleRad: state.wedgeAngleRad,
+        fringeOrder: m,
+        fringeType: "dark",
+        observationMode: state.observationMode,
+        incidentAngleDeg: state.incidentAngleDeg
+      }).positionMm;
+      const pyD = padT + plotH - (posD / maxY) * plotH;
+      ctx.fillStyle = "#5b21b6";
+      ctx.beginPath();
+      ctx.arc(px, pyD, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const posB = computeFringePosition({
+        wavelengthNm: state.wavelengthNm,
+        mediumIndex: state.mediumIndex,
+        wedgeAngleRad: state.wedgeAngleRad,
+        fringeOrder: m,
+        fringeType: "bright",
+        observationMode: state.observationMode,
+        incidentAngleDeg: state.incidentAngleDeg
+      }).positionMm;
+      const pyB = padT + plotH - (posB / maxY) * plotH;
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.moveTo(px, pyB - 4.5);
+      ctx.lineTo(px + 4.5, pyB);
+      ctx.lineTo(px, pyB + 4.5);
+      ctx.lineTo(px - 4.5, pyB);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Legend
+    ctx.font = "700 9.5px Inter, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#5b21b6";
+    ctx.fillText("● Dark Fringes", padL + 8, padT + 12);
+    ctx.fillStyle = "#d97706";
+    ctx.fillText("◆ Bright Fringes", padL + 102, padT + 12);
+  }
+
+  // =========================================================
+  // 5. DASHBOARD, MEASUREMENT METHODS & CALCULATOR
+  // =========================================================
+  function updateDashboardUI() {
+    const setText = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+
+    const errEl = document.getElementById("wf-validation-error");
+    if (state.validationError) {
+      if (errEl) {
+        errEl.textContent = state.validationError;
+        errEl.classList.remove("hidden");
+      }
+      return;
+    } else if (errEl) {
+      errEl.classList.add("hidden");
+    }
+
+    const m = state.metrics;
+    if (!m) return;
+
+    setText("wf-val-wavelength", `${m.wavelengthNm.toFixed(1)} nm`);
+    setText("wf-val-diameter", `${m.spacerThicknessMm.toFixed(3)} mm (${(m.spacerThicknessMm * 1000).toFixed(1)} µm)`);
+    setText("wf-val-angle", `${m.wedgeAngleRad.toFixed(5)} rad`);
+    setText("wf-val-length", `${m.plateLengthMm.toFixed(1)} mm`);
+    setText("wf-val-mu", `μ = ${m.mediumIndex.toFixed(3)}`);
+    setText("wf-val-incident", m.incidentAngleDeg === 0 ? "0.0° (Normal)" : `${m.incidentAngleDeg.toFixed(1)}°`);
+    setText("wf-val-pos", `${m.microscopePosMm.toFixed(3)} mm`);
+
+    setText(
+      "wf-coupling-badge",
+      state.coupledDriver === "spacer"
+        ? "Driver: Spacer d → updates θ = d/L"
+        : "Driver: Angle θ → updates d = Lθ"
+    );
+
+    const statusPill = document.getElementById("wf-status-pill");
+    if (statusPill) {
+      statusPill.textContent = state.simStatus === "paused" ? "Paused" : "Running";
+      statusPill.className = `wf-pill ${state.simStatus === "paused" ? "status-paused" : "status-running"}`;
+    }
+    setText("wf-power-pill", `Illumination: ${state.lightOn ? "ON" : "OFF"}`);
+
+    // Light toggle button
+    const lightBtn = document.getElementById("wf-btn-light-toggle");
+    if (lightBtn) {
+      lightBtn.textContent = state.lightOn ? "Source: ON" : "Source: OFF";
+      lightBtn.classList.toggle("active", state.lightOn);
+    }
+
+    // Mode & Type buttons
+    document.getElementById("wf-btn-type-dark")?.classList.toggle("active", state.fringeType === "dark");
+    document.getElementById("wf-btn-type-bright")?.classList.toggle("active", state.fringeType === "bright");
+    document.getElementById("wf-btn-mode-reflected")?.classList.toggle("active", state.observationMode === "reflected");
+    document.getElementById("wf-btn-mode-transmitted")?.classList.toggle("active", state.observationMode === "transmitted");
+    setText("wf-mode-badge", state.observationMode === "reflected" ? "Reflected Mode" : "Transmitted Mode");
+
+    // Viewer HUD
+    setText("wf-viewer-selection-info", `Order m = ${m.fringeOrder} • ${m.fringeType === "dark" ? "Dark" : "Bright"} • x = ${m.selectedPositionMm.toFixed(3)} mm`);
+    setText("wf-hud-pos", `${m.microscopePosMm.toFixed(3)} mm`);
+    const mainMm = Math.floor(m.microscopePosMm * 2) / 2;
+    const vernDiv = Math.round(((m.microscopePosMm - mainMm) / 0.01));
+    setText("wf-hud-vernier", `${mainMm.toFixed(1)} mm + ${vernDiv} div`);
+    setText("wf-hud-order", `m = ${m.fringeOrder} (${m.fringeType === "dark" ? "Dark" : "Bright"})`);
+    setText("wf-hud-intensity", `${m.microscopeIntensity.toFixed(3)}`);
+
+    // 10 Dashboard Cards
+    setText("wf-res-wl", `${m.wavelengthNm.toFixed(1)} nm`);
+    setText("wf-res-angle", `${m.wedgeAngleRad.toFixed(5)} rad`);
+    setText("wf-hud-angle", `${m.wedgeAngleArcSec.toFixed(1)}″`);
+    setText("wf-res-mu", `${m.mediumIndex.toFixed(3)}`);
+    setText("wf-res-cosr", `cos(r) = ${m.cosR.toFixed(4)}`);
+    setText("wf-res-thickness", `${m.microscopeThicknessUm.toFixed(3)} µm`);
+    setText("wf-hud-thickness", `At x = ${m.microscopePosMm.toFixed(2)} mm`);
+    setText("wf-res-beta", `${m.fringeWidthMm.toFixed(4)} mm`);
+    setText("wf-hud-beta", `β = ${(m.fringeWidthUm).toFixed(1)} µm`);
+    setText("wf-res-order", `${m.fringeOrder} (${m.fringeType === "dark" ? "Dark" : "Bright"})`);
+    setText("wf-res-mode-sub", m.observationMode === "reflected" ? "Reflected Mode" : "Transmitted Mode");
+    setText("wf-res-pos", `${m.selectedPositionMm.toFixed(4)} mm`);
+    setText("wf-res-intensity", `${m.selectedIntensity.toFixed(3)}`);
+    setText("wf-res-visible-count", `${m.visibleInViewer}`);
+    setText("wf-res-plate-count", `${m.visibleOnPlate} across plate L`);
+    setText("wf-res-spacer", `${m.calculatedSpacerMm.toFixed(4)} mm`);
+    setText("wf-hud-calc-diam", `${m.calculatedSpacerUm.toFixed(1)} µm (d = Lθ)`);
+
+    // Formula badges
+    setText("wf-int-badge", m.observationMode === "reflected" ? "I_ref/I₀ = sin²(2πμxθ cos r / λ)" : "I_trans/I₀ = cos²(2πμxθ cos r / λ)");
+    setText("wf-graph-slope-badge", `Slope β = ${m.fringeWidthMm.toFixed(4)} mm/fringe`);
+    setText("wf-stat-beta-th", `${m.fringeWidthMm.toFixed(4)} mm`);
+
+    runMeasurementMethodsUI();
+  }
+
+  function runMeasurementMethodsUI() {
+    const outA = document.getElementById("wf-method-a-output");
+    const outB = document.getElementById("wf-method-b-output");
+    if (!outA || !outB || !state.metrics) return;
+
+    const mStart = parseInt(document.getElementById("wf-meas-m")?.value, 10) || 0;
+    const nInterval = Math.max(2, parseInt(document.getElementById("wf-meas-n")?.value, 10) || 10);
+
+    const getPos = (ord) =>
+      computeFringePosition({
+        wavelengthNm: state.wavelengthNm,
+        mediumIndex: state.mediumIndex,
+        wedgeAngleRad: state.wedgeAngleRad,
+        fringeOrder: ord,
+        fringeType: "dark",
+        observationMode: state.observationMode,
+        incidentAngleDeg: state.incidentAngleDeg
+      }).positionMm;
+
+    // Simulate travelling microscope least-count discretization (LC = 0.01 mm)
+    const quantize = (val) => Math.round(val / 0.01) * 0.01;
+    const xStartQ = quantize(getPos(mStart));
+    const xNextQ = quantize(getPos(mStart + 1));
+    const xEndNQ = quantize(getPos(mStart + nInterval));
+
+    const betaA = xNextQ - xStartQ;
+    const betaB = (xEndNQ - xStartQ) / nInterval;
+    const lcErrA = 0.01;
+    const lcErrB = 0.01 / nInterval;
+
+    outA.innerHTML = `<strong>Method A (Consecutive m=${mStart} → ${mStart + 1}):</strong> x<sub>${mStart}</sub> = ${xStartQ.toFixed(2)} mm, x<sub>${mStart + 1}</sub> = ${xNextQ.toFixed(2)} mm &rArr; <strong>β = ${betaA.toFixed(4)} mm</strong> (&plusmn;${lcErrA.toFixed(3)} mm LC error)`;
+    outB.innerHTML = `<strong>Method B (Across N=${nInterval} intervals, m=${mStart} → ${mStart + nInterval}):</strong> Δx = ${(xEndNQ - xStartQ).toFixed(2)} mm &rArr; <strong>β = ${betaB.toFixed(4)} mm</strong> (&plusmn;${lcErrB.toFixed(4)} mm reduced LC error)`;
+  }
+
+  function runSpacerCalculator() {
+    const out = document.getElementById("wf-calc-output");
+    if (!out) return;
+
+    const wl = parseFloat(document.getElementById("wf-calc-wl")?.value);
+    const mu = parseFloat(document.getElementById("wf-calc-mu")?.value);
+    const L = parseFloat(document.getElementById("wf-calc-length")?.value);
+    const m1 = parseInt(document.getElementById("wf-calc-m1")?.value, 10);
+    const x1 = parseFloat(document.getElementById("wf-calc-x1")?.value);
+    const m2 = parseInt(document.getElementById("wf-calc-m2")?.value, 10);
+    const x2 = parseFloat(document.getElementById("wf-calc-x2")?.value);
+
+    const span = calculateFringeWidthFromPositions({
+      positionMm1: x1,
+      order1: m1,
+      positionMm2: x2,
+      order2: m2
+    });
+    if (!span.valid) {
+      out.innerHTML = `<span style="color:#b91c1c; font-weight:700;">Validation Error:</span> ${span.error}`;
+      return;
+    }
+
+    const res = calculateSpacerThicknessFromFringes({
+      wavelengthNm: wl,
+      mediumIndex: mu,
+      plateLengthMm: L,
+      fringeWidthMm: span.fringeWidthMm,
+      incidentAngleDeg: state.incidentAngleDeg
+    });
+    if (!res.valid) {
+      out.innerHTML = `<span style="color:#b91c1c; font-weight:700;">Validation Error:</span> ${res.error}`;
+      return;
+    }
+
+    out.innerHTML = `
+      <div><strong>Step 1 (Fringe Width):</strong> β = (x<sub>2</sub> − x<sub>1</sub>) / (m<sub>2</sub> − m<sub>1</sub>) = (${x2.toFixed(3)} − ${x1.toFixed(3)}) / (${m2} − ${m1}) = <strong>${span.fringeWidthMm.toFixed(4)} mm</strong></div>
+      <div><strong>Step 2 (Wedge Angle):</strong> θ = λ / (2μβ${state.incidentAngleDeg > 0 ? " cos r" : ""}) = ${res.wavelengthM.toExponential(3)} / (2 × ${mu.toFixed(3)} × ${res.fringeWidthM.toExponential(4)}${state.incidentAngleDeg > 0 ? ` × ${res.cosR.toFixed(4)}` : ""}) = <strong>${res.wedgeAngleRad.toFixed(5)} rad</strong> (${res.wedgeAngleArcSec.toFixed(1)}″)</div>
+      <div style="margin-top:4px; color:#5b21b6; font-size:13.5px;"><strong>Result (Spacer d = λL / 2μβ):</strong> <strong>d = ${res.spacerThicknessMm.toFixed(4)} mm</strong> (${res.spacerThicknessUm.toFixed(2)} µm)</div>
+    `;
+  }
+
+  // =========================================================
+  // 6. OBSERVATIONS, LOGBOOK & EXPORTS
+  // =========================================================
+  function computeObservationStats() {
+    const darkObs = [...state.observations].filter((o) => o.fringeType === "dark").sort((a, b) => a.order - b.order);
+    const brightObs = [...state.observations].filter((o) => o.fringeType === "bright").sort((a, b) => a.order - b.order);
+    const pool = darkObs.length >= 2 ? darkObs : brightObs;
+    let meanBetaMm = 0;
+    if (pool.length >= 2) {
+      const first = pool[0];
+      const last = pool[pool.length - 1];
+      if (last.order !== first.order && last.positionMm > first.positionMm) {
+        meanBetaMm = (last.positionMm - first.positionMm) / (last.order - first.order);
+      }
+    }
+    const calc = meanBetaMm > 0
+      ? calculateSpacerThicknessFromFringes({
+          wavelengthNm: state.wavelengthNm,
+          mediumIndex: state.mediumIndex,
+          plateLengthMm: state.plateLengthMm,
+          fringeWidthMm: meanBetaMm,
+          incidentAngleDeg: state.incidentAngleDeg
+        })
+      : { valid: false };
+    return { meanBetaMm, calc };
+  }
+
+  function recomputeObservationSteps() {
+    const lastByType = { dark: null, bright: null };
+    for (const o of state.observations) {
+      const prev = lastByType[o.fringeType];
+      if (prev && o.order !== prev.order && o.positionMm !== prev.positionMm) {
+        o.stepBetaMm = Math.abs(o.positionMm - prev.positionMm) / Math.abs(o.order - prev.order);
+      } else {
+        o.stepBetaMm = null;
+      }
+      lastByType[o.fringeType] = o;
+    }
+  }
+
+  function renderObservations() {
+    recomputeObservationSteps();
+    const tbody = document.getElementById("wf-obs-table-body");
+    const table = document.getElementById("wf-obs-table");
+    const empty = document.getElementById("wf-obs-empty");
+    const countBadge = document.getElementById("wf-obs-count-badge");
+    const headerCount = document.getElementById("wf-header-obs-count");
+
+    if (countBadge) countBadge.textContent = `${state.observations.length} Reading${state.observations.length === 1 ? "" : "s"}`;
+    if (headerCount) headerCount.textContent = `${state.observations.length} Observations`;
+
+    if (state.observations.length === 0) {
+      table?.classList.add("hidden");
+      empty?.classList.remove("hidden");
+    } else {
+      table?.classList.remove("hidden");
+      empty?.classList.add("hidden");
+      if (tbody) {
+        tbody.innerHTML = state.observations
+          .map((o, idx) => `
+            <tr>
+              <td>#${idx + 1}</td>
+              <td>m = ${o.order}</td>
+              <td>${o.fringeType === "dark" ? "Dark" : "Bright"}</td>
+              <td>${o.positionMm.toFixed(4)}</td>
+              <td>${o.intensity.toFixed(3)}</td>
+              <td>${o.stepBetaMm !== null ? o.stepBetaMm.toFixed(4) : "—"}</td>
+              <td><button type="button" class="wf-control-btn" data-del-wf-obs="${idx}">Delete</button></td>
+            </tr>
+          `)
+          .join("");
+      }
+    }
+
+    const { meanBetaMm, calc } = computeObservationStats();
+    const statBetaEl = document.getElementById("wf-stat-beta");
+    const statCalcDEl = document.getElementById("wf-stat-calc-d");
+    const statErrEl = document.getElementById("wf-stat-error");
+
+    if (meanBetaMm > 0 && calc.valid) {
+      const errPct = (Math.abs(calc.spacerThicknessMm - state.spacerThicknessMm) / state.spacerThicknessMm) * 100;
+      if (statBetaEl) statBetaEl.textContent = `${meanBetaMm.toFixed(4)} mm`;
+      if (statCalcDEl) statCalcDEl.textContent = `${calc.spacerThicknessMm.toFixed(4)} mm (${calc.spacerThicknessUm.toFixed(1)} µm)`;
+      if (statErrEl) statErrEl.textContent = `${errPct.toFixed(2)}%`;
+    } else {
+      if (statBetaEl) statBetaEl.textContent = "—";
+      if (statCalcDEl) statCalcDEl.textContent = "—";
+      if (statErrEl) statErrEl.textContent = "—";
+    }
+  }
+
+  function recordCurrentObservation() {
+    if (!state.lightOn || state.validationError || !state.metrics) {
+      showToast?.("Turn illumination ON with valid parameters before recording.");
+      return;
+    }
+    const posMm = state.microscopePosMm;
+    const beta = state.metrics.fringeWidthMm;
+    const rawOrder = state.observationMode === "reflected"
+      ? (state.fringeType === "dark" ? posMm / beta : posMm / beta - 0.5)
+      : (state.fringeType === "bright" ? posMm / beta : posMm / beta - 0.5);
+    const estOrder = Math.max(0, Math.round(rawOrder));
+    const intensity = computeRelativeIntensity({
+      positionMm: posMm,
+      wavelengthNm: state.wavelengthNm,
+      wedgeAngleRad: state.wedgeAngleRad,
+      mediumIndex: state.mediumIndex,
+      observationMode: state.observationMode,
+      incidentAngleDeg: state.incidentAngleDeg
+    });
+
+    const prevSameType = [...state.observations].reverse().find((o) => o.fringeType === state.fringeType);
+    let stepBetaMm = null;
+    if (prevSameType && estOrder !== prevSameType.order && posMm !== prevSameType.positionMm) {
+      stepBetaMm = Math.abs(posMm - prevSameType.positionMm) / Math.abs(estOrder - prevSameType.order);
+    }
+
+    state.observations.push({
+      order: estOrder,
+      fringeType: state.fringeType,
+      positionMm: Number(posMm.toFixed(4)),
+      intensity: Number(intensity.toFixed(3)),
+      stepBetaMm,
+      wavelengthNm: state.wavelengthNm,
+      mediumIndex: state.mediumIndex
+    });
+
+    renderObservations();
+    checkChallenges();
+
+    if (typeof onExperimentRecorded === "function") {
+      const { meanBetaMm, calc } = computeObservationStats();
+      onExperimentRecorded("wedge-film", {
+        wavelengthNm: state.wavelengthNm,
+        wedgeAngleRad: state.wedgeAngleRad,
+        plateLengthMm: state.plateLengthMm,
+        spacerThicknessMm: state.spacerThicknessMm,
+        measuredBetaMm: meanBetaMm,
+        calculatedSpacerMm: calc.valid ? calc.spacerThicknessMm : null,
+        observationsCount: state.observations.length
+      });
+    }
+    showToast?.(`Recorded m = ${estOrder} (${state.fringeType}) at x = ${posMm.toFixed(3)} mm.`);
+  }
+
+  function exportObservationsCsv() {
+    if (state.observations.length === 0) {
+      showToast?.("No observations to export.");
+      return;
+    }
+    recomputeObservationSteps();
+    const { meanBetaMm, calc } = computeObservationStats();
+    let csv = "Wedge-Shaped Film Interference Laboratory\n";
+    csv += `Date,${new Date().toISOString()}\n`;
+    csv += "Sr No,Fringe Order (m),Fringe Type,Measured Position (mm),Normalized Intensity (I/I0),Derived Fringe Width beta (mm)\n";
+    state.observations.forEach((o, idx) => {
+      csv += `${idx + 1},${o.order},${o.fringeType},${o.positionMm.toFixed(4)},${o.intensity.toFixed(3)},${o.stepBetaMm !== null ? o.stepBetaMm.toFixed(4) : ""}\n`;
+    });
+    csv += `\nParameters,Wavelength=${state.wavelengthNm.toFixed(1)} nm,Medium Index=${state.mediumIndex.toFixed(3)},Plate Length L=${state.plateLengthMm.toFixed(1)} mm,Incident Angle i=${state.incidentAngleDeg.toFixed(1)} deg,Setup Wedge Angle theta=${state.wedgeAngleRad.toFixed(5)} rad\n`;
+    csv += `Equations,"theta = d/L; beta = lambda/(2*mu*theta*cos r); d = lambda*L/(2*mu*beta*cos r)"\n`;
+    if (meanBetaMm > 0 && calc.valid) {
+      csv += `Average Measured Fringe Width (mm),${meanBetaMm.toFixed(4)},Calculated Wedge Angle (rad),${calc.wedgeAngleRad.toFixed(5)},Calculated Spacer d (mm),${calc.spacerThicknessMm.toFixed(4)}\n`;
+    }
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Wedge_Shaped_Film_Logbook_${state.wavelengthNm}nm.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    window.dispatchEvent(new CustomEvent("physix:csv-exported"));
+    showToast?.("Exported Wedge-Shaped Film logbook CSV.");
+  }
+
+  function exportObservationsPdf() {
+    if (state.observations.length === 0) {
+      showToast?.("Record at least one observation before exporting PDF.");
+      return;
+    }
+    recomputeObservationSteps();
+    const { meanBetaMm, calc } = computeObservationStats();
+    const rows = state.observations.map((o, idx) => [
+      `#${idx + 1}`,
+      `m = ${o.order}`,
+      o.fringeType === "dark" ? "Dark" : "Bright",
+      `${o.positionMm.toFixed(4)} mm`,
+      `${o.intensity.toFixed(3)}`,
+      o.stepBetaMm !== null ? `${o.stepBetaMm.toFixed(4)} mm` : "—"
+    ]);
+
+    generateLabReportPdf({
+      labTitle: "Wedge-Shaped Film Interference Laboratory",
+      labSubtitle: "Straight Parallel Equal-Thickness Fringes & Spacer Thickness Determination",
+      experimentCode: "PHYS-WEDGE",
+      summaryCards: [
+        { label: "Wavelength & Medium", value: `${state.wavelengthNm.toFixed(1)} nm | μ=${state.mediumIndex.toFixed(3)}` },
+        { label: "Measured Mean β", value: meanBetaMm > 0 ? `${meanBetaMm.toFixed(4)} mm` : `${state.metrics?.fringeWidthMm.toFixed(4)} mm` },
+        { label: "Calculated Angle θ", value: `${(calc.valid ? calc.wedgeAngleRad : state.wedgeAngleRad).toFixed(5)} rad` },
+        { label: "Calculated Spacer d", value: calc.valid ? `${calc.spacerThicknessMm.toFixed(4)} mm` : `${state.spacerThicknessMm.toFixed(4)} mm` }
+      ],
+      columns: ["Sr. No.", "Order", "Type", "Position (mm)", "Intensity", "Fringe Width"],
+      rows,
+      conclusions: [
+        `Equations: θ = d/L, β = λ/(2μθ cos r), x_dark = mβ, d = λL/(2μβ cos r).`,
+        `Date: ${new Date().toLocaleDateString()} | L = ${state.plateLengthMm.toFixed(1)} mm | Incidence i = ${state.incidentAngleDeg.toFixed(1)} deg | Setup θ = ${state.wedgeAngleRad.toFixed(5)} rad.`,
+        meanBetaMm > 0 && calc.valid
+          ? `Measured mean β = ${meanBetaMm.toFixed(4)} mm yields θ = ${calc.wedgeAngleRad.toFixed(5)} rad and spacer d = ${calc.spacerThicknessMm.toFixed(4)} mm (${calc.spacerThicknessUm.toFixed(2)} µm).`
+          : `Theoretical reference fringe width β = ${state.metrics?.fringeWidthMm.toFixed(4)} mm.`
+      ]
+    });
+  }
+
+  // =========================================================
+  // 7. CHALLENGES & RESET
+  // =========================================================
+  function checkChallenges() {
+    const n = state.observations.length;
+    let earnedXp = 0;
+
+    const handleCh = (id, tagId, cond, progressText, xp, rewardTitle, badgeId, badgeName) => {
+      const chEl = document.getElementById(id);
+      const tagEl = document.getElementById(tagId);
+      if (tagEl) tagEl.textContent = cond ? "Completed ✓" : progressText;
+      if (cond) {
+        if (!state.challengesCompleted.has(id)) {
+          state.challengesCompleted.add(id);
+          if (typeof onChallengeCompleted === "function") {
+            onChallengeCompleted({ challengeId: id, xp, name: rewardTitle, badgeId, badgeTitle: badgeName, title: rewardTitle });
+          } else {
+            onXpAwarded?.(xp, rewardTitle);
+            unlockBadge?.(badgeId, badgeName);
+          }
+        }
+        chEl?.classList.add("completed");
+        if (tagEl) tagEl.className = "challenge-status-tag completed";
+        earnedXp += xp;
+      } else {
+        chEl?.classList.remove("completed");
+        if (tagEl) tagEl.className = "challenge-status-tag pending";
+      }
+    };
+
+    handleCh("wf-ch-1", "wf-ch-tag-1", n >= 3, `${Math.min(n, 3)} / 3 Readings`, 50, "Wedge Film: Recorded 3+ Fringes", "badge-fringe-counter", "Fringe Counter");
+    handleCh("wf-ch-2", "wf-ch-tag-2", n >= 6, `${Math.min(n, 6)} / 6 Readings`, 100, "Wedge Film: Fringe Regression Fit", "badge-fringe-regression", "Fringe Width Master");
+    handleCh("wf-ch-3", "wf-ch-tag-3", state.hasSwitchedWavelength, "Pending", 75, "Wedge Film: Multi-Spectral Analysis", "badge-spectral-fringe", "Spectral Fringe Explorer");
+
+    const countEl = document.getElementById("wf-challenges-completed-count");
+    if (countEl) countEl.textContent = `${state.challengesCompleted.size} / 3 Complete`;
+    const xpEl = document.getElementById("wf-user-total-challenge-xp");
+    if (xpEl) xpEl.textContent = `+${earnedXp} XP`;
+  }
+
+  function resetExperiment() {
+    state.simStatus = "running";
+    state.lightOn = true;
+    state.wavelengthNm = 589;
+    state.plateLengthMm = 50;
+    state.spacerThicknessMm = 0.05;
+    state.wedgeAngleRad = 0.001;
+    state.coupledDriver = "spacer";
+    state.mediumKey = "air";
+    state.mediumIndex = 1.0;
+    state.incidentAngleDeg = 0;
+    state.fringeOrder = 1;
+    state.fringeType = "dark";
+    state.observationMode = "reflected";
+    state.microscopePosMm = 0.2945;
+    state.zoomLevel = 1.0;
+    state.showScale = true;
+    state.showCrosshair = true;
+    state.highlightSelected = true;
+
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal("wf-slider-wavelength", "589");
+    setVal("wf-input-wavelength", "589");
+    setVal("wf-slider-diameter", "0.050");
+    setVal("wf-input-diameter", "0.050");
+    setVal("wf-slider-angle", "0.001");
+    setVal("wf-input-angle", "0.0010");
+    setVal("wf-slider-length", "50");
+    setVal("wf-input-length", "50");
+    setVal("wf-medium-select", "air");
+    setVal("wf-input-mu", "1.000");
+    setVal("wf-slider-incident", "0");
+    setVal("wf-input-incident", "0");
+    setVal("wf-order-select", "1");
+    const posSlider = document.getElementById("wf-slider-pos");
+    if (posSlider) { posSlider.max = "50"; posSlider.value = "0.2945"; }
+
+    setVal("wf-meas-m", "1");
+    setVal("wf-meas-n", "10");
+    setVal("wf-calc-wl", "589");
+    setVal("wf-calc-mu", "1.000");
+    setVal("wf-calc-length", "50");
+    setVal("wf-calc-m1", "1");
+    setVal("wf-calc-x1", "0.295");
+    setVal("wf-calc-m2", "11");
+    setVal("wf-calc-x2", "3.240");
+    const calcOut = document.getElementById("wf-calc-output");
+    if (calcOut) {
+      calcOut.textContent = "Enter two measured dark-fringe positions and orders to compute β, θ, and d step-by-step.";
+    }
+
+    document.querySelectorAll(".wf-wl-chip").forEach((c) => {
+      c.classList.toggle("active", c.getAttribute("data-wl") === "589");
+    });
+
+    renderAll();
+    showToast?.("Reset Wedge-Shaped Film to baseline (589 nm, θ=0.001 rad, L=50 mm, d=0.05 mm).");
+  }
+
+  // =========================================================
+  // 8. EVENT BINDINGS
+  // =========================================================
+  function populateOrderDropdown() {
+    const sel = document.getElementById("wf-order-select");
+    if (!sel) return;
+    sel.innerHTML = Array.from({ length: LIMITS.maxOrder + 1 }, (_, m) => `<option value="${m}">Order m = ${m}</option>`).join("");
+    sel.value = String(state.fringeOrder);
+  }
 
   function bindEvents() {
     if (eventsBound) return;
     eventsBound = true;
 
-    // Sliders
-    dom.wavelengthSlider?.addEventListener("input", (e) => {
-      state.wavelengthNm = parseFloat(e.target.value);
-      updateWavelengthPillStyles();
-      updateAll();
-    });
+    // Header actions
+    document.getElementById("wf-btn-start")?.addEventListener("click", () => { state.simStatus = "running"; state.lightOn = true; renderAll(); });
+    document.getElementById("wf-btn-pause")?.addEventListener("click", () => { state.simStatus = state.simStatus === "paused" ? "running" : "paused"; renderAll(); });
+    document.getElementById("wf-btn-reset")?.addEventListener("click", resetExperiment);
+    document.getElementById("wf-btn-help")?.addEventListener("click", () => { document.getElementById("btn-open-help")?.click(); });
+    document.getElementById("wf-btn-light-toggle")?.addEventListener("click", () => { state.lightOn = !state.lightOn; renderAll(); });
 
-    dom.lengthSlider?.addEventListener("input", (e) => {
-      state.wedgeLengthMm = parseFloat(e.target.value);
-      if (state.microscopePosMm > state.wedgeLengthMm) {
-        state.microscopePosMm = state.wedgeLengthMm;
-        if (dom.posSlider) dom.posSlider.value = state.microscopePosMm;
-      }
-      if (dom.posSlider) dom.posSlider.max = state.wedgeLengthMm;
-      updateAll();
-    });
-
-    dom.diameterSlider?.addEventListener("input", (e) => {
-      state.wireDiameterUm = parseFloat(e.target.value);
-      updateAll();
-    });
-
-    dom.posSlider?.addEventListener("input", (e) => {
-      state.microscopePosMm = parseFloat(e.target.value);
-      updateAll();
-    });
-
-    // Wavelength Presets
-    dom.presetSodium?.addEventListener("click", () => {
-      setWavelength(589.3);
-    });
-    dom.presetHene?.addEventListener("click", () => {
-      setWavelength(632.8);
-    });
-    dom.presetGreen?.addEventListener("click", () => {
-      setWavelength(532.0);
-    });
-    dom.presetViolet?.addEventListener("click", () => {
-      setWavelength(405.0);
-    });
-
-    // Light Source Toggle
-    dom.btnLightToggle?.addEventListener("click", () => {
-      state.lightOn = !state.lightOn;
-      dom.btnLightToggle.classList.toggle("active", state.lightOn);
-      dom.btnLightToggle.textContent = state.lightOn ? "Source: ON" : "Source: OFF";
-      updateAll();
-    });
-
-    // Microscope Navigation Buttons
-    dom.btnStepBackFine?.addEventListener("click", () => {
-      translateMicroscope(-0.02);
-    });
-    dom.btnStepFwdFine?.addEventListener("click", () => {
-      translateMicroscope(+0.02);
-    });
-    dom.btnStepBackCoarse?.addEventListener("click", () => {
-      translateMicroscope(-0.20);
-    });
-    dom.btnStepFwdCoarse?.addEventListener("click", () => {
-      translateMicroscope(+0.20);
-    });
-
-    // Align to nearest dark fringe
-    dom.btnAlignFringe?.addEventListener("click", () => {
-      if (state.fringeWidthMm <= 0) return;
-      const order = Math.round(state.microscopePosMm / state.fringeWidthMm);
-      const alignedPos = Math.max(0, Math.min(state.wedgeLengthMm, order * state.fringeWidthMm));
-      state.microscopePosMm = parseFloat(alignedPos.toFixed(3));
-      if (dom.posSlider) dom.posSlider.value = state.microscopePosMm;
-      showToast?.(`Aligned to Dark Fringe Order m = ${order} (x = ${state.microscopePosMm.toFixed(3)} mm)`);
-      updateAll();
-    });
-
-    // Zoom buttons
-    const zoomButtons = [dom.btnZoom1, dom.btnZoom2, dom.btnZoom4];
-    zoomButtons.forEach((btn, idx) => {
-      const level = [1.0, 2.0, 4.0][idx];
-      btn?.addEventListener("click", () => {
-        state.zoomLevel = level;
-        zoomButtons.forEach(b => b?.classList.remove("active"));
-        btn.classList.add("active");
-        renderReticleCanvas();
+    // Wavelength presets + controls
+    const wlSlider = document.getElementById("wf-slider-wavelength");
+    const wlInput = document.getElementById("wf-input-wavelength");
+    const setWavelength = (val) => {
+      state.wavelengthNm = val;
+      if (val !== 589) state.hasSwitchedWavelength = true;
+      document.querySelectorAll(".wf-wl-chip").forEach((c) => {
+        c.classList.toggle("active", Number(c.getAttribute("data-wl")) === val);
       });
-    });
-
-    // Observation Table Buttons
-    dom.btnRecord?.addEventListener("click", () => {
-      recordObservation();
-    });
-
-    dom.btnRecordDeck?.addEventListener("click", () => {
-      recordObservation();
-    });
-
-    dom.btnClear?.addEventListener("click", () => {
-      if (state.observations.length === 0) {
-        showToast?.("Observation logbook is already empty.");
-        return;
-      }
-      if (!window.confirm("Are you sure you want to clear all recorded observations? This action cannot be undone.")) {
-        return;
-      }
-      state.observations = [];
-      renderObservations();
-      renderGraphCanvas();
-      updateResultHud();
+      if (wlSlider && val >= 400 && val <= 700) wlSlider.value = String(val);
+      if (wlInput && wlInput.value !== String(val)) wlInput.value = String(val);
+      renderAll();
       checkChallenges();
-      showToast?.("Observation logbook cleared.");
+    };
+    document.querySelectorAll(".wf-wl-chip").forEach((chip) => {
+      chip.addEventListener("click", () => setWavelength(parseFloat(chip.getAttribute("data-wl"))));
     });
+    wlSlider?.addEventListener("input", (e) => setWavelength(parseFloat(e.target.value)));
+    wlInput?.addEventListener("input", (e) => setWavelength(parseFloat(e.target.value)));
 
-    const btnExportPdf = document.getElementById("wf-btn-export-pdf");
-    btnExportPdf?.addEventListener("click", () => {
-      exportObservationsPdf();
-    });
+    // Coupled Wedge Geometry: d <-> theta = d/L
+    const dSlider = document.getElementById("wf-slider-diameter");
+    const dInput = document.getElementById("wf-input-diameter");
+    const aSlider = document.getElementById("wf-slider-angle");
+    const aInput = document.getElementById("wf-input-angle");
+    const lSlider = document.getElementById("wf-slider-length");
+    const lInput = document.getElementById("wf-input-length");
+    const posSlider = document.getElementById("wf-slider-pos");
 
-    dom.btnExportCsv?.addEventListener("click", () => {
-      exportObservationsCsv();
-    });
-
-    // Manual Tab Navigation
-    dom.manualTabBtns?.forEach(btn => {
-      btn.addEventListener("click", () => {
-        const tabKey = btn.getAttribute("data-tab");
-        dom.manualTabBtns.forEach(b => b.classList.remove("active"));
-        dom.manualPanels.forEach(p => p.classList.add("hidden"));
-        btn.classList.add("active");
-        const targetPanel = document.getElementById(`wf-tab-panel-${tabKey}`);
-        targetPanel?.classList.remove("hidden");
-      });
-    });
-
-    // Canvas interactive drag for microscope position
-    setupCanvas?.addEventListener("pointerdown", handleSetupPointer);
-    reticleCanvas?.addEventListener("pointerdown", handleReticlePointer);
-  }
-
-  function setWavelength(nm) {
-    state.wavelengthNm = nm;
-    if (dom.wavelengthSlider) dom.wavelengthSlider.value = nm;
-    updateWavelengthPillStyles();
-    updateAll();
-  }
-
-  function updateWavelengthPillStyles() {
-    const pils = [
-      { el: dom.presetSodium, val: 589.3 },
-      { el: dom.presetHene, val: 632.8 },
-      { el: dom.presetGreen, val: 532.0 },
-      { el: dom.presetViolet, val: 405.0 }
-    ];
-    pils.forEach(p => {
-      if (!p.el) return;
-      const isMatch = Math.abs(state.wavelengthNm - p.val) < 0.5;
-      p.el.classList.toggle("active-pill", isMatch);
-    });
-  }
-
-  function translateMicroscope(deltaMm) {
-    state.microscopePosMm = Math.max(0, Math.min(state.wedgeLengthMm, state.microscopePosMm + deltaMm));
-    state.microscopePosMm = parseFloat(state.microscopePosMm.toFixed(3));
-    if (dom.posSlider) dom.posSlider.value = state.microscopePosMm;
-    updateAll();
-  }
-
-  function handleSetupPointer(e) {
-    const rect = setupCanvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const paddingX = 60;
-    const benchW = rect.width - paddingX * 2;
-    if (clickX >= paddingX && clickX <= rect.width - paddingX) {
-      const frac = (clickX - paddingX) / benchW;
-      state.microscopePosMm = parseFloat((frac * state.wedgeLengthMm).toFixed(2));
-      if (dom.posSlider) dom.posSlider.value = state.microscopePosMm;
-      updateAll();
-    }
-  }
-
-  function handleReticlePointer(e) {
-    const rect = reticleCanvas.getBoundingClientRect();
-    const centerX = rect.width / 2;
-    const offsetX = (e.clientX - rect.left) - centerX;
-    // Map reticle pixel offset to mm shift based on zoom
-    const mmPerPixel = (state.fringeWidthMm * 4) / (rect.width * state.zoomLevel);
-    const deltaMm = offsetX * mmPerPixel;
-    translateMicroscope(deltaMm * 0.1);
-  }
-
-  function recordObservation() {
-    if (!state.lightOn) {
-      showToast?.("Turn on the monochromatic light source to view and record fringes.");
-      return;
-    }
-
-    const currentPos = state.microscopePosMm;
-    const approxOrder = Math.round(currentPos / state.fringeWidthMm);
-    const readingNum = state.observations.length + 1;
-
-    // Check for duplicate reading on same order
-    const existing = state.observations.find(o => o.order === approxOrder);
-    if (existing) {
-      showToast?.(`Fringe Order m = ${approxOrder} is already in the logbook.`);
-    }
-
-    let interval = "-";
-    let deltaX = "-";
-    let betaCalc = "-";
-    let diamCalc = "-";
-
-    if (state.observations.length > 0) {
-      const prev = state.observations[state.observations.length - 1];
-      const dOrder = Math.abs(approxOrder - prev.order);
-      const dX = Math.abs(currentPos - prev.posMm);
-      if (dOrder > 0) {
-        interval = dOrder;
-        deltaX = dX.toFixed(3);
-        const b = dX / dOrder;
-        betaCalc = b.toFixed(3);
-        // d = (lambda * L) / (2 * beta)
-        const lambdaM = state.wavelengthNm * 1e-9;
-        const lengthM = state.wedgeLengthMm * 1e-3;
-        const betaM = b * 1e-3;
-        const dEstimatedUm = ((lambdaM * lengthM) / (2 * betaM)) * 1e6;
-        diamCalc = dEstimatedUm.toFixed(1);
-      }
-    }
-
-    const obs = {
-      id: readingNum,
-      order: approxOrder,
-      posMm: currentPos,
-      interval,
-      deltaX,
-      betaCalc,
-      diamCalc
+    const syncGeometryInputs = (activeTarget = null) => {
+      if (dSlider && activeTarget !== dSlider) dSlider.value = String(state.spacerThicknessMm);
+      if (dInput && activeTarget !== dInput) dInput.value = Number(state.spacerThicknessMm).toFixed(3);
+      if (aSlider && activeTarget !== aSlider) aSlider.value = String(state.wedgeAngleRad);
+      if (aInput && activeTarget !== aInput) aInput.value = Number(state.wedgeAngleRad).toFixed(5);
+      if (lSlider && activeTarget !== lSlider) lSlider.value = String(state.plateLengthMm);
+      if (lInput && activeTarget !== lInput) lInput.value = Number(state.plateLengthMm).toFixed(1);
+      if (posSlider) posSlider.max = String(state.plateLengthMm);
     };
 
-    state.observations.push(obs);
-    state.observations.sort((a, b) => a.posMm - b.posMm);
+    const handleSpacerChange = (rawD, src) => {
+      state.coupledDriver = "spacer";
+      state.spacerThicknessMm = rawD;
+      const ang = computeWedgeAngleFromSpacer(rawD, state.plateLengthMm);
+      state.wedgeAngleRad = ang.valid ? ang.wedgeAngleRad : 0;
+      syncGeometryInputs(src);
+      renderAll();
+    };
+    dSlider?.addEventListener("input", (e) => handleSpacerChange(parseFloat(e.target.value), dSlider));
+    dInput?.addEventListener("input", (e) => handleSpacerChange(parseFloat(e.target.value), dInput));
 
-    // Recompute successive deltas
-    recalculateObservationTable();
-    renderObservations();
-    renderGraphCanvas();
-    updateResultHud();
+    const handleAngleChange = (rawTheta, src) => {
+      state.coupledDriver = "angle";
+      state.wedgeAngleRad = rawTheta;
+      const sp = computeSpacerThicknessFromAngle(rawTheta, state.plateLengthMm);
+      state.spacerThicknessMm = sp.valid ? sp.spacerThicknessMm : 0;
+      syncGeometryInputs(src);
+      renderAll();
+    };
+    aSlider?.addEventListener("input", (e) => handleAngleChange(parseFloat(e.target.value), aSlider));
+    aInput?.addEventListener("input", (e) => handleAngleChange(parseFloat(e.target.value), aInput));
 
-    // Check challenge XP
-    checkChallenges();
-
-    onExperimentRecorded?.("wedge-film", {
-      order: approxOrder,
-      posMm: currentPos,
-      beta: state.fringeWidthMm,
-      wireDiameterUm: state.wireDiameterUm,
-      wavelengthNm: state.wavelengthNm,
-      wedgeLengthMm: state.wedgeLengthMm
-    });
-
-    showToast?.(`Logged Fringe #m = ${approxOrder} at x = ${currentPos.toFixed(3)} mm`);
-  }
-
-  function recalculateObservationTable() {
-    for (let i = 0; i < state.observations.length; i++) {
-      const obs = state.observations[i];
-      obs.id = i + 1;
-      if (i > 0) {
-        const prev = state.observations[i - 1];
-        const dOrder = Math.abs(obs.order - prev.order);
-        const dX = Math.abs(obs.posMm - prev.posMm);
-        if (dOrder > 0) {
-          obs.interval = dOrder;
-          obs.deltaX = dX.toFixed(3);
-          const b = dX / dOrder;
-          obs.betaCalc = b.toFixed(3);
-          const lambdaM = state.wavelengthNm * 1e-9;
-          const lengthM = state.wedgeLengthMm * 1e-3;
-          const betaM = b * 1e-3;
-          const dEstimatedUm = ((lambdaM * lengthM) / (2 * betaM)) * 1e6;
-          obs.diamCalc = dEstimatedUm.toFixed(1);
-        } else {
-          obs.interval = "-";
-          obs.deltaX = "-";
-          obs.betaCalc = "-";
-          obs.diamCalc = "-";
-        }
+    const handleLengthChange = (rawL, src) => {
+      state.plateLengthMm = rawL;
+      if (state.coupledDriver === "spacer") {
+        const ang = computeWedgeAngleFromSpacer(state.spacerThicknessMm, rawL);
+        state.wedgeAngleRad = ang.valid ? ang.wedgeAngleRad : 0;
       } else {
-        obs.interval = "-";
-        obs.deltaX = "-";
-        obs.betaCalc = "-";
-        obs.diamCalc = "-";
+        const sp = computeSpacerThicknessFromAngle(state.wedgeAngleRad, rawL);
+        state.spacerThicknessMm = sp.valid ? sp.spacerThicknessMm : 0;
       }
-    }
-  }
+      syncGeometryInputs(src);
+      renderAll();
+    };
+    lSlider?.addEventListener("input", (e) => handleLengthChange(parseFloat(e.target.value), lSlider));
+    lInput?.addEventListener("input", (e) => handleLengthChange(parseFloat(e.target.value), lInput));
 
-  function renderObservations() {
-    const emptyState = document.getElementById("wf-obs-empty");
-    const table = document.getElementById("wf-obs-table");
-    const countBadge = dom.obsCountBadge || document.getElementById("wf-obs-count-badge");
+    // Medium & Incident Angle
+    const medSel = document.getElementById("wf-medium-select");
+    const muInput = document.getElementById("wf-input-mu");
+    medSel?.addEventListener("change", (e) => {
+      const k = e.target.value;
+      state.mediumKey = k;
+      if (MEDIUM_PRESETS[k]) {
+        state.mediumIndex = MEDIUM_PRESETS[k].mu;
+        if (muInput) muInput.value = state.mediumIndex.toFixed(3);
+      }
+      renderAll();
+    });
+    muInput?.addEventListener("input", (e) => {
+      state.mediumKey = "custom";
+      if (medSel) medSel.value = "custom";
+      state.mediumIndex = parseFloat(e.target.value);
+      renderAll();
+    });
 
-    if (countBadge) {
-      countBadge.textContent = `${state.observations.length} Reading${state.observations.length === 1 ? "" : "s"}`;
-    }
+    const incSlider = document.getElementById("wf-slider-incident");
+    const incInput = document.getElementById("wf-input-incident");
+    const handleIncident = (deg) => {
+      state.incidentAngleDeg = deg;
+      if (incSlider && deg >= 0 && deg <= 30) incSlider.value = String(deg);
+      if (incInput && incInput.value !== String(deg)) incInput.value = String(deg);
+      renderAll();
+    };
+    incSlider?.addEventListener("input", (e) => handleIncident(parseFloat(e.target.value)));
+    incInput?.addEventListener("input", (e) => handleIncident(parseFloat(e.target.value)));
 
-    if (!dom.tableBody) return;
+    // Fringe Order, Type, Observation Mode
+    document.getElementById("wf-order-select")?.addEventListener("change", (e) => {
+      state.fringeOrder = parseInt(e.target.value, 10) || 0;
+      renderAll();
+    });
+    document.getElementById("wf-btn-type-dark")?.addEventListener("click", () => { state.fringeType = "dark"; renderAll(); });
+    document.getElementById("wf-btn-type-bright")?.addEventListener("click", () => { state.fringeType = "bright"; renderAll(); });
+    document.getElementById("wf-btn-mode-reflected")?.addEventListener("click", () => { state.observationMode = "reflected"; renderAll(); });
+    document.getElementById("wf-btn-mode-transmitted")?.addEventListener("click", () => { state.observationMode = "transmitted"; renderAll(); });
 
-    if (state.observations.length === 0) {
-      emptyState?.classList.remove("hidden");
-      table?.classList.add("hidden");
-      dom.tableBody.innerHTML = "";
-      updateResultHud();
-      return;
-    }
+    // Viewer Controls
+    document.getElementById("wf-btn-zoom-in")?.addEventListener("click", () => { state.zoomLevel = Math.min(8, Number((state.zoomLevel * 1.5).toFixed(2))); renderAll(); });
+    document.getElementById("wf-btn-zoom-out")?.addEventListener("click", () => { state.zoomLevel = Math.max(0.5, Number((state.zoomLevel / 1.5).toFixed(2))); renderAll(); });
+    document.getElementById("wf-btn-zoom-reset")?.addEventListener("click", () => { state.zoomLevel = 1.0; renderAll(); });
+    document.getElementById("wf-btn-view-contact")?.addEventListener("click", () => {
+      state.microscopePosMm = 0;
+      if (posSlider) posSlider.value = "0";
+      renderAll();
+    });
+    document.getElementById("wf-btn-toggle-scale")?.addEventListener("click", (e) => {
+      state.showScale = !state.showScale;
+      e.currentTarget.classList.toggle("active", state.showScale);
+      renderReticleCanvas();
+    });
+    document.getElementById("wf-btn-toggle-crosshair")?.addEventListener("click", (e) => {
+      state.showCrosshair = !state.showCrosshair;
+      e.currentTarget.classList.toggle("active", state.showCrosshair);
+      renderReticleCanvas();
+    });
+    document.getElementById("wf-btn-toggle-highlight")?.addEventListener("click", (e) => {
+      state.highlightSelected = !state.highlightSelected;
+      e.currentTarget.classList.toggle("active", state.highlightSelected);
+      renderReticleCanvas();
+    });
+    document.getElementById("wf-btn-fullscreen")?.addEventListener("click", () => {
+      const card = document.getElementById("wf-viewer-card");
+      if (card?.requestFullscreen) {
+        if (document.fullscreenElement) document.exitFullscreen?.();
+        else card.requestFullscreen();
+      } else {
+        showToast?.("Fullscreen API unavailable in this browser.");
+      }
+    });
 
-    emptyState?.classList.add("hidden");
-    table?.classList.remove("hidden");
+    // Interactive Reticle Click -> Move Microscope & Select Nearest Fringe
+    reticleCanvas?.addEventListener("click", (e) => {
+      if (!state.lightOn || state.validationError || !state.metrics) return;
+      const rect = reticleCanvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const fracX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const { viewStartMm, viewSpanMm } = getViewerWindow();
+      const xMm = viewStartMm + fracX * viewSpanMm;
+      state.microscopePosMm = Number(xMm.toFixed(4));
+      if (posSlider) posSlider.value = String(state.microscopePosMm);
 
-    dom.tableBody.innerHTML = state.observations.map(o => `
-      <tr>
-        <td><strong>#${o.id}</strong></td>
-        <td>m = ${o.order}</td>
-        <td>${o.posMm.toFixed(3)} mm</td>
-        <td>${o.interval}</td>
-        <td>${o.deltaX !== "-" ? o.deltaX + " mm" : "-"}</td>
-        <td>${o.betaCalc !== "-" ? o.betaCalc + " mm" : "-"}</td>
-        <td class="wf-val-accent">${o.diamCalc !== "-" ? o.diamCalc + " µm" : "-"}</td>
-      </tr>
-    `).join("");
+      const beta = state.metrics.fringeWidthMm;
+      const ordEst = state.observationMode === "reflected"
+        ? (state.fringeType === "dark" ? Math.round(xMm / beta) : Math.round(xMm / beta - 0.5))
+        : (state.fringeType === "bright" ? Math.round(xMm / beta) : Math.round(xMm / beta - 0.5));
+      state.fringeOrder = Math.max(0, Math.min(LIMITS.maxOrder, ordEst));
+      const ordSel = document.getElementById("wf-order-select");
+      if (ordSel) ordSel.value = String(state.fringeOrder);
+      renderAll();
+    });
 
-    updateResultHud();
-  }
+    // Travelling Microscope Stepper
+    posSlider?.addEventListener("input", (e) => {
+      state.microscopePosMm = parseFloat(e.target.value) || 0;
+      renderAll();
+    });
+    const moveMicro = (delta) => {
+      state.microscopePosMm = Math.max(0, Math.min(state.plateLengthMm, Number((state.microscopePosMm + delta).toFixed(4))));
+      if (posSlider) posSlider.value = String(state.microscopePosMm);
+      renderAll();
+    };
+    document.getElementById("wf-btn-step-back-coarse")?.addEventListener("click", () => moveMicro(-1.0));
+    document.getElementById("wf-btn-step-med-back")?.addEventListener("click", () => moveMicro(-0.1));
+    document.getElementById("wf-btn-step-back-fine")?.addEventListener("click", () => moveMicro(-0.01));
+    document.getElementById("wf-btn-pos-reset")?.addEventListener("click", () => {
+      state.microscopePosMm = 0;
+      if (posSlider) posSlider.value = "0";
+      renderAll();
+    });
+    document.getElementById("wf-btn-step-fwd-fine")?.addEventListener("click", () => moveMicro(0.01));
+    document.getElementById("wf-btn-step-med-fwd")?.addEventListener("click", () => moveMicro(0.1));
+    document.getElementById("wf-btn-step-fwd-coarse")?.addEventListener("click", () => moveMicro(1.0));
+    document.getElementById("wf-btn-align-fringe")?.addEventListener("click", () => {
+      if (!state.metrics) return;
+      const beta = state.metrics.fringeWidthMm;
+      const nearM = state.observationMode === "reflected"
+        ? Math.max(0, Math.round(state.microscopePosMm / beta))
+        : Math.max(0, Math.round(state.microscopePosMm / beta - 0.5));
+      const snapped = computeFringePosition({
+        wavelengthNm: state.wavelengthNm,
+        mediumIndex: state.mediumIndex,
+        wedgeAngleRad: state.wedgeAngleRad,
+        fringeOrder: nearM,
+        fringeType: "dark",
+        observationMode: state.observationMode,
+        incidentAngleDeg: state.incidentAngleDeg
+      });
+      if (snapped.valid) {
+        state.fringeOrder = Math.min(LIMITS.maxOrder, nearM);
+        state.fringeType = "dark";
+        state.microscopePosMm = Number(snapped.positionMm.toFixed(4));
+        const ordSel = document.getElementById("wf-order-select");
+        if (ordSel) ordSel.value = String(state.fringeOrder);
+        if (posSlider) posSlider.value = String(state.microscopePosMm);
+        renderAll();
+      }
+    });
 
-  function updateResultHud() {
-    const validDiams = state.observations
-      .map(o => parseFloat(o.diamCalc))
-      .filter(v => !isNaN(v) && v > 0);
+    // Measurement Methods & Calculator
+    document.getElementById("wf-btn-measure-methods")?.addEventListener("click", runMeasurementMethodsUI);
+    document.getElementById("wf-btn-calc-run")?.addEventListener("click", runSpacerCalculator);
+    document.getElementById("wf-btn-calc-fill-setup")?.addEventListener("click", () => {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      const x1 = computeFringePosition({
+        wavelengthNm: state.wavelengthNm, mediumIndex: state.mediumIndex, wedgeAngleRad: state.wedgeAngleRad,
+        fringeOrder: 1, fringeType: "dark", observationMode: state.observationMode, incidentAngleDeg: state.incidentAngleDeg
+      }).positionMm;
+      const x2 = computeFringePosition({
+        wavelengthNm: state.wavelengthNm, mediumIndex: state.mediumIndex, wedgeAngleRad: state.wedgeAngleRad,
+        fringeOrder: 11, fringeType: "dark", observationMode: state.observationMode, incidentAngleDeg: state.incidentAngleDeg
+      }).positionMm;
+      setVal("wf-calc-wl", state.wavelengthNm.toFixed(1));
+      setVal("wf-calc-mu", state.mediumIndex.toFixed(3));
+      setVal("wf-calc-length", state.plateLengthMm.toFixed(1));
+      setVal("wf-calc-m1", "1");
+      setVal("wf-calc-x1", x1.toFixed(4));
+      setVal("wf-calc-m2", "11");
+      setVal("wf-calc-x2", x2.toFixed(4));
+      runSpacerCalculator();
+    });
+    document.getElementById("wf-btn-calc-fill-log")?.addEventListener("click", () => {
+      const darkObs = [...state.observations].filter((o) => o.fringeType === "dark").sort((a, b) => a.order - b.order);
+      if (darkObs.length < 2 || darkObs[0].order === darkObs[darkObs.length - 1].order) {
+        showToast?.("Log at least 2 distinct dark fringe orders first.");
+        return;
+      }
+      const first = darkObs[0];
+      const last = darkObs[darkObs.length - 1];
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal("wf-calc-wl", state.wavelengthNm.toFixed(1));
+      setVal("wf-calc-mu", state.mediumIndex.toFixed(3));
+      setVal("wf-calc-length", state.plateLengthMm.toFixed(1));
+      setVal("wf-calc-m1", String(first.order));
+      setVal("wf-calc-x1", first.positionMm.toFixed(4));
+      setVal("wf-calc-m2", String(last.order));
+      setVal("wf-calc-x2", last.positionMm.toFixed(4));
+      runSpacerCalculator();
+    });
 
-    const validBetas = state.observations
-      .map(o => parseFloat(o.betaCalc))
-      .filter(v => !isNaN(v) && v > 0);
-
-    const refDiam = state.wireDiameterUm;
-    if (dom.hudRefDiam) dom.hudRefDiam.textContent = `${refDiam.toFixed(1)} µm`;
-
-    const totalObsEl = document.getElementById("wf-total-obs");
-    const statBetaEl = document.getElementById("wf-stat-beta");
-    const statCalcDEl = document.getElementById("wf-stat-calc-d");
-    const statErrorEl = document.getElementById("wf-stat-error");
-
-    if (totalObsEl) totalObsEl.textContent = `${state.observations.length}`;
-
-    if (validDiams.length > 0) {
-      const avgDiam = validDiams.reduce((a, b) => a + b, 0) / validDiams.length;
-      const avgBeta = validBetas.length > 0 ? validBetas.reduce((a, b) => a + b, 0) / validBetas.length : state.fringeWidthMm;
-      const pctError = Math.abs(avgDiam - refDiam) / refDiam * 100;
-
-      if (dom.hudCalcDiam) dom.hudCalcDiam.textContent = `${avgDiam.toFixed(1)} µm`;
-      if (dom.hudError) dom.hudError.textContent = `${pctError.toFixed(2)}%`;
-      if (dom.hudBeta) dom.hudBeta.textContent = `${avgBeta.toFixed(4)} mm`;
-
-      if (statBetaEl) statBetaEl.textContent = `${avgBeta.toFixed(4)} mm`;
-      if (statCalcDEl) statCalcDEl.textContent = `${avgDiam.toFixed(1)} µm`;
-      if (statErrorEl) statErrorEl.textContent = `${pctError.toFixed(2)}%`;
-    } else {
-      if (dom.hudCalcDiam) dom.hudCalcDiam.textContent = "--";
-      if (dom.hudError) dom.hudError.textContent = "--";
-      if (dom.hudBeta) dom.hudBeta.textContent = `${state.fringeWidthMm.toFixed(4)} mm`;
-
-      if (statBetaEl) statBetaEl.textContent = "--";
-      if (statCalcDEl) statCalcDEl.textContent = "--";
-      if (statErrorEl) statErrorEl.textContent = "--";
-    }
-  }
-
-  function exportObservationsPdf() {
-    if (state.observations.length === 0) {
-      showToast?.("No observations recorded yet. Take at least one measurement.");
-      return;
-    }
-
-    const validDiams = state.observations
-      .map(o => parseFloat(o.diamCalc))
-      .filter(v => !isNaN(v) && v > 0);
-    const avgDiam = validDiams.length > 0 ? (validDiams.reduce((a, b) => a + b, 0) / validDiams.length).toFixed(1) : "--";
-    const pctError = validDiams.length > 0 ? (Math.abs(parseFloat(avgDiam) - state.wireDiameterUm) / state.wireDiameterUm * 100).toFixed(2) : "--";
-
-    const columns = [
-      "Trial",
-      "Fringe Order (m)",
-      "Position x_m (mm)",
-      "Interval (Δm)",
-      "Span Δx (mm)",
-      "Fringe Width β (mm)",
-      "Est. Wire d (µm)"
-    ];
-
-    const rows = state.observations.map(o => [
-      `#${o.id}`,
-      `m = ${o.order}`,
-      `${o.posMm.toFixed(3)} mm`,
-      `${o.interval}`,
-      o.deltaX !== "-" ? `${o.deltaX} mm` : "--",
-      o.betaCalc !== "-" ? `${o.betaCalc} mm` : "--",
-      o.diamCalc !== "-" ? `${o.diamCalc} µm` : "--"
-    ]);
-
-    generateLabReportPdf({
-      labTitle: "Thin Wedge-Shaped Film Interference Laboratory",
-      labSubtitle: "Determination of Fringe Spacing β and Microscopic Spacer Wire Diameter d",
-      experimentCode: "PHYS-WEDGE",
-      summaryCards: [
-        { label: "Source Wavelength", value: `${state.wavelengthNm} nm` },
-        { label: "Reference Wire d", value: `${state.wireDiameterUm.toFixed(1)} µm` },
-        { label: "Calculated Wire d", value: `${avgDiam} µm` },
-        { label: "Percentage Error", value: `${pctError}%` }
-      ],
-      columns,
-      rows,
-      conclusions: [
-        `The interference fringes produced in the thin air wedge are straight, parallel, and equidistant.`,
-        `Estimated microscopic wire diameter d = ${avgDiam} µm with ${pctError}% percentage error relative to ${state.wireDiameterUm.toFixed(1)} µm.`,
-        `Fringe width obeys β = λ / (2α) = λL / (2d), confirming wave interference theory.`
-      ]
+    // Observation Table Buttons + Delete
+    document.getElementById("wf-btn-record")?.addEventListener("click", recordCurrentObservation);
+    document.getElementById("wf-btn-record-deck")?.addEventListener("click", recordCurrentObservation);
+    document.getElementById("wf-btn-export-csv")?.addEventListener("click", exportObservationsCsv);
+    document.getElementById("wf-btn-export-pdf")?.addEventListener("click", exportObservationsPdf);
+    document.getElementById("wf-btn-clear")?.addEventListener("click", () => {
+      if (state.observations.length === 0) {
+        showToast?.("No observations to clear.");
+        return;
+      }
+      if (window.confirm("Clear all recorded Wedge-Shaped Film observations?")) {
+        state.observations = [];
+        renderAll();
+        showToast?.("Observation logbook cleared.");
+      }
+    });
+    document.getElementById("wf-obs-table-body")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del-wf-obs]");
+      if (!btn) return;
+      const idx = parseInt(btn.getAttribute("data-del-wf-obs"), 10);
+      if (!isNaN(idx) && idx >= 0 && idx < state.observations.length) {
+        state.observations.splice(idx, 1);
+        renderAll();
+      }
     });
   }
 
-  function exportObservationsCsv() {
-    if (state.observations.length === 0) {
-      showToast?.("No readings to export. Take at least one measurement.");
-      return;
-    }
-
-    let csv = "Trial,Fringe Order (m),Microscope Position x_m (mm),Interval (dm),Delta x (mm),Fringe Width beta (mm),Estimated Wire Diameter (um)\n";
-    state.observations.forEach(o => {
-      csv += `${o.id},${o.order},${o.posMm.toFixed(3)},${o.interval},${o.deltaX},${o.betaCalc},${o.diamCalc}\n`;
-    });
-
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Wedge_Shaped_Film_Readings_${state.wavelengthNm}nm.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("physix:csv-exported"));
-    showToast?.("Exported observation logbook to CSV.");
-  }
-
-  function checkChallenges() {
-    const n = state.observations.length;
-    let earnedXp = 0;
-
-    // Challenge 1: Record 3+ fringe readings
-    const ch1 = document.getElementById("wf-ch-1");
-    const tag1 = document.getElementById("wf-ch-tag-1");
-    if (tag1) {
-      tag1.textContent = n >= 3 ? "Completed ✓" : `${Math.min(n, 3)} / 3 Readings`;
-    }
-    if (n >= 3) {
-      if (!state.challengesCompleted.has("wf-ch-1")) {
-        state.challengesCompleted.add("wf-ch-1");
-        onXpAwarded?.(50, "Wedge Film: Recorded 3 Fringe Positions");
-        unlockBadge?.("badge-fringe-counter", "Fringe Counter (Logged 3+ Fringes)");
-      }
-      ch1?.classList.add("completed");
-      if (tag1) tag1.className = "challenge-status-tag completed";
-      earnedXp += 50;
-    } else {
-      ch1?.classList.remove("completed");
-      if (tag1) tag1.className = "challenge-status-tag pending";
-    }
-
-    // Challenge 2: Log 6+ fringe readings for regression
-    const ch2 = document.getElementById("wf-ch-2");
-    const tag2 = document.getElementById("wf-ch-tag-2");
-    if (tag2) {
-      tag2.textContent = n >= 6 ? "Completed ✓" : `${Math.min(n, 6)} / 6 Readings`;
-    }
-    if (n >= 6) {
-      if (!state.challengesCompleted.has("wf-ch-2")) {
-        state.challengesCompleted.add("wf-ch-2");
-        onXpAwarded?.(100, "Wedge Film: Linear Fringe Width Regression");
-        unlockBadge?.("badge-fringe-regression", "Linear Fringe Width Regression Master");
-      }
-      ch2?.classList.add("completed");
-      if (tag2) tag2.className = "challenge-status-tag completed";
-      earnedXp += 100;
-    } else {
-      ch2?.classList.remove("completed");
-      if (tag2) tag2.className = "challenge-status-tag pending";
-    }
-
-    // Challenge 3: Monochromatic wavelength switch
-    const hasWavelengthSwitch = state.wavelengthNm !== 589.3;
-    const ch3 = document.getElementById("wf-ch-3");
-    const tag3 = document.getElementById("wf-ch-tag-3");
-    if (tag3) {
-      tag3.textContent = hasWavelengthSwitch ? "Completed ✓" : "Pending";
-    }
-    if (hasWavelengthSwitch) {
-      if (!state.challengesCompleted.has("wf-ch-3")) {
-        state.challengesCompleted.add("wf-ch-3");
-        onXpAwarded?.(75, "Wedge Film: Monochromatic Spectral Analysis");
-        unlockBadge?.("badge-spectral-fringe", "Spectral Fringe Explorer");
-      }
-      ch3?.classList.add("completed");
-      if (tag3) tag3.className = "challenge-status-tag completed";
-      earnedXp += 75;
-    } else {
-      ch3?.classList.remove("completed");
-      if (tag3) tag3.className = "challenge-status-tag pending";
-    }
-
-    const countBadge = document.getElementById("wf-challenges-completed-count");
-    if (countBadge) {
-      countBadge.textContent = `${state.challengesCompleted.size} / 3 Complete`;
-    }
-    const xpBadge = document.getElementById("wf-user-total-challenge-xp");
-    if (xpBadge) {
-      xpBadge.textContent = `+${earnedXp} XP`;
-    }
-  }
-
-  function updateDomHud() {
-    if (dom.wavelengthVal) dom.wavelengthVal.textContent = `${state.wavelengthNm.toFixed(1)} nm`;
-    if (dom.lengthVal) dom.lengthVal.textContent = `${state.wedgeLengthMm.toFixed(1)} mm`;
-    if (dom.diameterVal) dom.diameterVal.textContent = `${state.wireDiameterUm.toFixed(1)} µm`;
-    if (dom.posVal) dom.posVal.textContent = `${state.microscopePosMm.toFixed(3)} mm`;
-
-    if (dom.hudBeta) dom.hudBeta.textContent = `${state.fringeWidthMm.toFixed(3)} mm`;
-    if (dom.hudAngle) dom.hudAngle.textContent = `${state.wedgeAngleArcSec.toFixed(1)}″`;
-    if (dom.hudThickness) dom.hudThickness.textContent = `${state.filmThicknessUm.toFixed(2)} µm`;
-
-    const approxOrder = state.fringeWidthMm > 0 ? (state.microscopePosMm / state.fringeWidthMm).toFixed(1) : "0";
-    if (dom.hudOrder) dom.hudOrder.textContent = `m ≈ ${approxOrder}`;
-  }
-
-  function updateAll() {
-    computePhysics();
-    updateDomHud();
+  function renderAll() {
+    recomputePhysics();
+    renderReticleCanvas();
     renderSetupCanvas();
-    renderReticleCanvas();
+    renderIntensityCanvas();
     renderGraphCanvas();
-    updateResultHud();
+    renderObservations();
+    updateDashboardUI();
   }
 
-  // =========================================================================
-  // CANVAS RENDERING ENGINES
-  // =========================================================================
-
-  function renderSetupCanvas() {
-    if (!setupCtx || !setupCanvas) return;
-    const w = setupCanvas.width = setupCanvas.offsetWidth || 760;
-    const h = setupCanvas.height = setupCanvas.offsetHeight || 260;
-
-    setupCtx.clearRect(0, 0, w, h);
-
-    const isLight = document.body.classList.contains("light-mode") || document.documentElement.getAttribute("data-theme") === "light";
-
-    // 1. Dark Technical Laboratory Grid Background
-    setupCtx.fillStyle = isLight ? "#f8fafc" : "#080c14";
-    setupCtx.fillRect(0, 0, w, h);
-
-    setupCtx.strokeStyle = isLight ? "rgba(100, 116, 139, 0.12)" : "rgba(0, 240, 255, 0.04)";
-    setupCtx.lineWidth = 1;
-    for (let x = 0; x < w; x += 30) {
-      setupCtx.beginPath();
-      setupCtx.moveTo(x, 0);
-      setupCtx.lineTo(x, h);
-      setupCtx.stroke();
-    }
-    for (let y = 0; y < h; y += 30) {
-      setupCtx.beginPath();
-      setupCtx.moveTo(0, y);
-      setupCtx.lineTo(w, y);
-      setupCtx.stroke();
-    }
-
-    const padX = 75;
-    const benchW = w - padX * 2;
-    const baselineY = h - 65;
-
-    // 2. Photorealistic 3D Extruded Optical Bench Rail
-    const benchY = baselineY + 12;
-    const benchH = 24;
-
-    // Bench support pedestal legs
-    setupCtx.fillStyle = isLight ? "#cbd5e1" : "#0d131f";
-    setupCtx.fillRect(padX - 35, benchY + benchH, 45, 12);
-    setupCtx.fillRect(padX + benchW - 10, benchY + benchH, 45, 12);
-
-    // Bench Main Chassis (Brushed Slate/Steel Extrusion)
-    const benchGrad = setupCtx.createLinearGradient(0, benchY, 0, benchY + benchH);
-    benchGrad.addColorStop(0, isLight ? "#94a3b8" : "#3b4759");
-    benchGrad.addColorStop(0.18, isLight ? "#cbd5e1" : "#222c3b");
-    benchGrad.addColorStop(0.5, isLight ? "#e2e8f0" : "#141c27");
-    benchGrad.addColorStop(0.85, isLight ? "#94a3b8" : "#0f1622");
-    benchGrad.addColorStop(1, isLight ? "#64748b" : "#0a0f18");
-
-    setupCtx.fillStyle = benchGrad;
-    setupCtx.fillRect(padX - 35, benchY, benchW + 70, benchH);
-
-    // Bench top specular edge & bottom drop shadow
-    setupCtx.strokeStyle = isLight ? "#ffffff" : "rgba(255, 255, 255, 0.25)";
-    setupCtx.lineWidth = 1;
-    setupCtx.beginPath();
-    setupCtx.moveTo(padX - 35, benchY);
-    setupCtx.lineTo(padX + benchW + 35, benchY);
-    setupCtx.stroke();
-
-    setupCtx.strokeStyle = "#05080f";
-    setupCtx.beginPath();
-    setupCtx.moveTo(padX - 35, benchY + benchH);
-    setupCtx.lineTo(padX + benchW + 35, benchY + benchH);
-    setupCtx.stroke();
-
-    // Top Inset Ruler Rail
-    const railH = 8;
-    const railY = benchY - railH;
-    const railGrad = setupCtx.createLinearGradient(0, railY, 0, benchY);
-    railGrad.addColorStop(0, isLight ? "#e2e8f0" : "#516278");
-    railGrad.addColorStop(0.5, isLight ? "#f1f5f9" : "#374354");
-    railGrad.addColorStop(1, isLight ? "#cbd5e1" : "#1c2533");
-    setupCtx.fillStyle = railGrad;
-    setupCtx.fillRect(padX - 30, railY, benchW + 60, railH);
-
-    // Engraved Millimeter Ticks (0, 25, 50, 75, 100)
-    setupCtx.fillStyle = isLight ? "#334155" : "#cbd5e1";
-    setupCtx.font = "bold 9px 'JetBrains Mono', monospace";
-    setupCtx.textAlign = "center";
-    for (let mm = 0; mm <= state.wedgeLengthMm; mm += 1) {
-      const tx = padX + (mm / state.wedgeLengthMm) * benchW;
-      const isMajor = mm % 25 === 0;
-      const isMedium = mm % 5 === 0;
-      const tickH = isMajor ? 7 : (isMedium ? 4 : 2);
-      setupCtx.fillRect(tx, railY, 1, tickH);
-      if (isMajor) {
-        setupCtx.fillText(`${mm}`, tx, benchY + 16);
-      }
-    }
-
-    // 3. Optical Glass Wedge Plates (Refractive Glass Shaders)
-    const plateThick = 13;
-    const spacerX = padX + benchW - 12;
-    const spacerY = baselineY - plateThick;
-    const maxLiftPx = 42;
-
-    // Bottom Flat Glass Plate (Fixed Horizontal)
-    const bottomGrad = setupCtx.createLinearGradient(0, baselineY - plateThick, 0, baselineY);
-    bottomGrad.addColorStop(0, "rgba(180, 245, 255, 0.24)");
-    bottomGrad.addColorStop(0.5, "rgba(56, 189, 248, 0.08)");
-    bottomGrad.addColorStop(1, "rgba(120, 220, 255, 0.16)");
-
-    setupCtx.fillStyle = bottomGrad;
-    setupCtx.fillRect(padX - 5, baselineY - plateThick, benchW + 10, plateThick);
-
-    // Beveled Edge Highlights
-    setupCtx.strokeStyle = "rgba(180, 245, 255, 0.85)";
-    setupCtx.lineWidth = 1.5;
-    setupCtx.strokeRect(padX - 5, baselineY - plateThick, benchW + 10, plateThick);
-
-    setupCtx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-    setupCtx.lineWidth = 1;
-    setupCtx.beginPath();
-    setupCtx.moveTo(padX - 5, baselineY - plateThick);
-    setupCtx.lineTo(padX + benchW + 5, baselineY - plateThick);
-    setupCtx.stroke();
-
-    // Top Inclined Glass Plate (Pivots at Contact Apex)
-    setupCtx.save();
-    setupCtx.translate(padX, baselineY - plateThick);
-    const visualAngle = -Math.atan2(maxLiftPx, benchW);
-    setupCtx.rotate(visualAngle);
-
-    const topGrad = setupCtx.createLinearGradient(0, -plateThick, 0, 0);
-    topGrad.addColorStop(0, "rgba(180, 245, 255, 0.28)");
-    topGrad.addColorStop(0.5, "rgba(56, 189, 248, 0.10)");
-    topGrad.addColorStop(1, "rgba(120, 220, 255, 0.20)");
-
-    setupCtx.fillStyle = topGrad;
-    setupCtx.fillRect(-5, -plateThick, benchW + 10, plateThick);
-
-    setupCtx.strokeStyle = "rgba(180, 245, 255, 0.85)";
-    setupCtx.lineWidth = 1.5;
-    setupCtx.strokeRect(-5, -plateThick, benchW + 10, plateThick);
-
-    setupCtx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-    setupCtx.lineWidth = 1;
-    setupCtx.beginPath();
-    setupCtx.moveTo(-5, -plateThick);
-    setupCtx.lineTo(benchW + 5, -plateThick);
-    setupCtx.stroke();
-    setupCtx.restore();
-
-    // 4. Spacer Wire (at x = L) with 3D Copper/Reddish-Gold Gradient
-    const spacerRadius = 6.5;
-    const wireGrad = setupCtx.createRadialGradient(
-      spacerX - 2, spacerY - spacerRadius - 2, 1,
-      spacerX, spacerY - spacerRadius, spacerRadius
-    );
-    wireGrad.addColorStop(0, "#ffffff");
-    wireGrad.addColorStop(0.3, "#fda4af");
-    wireGrad.addColorStop(0.7, "#f43f5e");
-    wireGrad.addColorStop(1, "#881337");
-
-    setupCtx.fillStyle = wireGrad;
-    setupCtx.beginPath();
-    setupCtx.arc(spacerX, spacerY - spacerRadius, spacerRadius, 0, Math.PI * 2);
-    setupCtx.fill();
-
-    setupCtx.strokeStyle = "#ffe4e6";
-    setupCtx.lineWidth = 1;
-    setupCtx.stroke();
-
-    // Spacer Wire Callout Annotation
-    setupCtx.fillStyle = "#fb7185";
-    setupCtx.font = "bold 10px 'JetBrains Mono', monospace";
-    setupCtx.textAlign = "left";
-    setupCtx.fillText(`Wire (d = ${state.wireDiameterUm.toFixed(1)} µm)`, spacerX - 28, spacerY - spacerRadius * 2 - 8);
-
-    // Callout Arrow to Wire
-    setupCtx.strokeStyle = "rgba(251, 113, 133, 0.6)";
-    setupCtx.lineWidth = 1;
-    setupCtx.beginPath();
-    setupCtx.moveTo(spacerX + 4, spacerY - spacerRadius * 2 - 4);
-    setupCtx.lineTo(spacerX, spacerY - spacerRadius);
-    setupCtx.stroke();
-
-    // 5. Contact Apex (x = 0)
-    setupCtx.fillStyle = "#38bdf8";
-    setupCtx.beginPath();
-    setupCtx.arc(padX, baselineY - plateThick, 3, 0, Math.PI * 2);
-    setupCtx.fill();
-
-    // 6. 3D Travelling Microscope Objective Assembly (moves with microscopePosMm)
-    const scopeX = padX + (state.microscopePosMm / state.wedgeLengthMm) * benchW;
-    const scopeY = baselineY - plateThick - maxLiftPx - 68;
-
-    // Barrel Dimensions
-    const barrelW = 28;
-    const barrelH = 46;
-    const barrelX = scopeX - barrelW / 2;
-
-    // 3D Machined Metallic Barrel Gradient
-    const barrelGrad = setupCtx.createLinearGradient(barrelX, 0, barrelX + barrelW, 0);
-    barrelGrad.addColorStop(0, "#141921");
-    barrelGrad.addColorStop(0.18, "#2b3340");
-    barrelGrad.addColorStop(0.45, "#6b7a91");
-    barrelGrad.addColorStop(0.65, "#8899b0");
-    barrelGrad.addColorStop(0.85, "#2b3340");
-    barrelGrad.addColorStop(1, "#141921");
-
-    setupCtx.fillStyle = barrelGrad;
-    setupCtx.fillRect(barrelX, scopeY - barrelH, barrelW, barrelH);
-
-    setupCtx.strokeStyle = "#475569";
-    setupCtx.lineWidth = 1.5;
-    setupCtx.strokeRect(barrelX, scopeY - barrelH, barrelW, barrelH);
-
-    // Concentric Machined Collar Rings
-    setupCtx.fillStyle = "#1e293b";
-    setupCtx.fillRect(barrelX - 3, scopeY - barrelH + 10, barrelW + 6, 5);
-    setupCtx.strokeStyle = "#94a3b8";
-    setupCtx.lineWidth = 1;
-    setupCtx.strokeRect(barrelX - 3, scopeY - barrelH + 10, barrelW + 6, 5);
-
-    // Knurled Focusing Knobs with Vertical Grip Ridges (Left & Right)
-    const knobW = 10;
-    const knobH = 22;
-    const knobY = scopeY - barrelH + 12;
-
-    // Left Knob
-    setupCtx.fillStyle = "#1e2530";
-    setupCtx.fillRect(barrelX - knobW - 2, knobY, knobW, knobH);
-    setupCtx.strokeStyle = "#64748b";
-    setupCtx.strokeRect(barrelX - knobW - 2, knobY, knobW, knobH);
-    for (let k = 2; k < knobW - 1; k += 2.5) {
-      setupCtx.fillStyle = "#94a3b8";
-      setupCtx.fillRect(barrelX - knobW - 2 + k, knobY + 1, 1, knobH - 2);
-    }
-
-    // Right Knob
-    setupCtx.fillStyle = "#1e2530";
-    setupCtx.fillRect(barrelX + barrelW + 2, knobY, knobW, knobH);
-    setupCtx.strokeStyle = "#64748b";
-    setupCtx.strokeRect(barrelX + barrelW + 2, knobY, knobW, knobH);
-    for (let k = 2; k < knobW - 1; k += 2.5) {
-      setupCtx.fillStyle = "#94a3b8";
-      setupCtx.fillRect(barrelX + barrelW + 2 + k, knobY + 1, 1, knobH - 2);
-    }
-
-    // Tapered Dark Objective Lens Nozzle
-    setupCtx.beginPath();
-    setupCtx.moveTo(scopeX - barrelW / 2 + 2, scopeY);
-    setupCtx.lineTo(scopeX + barrelW / 2 - 2, scopeY);
-    setupCtx.lineTo(scopeX + 6, scopeY + 20);
-    setupCtx.lineTo(scopeX - 6, scopeY + 20);
-    setupCtx.closePath();
-
-    const nozzleGrad = setupCtx.createLinearGradient(scopeX - 12, 0, scopeX + 12, 0);
-    nozzleGrad.addColorStop(0, "#090d14");
-    nozzleGrad.addColorStop(0.5, "#253040");
-    nozzleGrad.addColorStop(1, "#090d14");
-    setupCtx.fillStyle = nozzleGrad;
-    setupCtx.fill();
-    setupCtx.strokeStyle = "#64748b";
-    setupCtx.stroke();
-
-    // Polished Brass/Metallic Ring Lip at Objective Tip
-    setupCtx.fillStyle = "#eab308";
-    setupCtx.fillRect(scopeX - 6, scopeY + 20, 12, 3);
-
-    // 7. Glass Beam Splitter Cube & Black-Anodized Pedestal Mount
-    const bsW = 40;
-    const bsH = 40;
-    const bsCenterX = scopeX;
-    const bsCenterY = scopeY + 44;
-    const bsLeft = bsCenterX - bsW / 2;
-    const bsTop = bsCenterY - bsH / 2;
-
-    // Smoky Glass Cube Body
-    setupCtx.fillStyle = "rgba(15, 23, 42, 0.72)";
-    setupCtx.fillRect(bsLeft, bsTop, bsW, bsH);
-    setupCtx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-    setupCtx.lineWidth = 1.5;
-    setupCtx.strokeRect(bsLeft, bsTop, bsW, bsH);
-
-    // 45-degree Angled Half-Silvered Plate
-    setupCtx.strokeStyle = "rgba(224, 242, 254, 0.95)";
-    setupCtx.lineWidth = 2.5;
-    setupCtx.beginPath();
-    setupCtx.moveTo(bsLeft + 3, bsTop + 3);
-    setupCtx.lineTo(bsLeft + bsW - 3, bsTop + bsH - 3);
-    setupCtx.stroke();
-
-    // Pedestal Mount on Rail
-    setupCtx.fillStyle = "#111827";
-    setupCtx.fillRect(bsLeft - 3, bsTop + bsH, bsW + 6, baselineY - (bsTop + bsH) - plateThick);
-    setupCtx.strokeStyle = "#374151";
-    setupCtx.strokeRect(bsLeft - 3, bsTop + bsH, bsW + 6, baselineY - (bsTop + bsH) - plateThick);
-
-    // Label: Beam Splitter
-    setupCtx.fillStyle = "#facc15";
-    setupCtx.font = "bold 9.5px 'JetBrains Mono', monospace";
-    setupCtx.textAlign = "center";
-    setupCtx.fillText("Beam Splitter", bsCenterX, bsTop - 6);
-
-    // 8. Monochromatic Spectral Light Beam Rays
-    const col = getWavelengthColor(state.wavelengthNm);
-    if (state.lightOn) {
-      // Incoming Horizontal Beam (from light source on left)
-      setupCtx.save();
-      setupCtx.strokeStyle = col.hex;
-      setupCtx.shadowColor = col.hex;
-      setupCtx.shadowBlur = 10;
-      setupCtx.lineWidth = 2.5;
-
-      setupCtx.beginPath();
-      setupCtx.moveTo(padX - 45, bsCenterY);
-      setupCtx.lineTo(bsCenterX, bsCenterY);
-      setupCtx.stroke();
-
-      // Reflected Vertical Downward Beam (hitting optical wedge)
-      setupCtx.beginPath();
-      setupCtx.moveTo(bsCenterX, bsCenterY);
-      setupCtx.lineTo(bsCenterX, baselineY - plateThick);
-      setupCtx.stroke();
-
-      // Transmitted / Reflected Vertical Upward Beam (into microscope objective)
-      setupCtx.strokeStyle = "#ffffff";
-      setupCtx.shadowColor = "#ffffff";
-      setupCtx.shadowBlur = 6;
-      setupCtx.lineWidth = 1.5;
-      setupCtx.setLineDash([3, 3]);
-
-      setupCtx.beginPath();
-      setupCtx.moveTo(bsCenterX, baselineY - plateThick);
-      setupCtx.lineTo(bsCenterX, scopeY + 23);
-      setupCtx.stroke();
-      setupCtx.restore();
-    }
-
-    // 9. Position Pointer Line to Millimeter Bench
-    setupCtx.strokeStyle = "rgba(0, 240, 255, 0.75)";
-    setupCtx.lineWidth = 1;
-    setupCtx.setLineDash([2, 2]);
-    setupCtx.beginPath();
-    setupCtx.moveTo(scopeX, baselineY + 12);
-    setupCtx.lineTo(scopeX, baselineY - plateThick);
-    setupCtx.stroke();
-    setupCtx.setLineDash([]);
-
-    // Position Readout Badge on Stage
-    setupCtx.fillStyle = "#0284c7";
-    setupCtx.beginPath();
-    setupCtx.arc(scopeX, baselineY + 12, 3, 0, Math.PI * 2);
-    setupCtx.fill();
-
-    setupCtx.fillStyle = "#00f0ff";
-    setupCtx.font = "bold 10px 'JetBrains Mono', monospace";
-    setupCtx.textAlign = "center";
-    setupCtx.fillText(`x = ${state.microscopePosMm.toFixed(3)} mm`, scopeX, baselineY + 54);
-  }
-
-  function renderReticleCanvas() {
-    if (!reticleCtx || !reticleCanvas) return;
-    const w = reticleCanvas.width = reticleCanvas.offsetWidth || 340;
-    const h = reticleCanvas.height = reticleCanvas.offsetHeight || 340;
-
-    reticleCtx.clearRect(0, 0, w, h);
-
-    const centerX = w / 2;
-    const centerY = h / 2;
-    const radius = Math.min(centerX, centerY) - 14;
-
-    // 1. Circular Microscope Field of View Mask
-    reticleCtx.save();
-    reticleCtx.beginPath();
-    reticleCtx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    reticleCtx.clip();
-
-    if (!state.lightOn) {
-      reticleCtx.fillStyle = "#04070e";
-      reticleCtx.fillRect(0, 0, w, h);
-      reticleCtx.fillStyle = "rgba(148, 163, 184, 0.4)";
-      reticleCtx.font = "bold 12px 'JetBrains Mono', monospace";
-      reticleCtx.textAlign = "center";
-      reticleCtx.fillText("LIGHT SOURCE OFF", centerX, centerY);
-      reticleCtx.restore();
+  function init() {
+    if (isInitialized) {
+      renderAll();
       return;
     }
+    isInitialized = true;
 
-    // 2. High-Fidelity Optical Interference Fringe Pattern
-    const pixelsPerMm = 70 * state.zoomLevel;
-    const col = getWavelengthColor(state.wavelengthNm);
+    reticleCanvas = document.getElementById("wf-reticle-canvas");
+    if (reticleCanvas) reticleCtx = reticleCanvas.getContext("2d");
+    setupCanvas = document.getElementById("wf-setup-canvas");
+    if (setupCanvas) setupCtx = setupCanvas.getContext("2d");
+    intensityCanvas = document.getElementById("wf-intensity-canvas");
+    if (intensityCanvas) intensityCtx = intensityCanvas.getContext("2d");
+    graphCanvas = document.getElementById("wf-graph-canvas");
+    if (graphCanvas) graphCtx = graphCanvas.getContext("2d");
 
-    const imgData = reticleCtx.createImageData(w, h);
-    const data = imgData.data;
-
-    for (let py = 0; py < h; py++) {
-      const dy = py - centerY;
-      for (let px = 0; px < w; px++) {
-        const dx = px - centerX;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist > radius) continue;
-
-        // Physical x coordinate across reticle FOV
-        const physicalXmm = state.microscopePosMm + (dx / pixelsPerMm);
-
-        // Destructive reflection: phase shift pi at lower air-glass interface
-        // Dark fringes at x = m * beta; Bright fringes at x = (m + 0.5) * beta
-        const phase = (2 * Math.PI * physicalXmm) / state.fringeWidthMm;
-        const intensity = Math.pow(Math.sin(phase / 2), 2);
-
-        // Realistic lens radial vignetting
-        const vignette = Math.max(0, 1 - Math.pow(dist / radius, 2.6));
-
-        const pixelIdx = (py * w + px) * 4;
-        data[pixelIdx + 0] = Math.round(col.r * intensity * vignette);
-        data[pixelIdx + 1] = Math.round(col.g * intensity * vignette);
-        data[pixelIdx + 2] = Math.round(col.b * intensity * vignette);
-        data[pixelIdx + 3] = 255;
-      }
-    }
-
-    reticleCtx.putImageData(imgData, 0, 0);
-
-    // 3. Etched Red Crosshairs & Micrometer Scale
-    reticleCtx.strokeStyle = "#ef4444";
-    reticleCtx.lineWidth = 1.2;
-
-    // Vertical Central Reference Hairline
-    reticleCtx.beginPath();
-    reticleCtx.moveTo(centerX, 0);
-    reticleCtx.lineTo(centerX, h);
-    reticleCtx.stroke();
-
-    // Horizontal Central Hairline
-    reticleCtx.beginPath();
-    reticleCtx.moveTo(0, centerY);
-    reticleCtx.lineTo(w, centerY);
-    reticleCtx.stroke();
-
-    // Reticle Millimeter Graduation Ticks
-    reticleCtx.strokeStyle = "rgba(239, 68, 68, 0.75)";
-    reticleCtx.lineWidth = 1;
-    for (let tickMm = -2.5; tickMm <= 2.5; tickMm += 0.1) {
-      const tx = centerX + tickMm * pixelsPerMm;
-      if (tx >= centerX - radius && tx <= centerX + radius) {
-        const isMajor = Math.abs(Math.round(tickMm * 10) % 5) === 0;
-        const tickH = isMajor ? 8 : 4;
-        reticleCtx.beginPath();
-        reticleCtx.moveTo(tx, centerY - tickH);
-        reticleCtx.lineTo(tx, centerY + tickH);
-        reticleCtx.stroke();
-      }
-    }
-
-    reticleCtx.restore();
-
-    // 4. Photorealistic 3D Metallic Ring Eyepiece Bezel
-    // Outer Machined Bezel Ring
-    const bezelGrad = reticleCtx.createRadialGradient(
-      centerX - radius * 0.3, centerY - radius * 0.3, radius * 0.8,
-      centerX, centerY, radius + 12
-    );
-    bezelGrad.addColorStop(0, "rgba(56, 189, 248, 0.15)");
-    bezelGrad.addColorStop(0.7, "#1e293b");
-    bezelGrad.addColorStop(0.9, "#334155");
-    bezelGrad.addColorStop(1, "#0a0f1a");
-
-    reticleCtx.strokeStyle = bezelGrad;
-    reticleCtx.lineWidth = 12;
-    reticleCtx.beginPath();
-    reticleCtx.arc(centerX, centerY, radius + 6, 0, Math.PI * 2);
-    reticleCtx.stroke();
-
-    // Crisp inner specular rim
-    reticleCtx.strokeStyle = "#00f0ff";
-    reticleCtx.lineWidth = 1.5;
-    reticleCtx.beginPath();
-    reticleCtx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    reticleCtx.stroke();
-
-    // 5. Digital Reticle HUD Info Tag (Recessed Status Pill)
-    reticleCtx.fillStyle = "rgba(8, 13, 23, 0.88)";
-    reticleCtx.fillRect(16, 16, 130, 24);
-    reticleCtx.strokeStyle = "rgba(0, 240, 255, 0.4)";
-    reticleCtx.lineWidth = 1;
-    reticleCtx.strokeRect(16, 16, 130, 24);
-
-    reticleCtx.fillStyle = "#00f0ff";
-    reticleCtx.font = "bold 10px 'JetBrains Mono', monospace";
-    reticleCtx.textAlign = "left";
-    reticleCtx.fillText(`ZOOM: ${state.zoomLevel}x FOV`, 24, 32);
+    populateOrderDropdown();
+    bindEvents();
+    checkChallenges();
+    renderAll();
   }
 
-  function renderGraphCanvas() {
-    if (!graphCtx || !graphCanvas) return;
-    const w = graphCanvas.width = graphCanvas.offsetWidth || 480;
-    const h = graphCanvas.height = graphCanvas.offsetHeight || 260;
-
-    graphCtx.clearRect(0, 0, w, h);
-
-    const isLight = document.body.classList.contains("light-mode") || document.documentElement.getAttribute("data-theme") === "light";
-
-    // Adaptive background
-    graphCtx.fillStyle = isLight ? "#f8fafc" : "#090d16";
-    graphCtx.fillRect(0, 0, w, h);
-
-    const padLeft = 55;
-    const padBottom = 40;
-    const padTop = 30;
-    const padRight = 30;
-    const plotW = w - padLeft - padRight;
-    const plotH = h - padTop - padBottom;
-
-    // Grid lines
-    graphCtx.strokeStyle = isLight ? "rgba(100, 116, 139, 0.15)" : "rgba(148, 163, 184, 0.1)";
-    graphCtx.lineWidth = 1;
-    for (let gx = 0; gx <= 5; gx++) {
-      const x = padLeft + (gx / 5) * plotW;
-      graphCtx.beginPath();
-      graphCtx.moveTo(x, padTop);
-      graphCtx.lineTo(x, padTop + plotH);
-      graphCtx.stroke();
-    }
-    for (let gy = 0; gy <= 4; gy++) {
-      const y = padTop + (gy / 4) * plotH;
-      graphCtx.beginPath();
-      graphCtx.moveTo(padLeft, y);
-      graphCtx.lineTo(padLeft + plotW, y);
-      graphCtx.stroke();
-    }
-
-    // Axes
-    graphCtx.strokeStyle = isLight ? "#94a3b8" : "#475569";
-    graphCtx.lineWidth = 1.5;
-    graphCtx.beginPath();
-    graphCtx.moveTo(padLeft, padTop);
-    graphCtx.lineTo(padLeft, padTop + plotH);
-    graphCtx.lineTo(padLeft + plotW, padTop + plotH);
-    graphCtx.stroke();
-
-    // Axis Labels
-    graphCtx.fillStyle = isLight ? "#334155" : "#94a3b8";
-    graphCtx.font = "11px sans-serif";
-    graphCtx.textAlign = "center";
-    graphCtx.fillText("Fringe Order (m)", padLeft + plotW / 2, h - 10);
-
-    graphCtx.save();
-    graphCtx.translate(15, padTop + plotH / 2);
-    graphCtx.rotate(-Math.PI / 2);
-    graphCtx.fillText("Position x_m (mm)", 0, 0);
-    graphCtx.restore();
-
-    const pts = state.observations;
-    if (pts.length < 2) {
-      graphCtx.fillStyle = isLight ? "rgba(71, 85, 105, 0.7)" : "rgba(148, 163, 184, 0.4)";
-      graphCtx.font = "12px sans-serif";
-      graphCtx.textAlign = "center";
-      graphCtx.fillText("Record 2+ fringe readings to generate linear regression plot", padLeft + plotW / 2, padTop + plotH / 2);
-      return;
-    }
-
-    // Domain & Range
-    const mVals = pts.map(p => p.order);
-    const xVals = pts.map(p => p.posMm);
-    const minM = Math.min(...mVals);
-    const maxM = Math.max(...mVals);
-    const minX = Math.min(...xVals);
-    const maxX = Math.max(...xVals);
-
-    const spanM = Math.max(1, maxM - minM);
-    const spanX = Math.max(0.1, maxX - minX);
-
-    function toCanvasX(m) {
-      return padLeft + ((m - minM) / spanM) * plotW;
-    }
-    function toCanvasY(x) {
-      return (padTop + plotH) - ((x - minX) / spanX) * plotH;
-    }
-
-    // Least Squares Linear Regression: x = beta * m + c
-    let sumM = 0, sumX = 0, sumMX = 0, sumM2 = 0;
-    const n = pts.length;
-    pts.forEach(p => {
-      sumM += p.order;
-      sumX += p.posMm;
-      sumMX += p.order * p.posMm;
-      sumM2 += p.order * p.order;
+  function hydrateChallenges(completedList) {
+    if (!Array.isArray(completedList)) return;
+    completedList.forEach((c) => {
+      const id = typeof c === "string" ? c : c?.challengeId;
+      if (id) state.challengesCompleted.add(id);
     });
-
-    const denom = (n * sumM2 - sumM * sumM);
-    const slopeBeta = denom !== 0 ? (n * sumMX - sumM * sumX) / denom : state.fringeWidthMm;
-    const interceptC = (sumX - slopeBeta * sumM) / n;
-
-    // Draw Regression Line
-    graphCtx.strokeStyle = "#c084fc";
-    graphCtx.lineWidth = 2;
-    graphCtx.beginPath();
-    const lineX1 = toCanvasX(minM);
-    const lineY1 = toCanvasY(slopeBeta * minM + interceptC);
-    const lineX2 = toCanvasX(maxM);
-    const lineY2 = toCanvasY(slopeBeta * maxM + interceptC);
-    graphCtx.moveTo(lineX1, lineY1);
-    graphCtx.lineTo(lineX2, lineY2);
-    graphCtx.stroke();
-
-    // Plot Points
-    pts.forEach(p => {
-      const px = toCanvasX(p.order);
-      const py = toCanvasY(p.posMm);
-
-      graphCtx.fillStyle = "#38bdf8";
-      graphCtx.beginPath();
-      graphCtx.arc(px, py, 4.5, 0, Math.PI * 2);
-      graphCtx.fill();
-      graphCtx.strokeStyle = "#ffffff";
-      graphCtx.lineWidth = 1;
-      graphCtx.stroke();
-    });
-
-    // Regression Stats Callout
-    graphCtx.fillStyle = "rgba(15, 23, 42, 0.85)";
-    graphCtx.fillRect(padLeft + 12, padTop + 12, 180, 42);
-    graphCtx.strokeStyle = "rgba(192, 132, 252, 0.4)";
-    graphCtx.strokeRect(padLeft + 12, padTop + 12, 180, 42);
-
-    graphCtx.fillStyle = "#c084fc";
-    graphCtx.font = "bold 10px monospace";
-    graphCtx.textAlign = "left";
-    graphCtx.fillText(`Slope β = ${slopeBeta.toFixed(3)} mm`, padLeft + 20, padTop + 28);
-
-    // Inferred wire diameter from slope
-    const lambdaM = state.wavelengthNm * 1e-9;
-    const lengthM = state.wedgeLengthMm * 1e-3;
-    const betaM = slopeBeta * 1e-3;
-    const dGraphUm = ((lambdaM * lengthM) / (2 * betaM)) * 1e6;
-    graphCtx.fillStyle = "#38bdf8";
-    graphCtx.fillText(`d_calc = ${dGraphUm.toFixed(1)} µm`, padLeft + 20, padTop + 44);
+    checkChallenges();
   }
 
-  function animationLoop() {
-    const sec = document.getElementById("exp-wedge-film-section");
-    if (!sec || sec.classList.contains("hidden")) {
-      animFrameId = null;
-      return;
-    }
-    renderReticleCanvas();
-    animFrameId = requestAnimationFrame(animationLoop);
+  function destroy() {
+    isInitialized = false;
   }
 
   return {
-    init() {
-      initDom();
-      bindEvents();
-      computePhysics();
-      updateDomHud();
-      renderSetupCanvas();
-      renderReticleCanvas();
-      renderGraphCanvas();
-      renderObservations();
-      updateResultHud();
-
-      if (animFrameId) cancelAnimationFrame(animFrameId);
-      animFrameId = requestAnimationFrame(animationLoop);
-    },
-
-    renderAll() {
-      computePhysics();
-      updateDomHud();
-      renderSetupCanvas();
-      renderReticleCanvas();
-      renderGraphCanvas();
-      renderObservations();
-      updateResultHud();
-
-      if (!animFrameId) {
-        animFrameId = requestAnimationFrame(animationLoop);
-      }
-    },
-
-    hydrateChallenges(completedList) {
-      if (!Array.isArray(completedList)) return;
-      completedList.forEach(c => {
-        const id = typeof c === "string" ? c : c?.challengeId;
-        if (id) state.challengesCompleted.add(id);
-      });
-      checkChallenges();
-    },
-
-    getState() {
-      return {
-        wavelengthNm: state.wavelengthNm,
-        wedgeLengthMm: state.wedgeLengthMm,
-        wireDiameterUm: state.wireDiameterUm,
-        fringeWidthMm: state.fringeWidthMm,
-        microscopePosMm: state.microscopePosMm,
-        observationsCount: state.observations.length
-      };
-    },
-
-    destroy() {
-      if (animFrameId) cancelAnimationFrame(animFrameId);
-      animFrameId = null;
-    }
+    init,
+    renderAll,
+    hydrateChallenges,
+    getState: () => ({ ...state }),
+    destroy
   };
 }
