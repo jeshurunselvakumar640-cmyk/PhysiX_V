@@ -1050,6 +1050,9 @@ export function compareEntries(category, a, b) {
  */
 export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = null) {
   const db = resolveDb(dbOverride);
+  if (!db) {
+    throw new Error("Firebase Admin Firestore is not available. Server credentials are misconfigured.");
+  }
   const authUser = await readAuthoritativeUserSnapshot(db, uid);
 
   // Preserve existing valid display name; only update when a non-empty value is provided.

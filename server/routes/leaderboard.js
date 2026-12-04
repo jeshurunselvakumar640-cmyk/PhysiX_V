@@ -205,6 +205,10 @@ router.post("/sync/profile", requireFirebaseAuth, async (req, res) => {
     });
     res.json({ success: true, ...result });
   } catch (err) {
+    const isConfigError = err.message.includes("not available") || err.message.includes("misconfigured") || err.message.includes("not configured");
+    if (isConfigError) {
+      return res.status(503).json({ success: false, error: err.message });
+    }
     console.error("[Leaderboard API] POST /sync/profile error:", err.message);
     res.status(400).json({ success: false, error: err.message });
   }

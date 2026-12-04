@@ -6,7 +6,7 @@
 
 import { auth, db, onSnapshot, doc, collection, query, where, orderBy, limit } from "../../firebase.js";
 import { loadLeaderboardViewModel } from "../services/rankingService.js";
-import { invalidateLeaderboardCache, fetchUserDailyHistory, fetchDailyChampion, fetchBiggestClimber, fetchDailyStats, fetchDailyPeriodInfo } from "../services/leaderboardService.js";
+import { invalidateLeaderboardCache, fetchUserDailyHistory, fetchDailySnapshot, fetchDailyChampion, fetchBiggestClimber, fetchDailyStats, fetchDailyPeriodInfo } from "../services/leaderboardService.js";
 import { flushPendingLeaderboardSyncs, syncLeaderboardProfile, claimWeeklyChampionReward } from "../services/leaderboardSyncService.js";
 import {
   subscribeToLeaderboardCategory,
