@@ -9,6 +9,7 @@
 import { Router } from "express";
 import { isFirebaseAdminConfigured } from "../firebase-admin.js";
 import { requireFirebaseAuth, optionalFirebaseAuth } from "../middleware/firebaseAuth.js";
+import { cronAuthMiddleware } from "./cron.js";
 import {
   VALID_CATEGORIES,
   fetchLeaderboard,
@@ -25,7 +26,8 @@ import {
   fetchUserDailyHistory,
   fetchUserLatestDailyRank,
   getDailyPeriodInfo,
-  claimWeeklyChampionReward
+  claimWeeklyChampionReward,
+  backfillLeaderboard
 } from "../services/leaderboardEngine.js";
 
 const router = Router();
@@ -262,6 +264,24 @@ router.post("/claim-weekly-champion", requireFirebaseAuth, async (req, res) => {
     res.json({ success: true, ...result });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/leaderboard/backfill - One-time server-side backfill of leaderboard_global
+// from existing users/{uid} data. Protected by cron auth. Idempotent — safe to run multiple times.
+router.post("/backfill", cronAuthMiddleware, async (req, res) => {
+  if (!isFirebaseAdminConfigured()) {
+    return res.status(503).json({
+      success: false,
+      error: "Firebase Admin is not configured on the server."
+    });
+  }
+  try {
+    const result = await backfillLeaderboard();
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error("[Leaderboard API] POST /backfill error:", err.message);
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

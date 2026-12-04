@@ -1627,4 +1627,209 @@ export function getDailyPeriodInfo(nowMs = Date.now()) {
   };
 }
 
+/**
+ * One-time server-side backfill: populates leaderboard_global (and leaderboard_weekly,
+ * leaderboard_seasons/entries) from verified server-side XP event records in
+ * leaderboard_xp_events.
+ *
+ * SECURITY: users/{uid}.totalXP is client-writable (Firestore rules allow owner write)
+ * and is therefore NOT trusted. Verified XP is derived exclusively from
+ * leaderboard_xp_events, which is write-protected (allow read, write: if false) and
+ * can only be written by the Firebase Admin SDK via processXpEvent(). Each event's
+ * xpDelta is validated against AUTHORITATIVE_CHALLENGE_XP / AUTHORITATIVE_MILESTONE_REWARDS
+ * server-side catalogs before being recorded.
+ *
+ * Users with no verified leaderboard_xp_events records are EXCLUDED rather than
+ * publishing potentially manipulated scores.
+ *
+ * Idempotent: safe to run multiple times. Uses merge:true so it never duplicates records.
+ * Never overwrites existing leaderboard records with lower or unverified XP.
+ * Protected by cronAuthMiddleware on the route.
+ */
+export async function backfillLeaderboard(options = {}, dbOverride = null) {
+  const db = resolveDb(dbOverride);
+  if (!db) {
+    return { success: false, error: "Firestore unavailable.", backfilled: 0, skipped: 0 };
+  }
+
+  try {
+    const nowMs = Date.now();
+    const weekInfo = getKolkataWeekInfo(nowMs);
+
+    // Trusted source: leaderboard_xp_events (server-only write-protected ledger)
+    const eventsSnap = await db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).get();
+    const eventDocs = eventsSnap.docs;
+
+    // Aggregate verified XP per user from server-validated events
+    const userVerifiedXp = new Map();    // uid -> { totalXp, weeklyXp: Map<weekId, xp>, seasonalXp: Map<seasonId, xp>, displayName, photoURL, eventCount }
+    for (const docSnap of eventDocs) {
+      const data = docSnap.data() || {};
+      const uid = data.userId;
+      const xpDelta = Number(data.xpDelta || 0);
+      const weekId = data.weekId;
+      const seasonId = data.seasonId;
+      const displayName = data.displayName || null;
+      const photoURL = data.photoURL || null;
+
+      if (!uid || !Number.isFinite(xpDelta) || xpDelta <= 0) continue;
+
+      let userAgg = userVerifiedXp.get(uid);
+      if (!userAgg) {
+        userAgg = {
+          totalXp: 0,
+          weeklyXp: new Map(),
+          seasonalXp: new Map(),
+          displayName,
+          photoURL,
+          eventCount: 0
+        };
+        userVerifiedXp.set(uid, userAgg);
+      }
+
+      userAgg.totalXp += xpDelta;
+      if (weekId) {
+        userAgg.weeklyXp.set(weekId, (userAgg.weeklyXp.get(weekId) || 0) + xpDelta);
+      }
+      if (seasonId) {
+        userAgg.seasonalXp.set(seasonId, (userAgg.seasonalXp.get(seasonId) || 0) + xpDelta);
+      }
+      userAgg.eventCount++;
+    }
+
+    if (userVerifiedXp.size === 0) {
+      return {
+        success: true,
+        backfilled: 0,
+        skipped: 0,
+        totalUsers: 0,
+        weekId: weekInfo.weekId,
+        message: "No verified XP events found. Nothing to backfill."
+      };
+    }
+
+    // Read existing leaderboard_global records to avoid overwriting with lower/unverified XP
+    const existingGlobalDocs = await db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).get();
+    const existingGlobal = new Map();
+    existingGlobalDocs.forEach((d) => {
+      existingGlobal.set(d.id, d.data() || {});
+    });
+
+    let backfilled = 0;
+    let skipped = 0;
+    const errors = [];
+    let batch = db.batch();
+    let batchOps = 0;
+
+    const commitBatch = async () => {
+      if (batchOps === 0) return;
+      try {
+        await batch.commit();
+      } catch (err) {
+        errors.push({ error: `Batch commit failed: ${err.message}` });
+      }
+      batch = db.batch();
+      batchOps = 0;
+    };
+
+    for (const [uid, agg] of userVerifiedXp) {
+      const verifiedTotalXp = agg.totalXp;
+      const level = calculateLevelFromXp(verifiedTotalXp);
+
+      // Check existing leaderboard_global record — never overwrite with lower/unverified XP
+      const existing = existingGlobal.get(uid);
+      const existingTotalXp = existing ? Number(existing.totalXP || 0) : 0;
+      if (existing && existingTotalXp > verifiedTotalXp) {
+        // Existing record has higher XP (from a newer verified event); skip to avoid regression
+        skipped++;
+        continue;
+      }
+
+      // Global leaderboard entry — only write verified XP
+      const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
+      batch.set(globalRef, {
+        userId: uid,
+        displayName: agg.displayName,
+        photoURL: agg.photoURL,
+        totalXP: verifiedTotalXp,
+        level,
+        badgesCount: existing ? Number(existing.badgesCount || 0) : 0,
+        experimentsCompleted: existing ? Number(existing.experimentsCompleted || 0) : 0,
+        quizPoints: existing ? Number(existing.quizPoints || 0) : 0,
+        xpReachedAt: existing ? Number(existing.xpReachedAt || nowMs) : nowMs,
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedAtMs: nowMs
+      }, { merge: true });
+      batchOps++;
+
+      // Weekly leaderboard entries — one doc per week the user earned verified XP
+      for (const [wkId, wkXp] of agg.weeklyXp) {
+        const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${wkId}_${uid}`);
+        batch.set(weeklyRef, {
+          userId: uid,
+          displayName: agg.displayName,
+          photoURL: agg.photoURL,
+          weeklyXP: wkXp,
+          weekId: wkId,
+          level,
+          badgesCount: existing ? Number(existing.badgesCount || 0) : 0,
+          xpReachedAt: nowMs,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedAtMs: nowMs
+        }, { merge: true });
+        batchOps++;
+      }
+
+      // Seasonal leaderboard entries — one doc per season
+      for (const [seasonId, seasonXp] of agg.seasonalXp) {
+        const seasonMetaRef = db.collection(LEADERBOARD_COLLECTIONS.SEASONS).doc(seasonId);
+        batch.set(seasonMetaRef, {
+          seasonId,
+          status: "active",
+          timezone: weekInfo.timezone,
+          updatedAt: FieldValue.serverTimestamp()
+        }, { merge: true });
+        batchOps++;
+
+        const seasonEntryRef = db.collection(LEADERBOARD_COLLECTIONS.SEASONS).doc(seasonId).collection("entries").doc(uid);
+        batch.set(seasonEntryRef, {
+          userId: uid,
+          displayName: agg.displayName,
+          photoURL: agg.photoURL,
+          seasonalXP: seasonXp,
+          seasonId,
+          level,
+          xpReachedAt: nowMs,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedAtMs: nowMs
+        }, { merge: true });
+        batchOps++;
+      }
+
+      backfilled++;
+
+      if (batchOps >= 450) {
+        await commitBatch();
+      }
+    }
+
+    await commitBatch();
+
+    return {
+      success: true,
+      backfilled,
+      skipped,
+      totalVerifiedUsers: userVerifiedXp.size,
+      weekId: weekInfo.weekId,
+      errors: errors.length > 0 ? errors : undefined
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: `Backfill failed: ${err.message}`,
+      backfilled: 0,
+      skipped: 0
+    };
+  }
+}
+
 export { getDailyPeriodId, getPreviousDailyPeriodId };
