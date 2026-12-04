@@ -6342,6 +6342,25 @@ function switchExperiment(expId, updateUrl = true) {
   activeExperimentId = normalizedId;
   trackExperimentEngagement(normalizedId);
 
+  const noteSectionByExperiment = {
+    projectile: expProjSection,
+    optical: expOptSection,
+    "colour-sensor": expColourSection,
+    "hall-effect": expHallSection,
+    sandbox: expSandboxSection,
+    diffraction: expDiffractionSection,
+    diode: expDiodeSection,
+    "pof-attenuation": expPofSection,
+    planck: expPlancksConstantSection,
+    "laser-divergence": expLaserSection,
+    "ultrasonic-sensor": expUltrasonicSection,
+    "wedge-film": expWedgeSection,
+    "newtons-rings": expNewtonsRingsSection,
+    "rtd-sensor": expRtdSection,
+    "plancks-constant": expPlancksConstantSection
+  };
+  injectNotesUI(normalizedId, noteSectionByExperiment[normalizedId] || expProjSection);
+
   expProjSection?.classList.add("hidden");
   expOptSection?.classList.add("hidden");
   expColourSection?.classList.add("hidden");
@@ -7375,6 +7394,7 @@ function updateAuthStateRestrictions() {
         // Verified user (or Google user): dismiss overlay and complete initialization
         hideVerificationOverlay();
         await completeVerifiedUserInitialization(user);
+        refreshActiveExperimentNotes();
       } else {
         // User signed out: cleanup subscriptions and reset progression to guest mode
         if (userDocUnsubscribe) {
@@ -7389,6 +7409,7 @@ function updateAuthStateRestrictions() {
         await processUserDailyStreak(null);
         loadUserProfile();
         renderChallenges();
+        refreshActiveExperimentNotes();
       }
     });
 
@@ -8433,13 +8454,7 @@ Render.run(render);
 // ==========================================
 // MOBILE NORMAL MODE / SIMULATION MODE SWITCHING
 // ==========================================
-let currentExpId = null;
-let currentExpSection = null;
-
 function injectModeToggleBar(expId, expSection) {
-  currentExpId = expId;
-  currentExpSection = expSection;
-
   // Remove existing toggle bar if any
   const existing = document.getElementById("mode-toggle-bar");
   existing?.remove();
@@ -8448,7 +8463,8 @@ function injectModeToggleBar(expId, expSection) {
   if (!detectMobileDevice() || !expSection) return;
 
   const header = expSection.querySelector(".edu-exp-header, .exp-header, header, .lab-header, .hall-lab-header, .dg-lab-header, .header");
-  if (!header) return;
+  const insertionTarget = header || expSection.firstElementChild;
+  if (!insertionTarget) return;
 
   const bar = document.createElement("div");
   bar.id = "mode-toggle-bar";
@@ -8459,7 +8475,11 @@ function injectModeToggleBar(expId, expSection) {
     <button type="button" id="mode-btn-sim" class="mode-btn mode-btn-sim mode-btn-active" aria-label="Simulation Mode">Simulation Mode</button>
   `;
 
-  header.insertAdjacentElement("afterend", bar);
+  if (header) {
+    header.insertAdjacentElement("afterend", bar);
+  } else {
+    insertionTarget.insertAdjacentElement("beforebegin", bar);
+  }
 
   const btnNormal = document.getElementById("mode-btn-normal");
   const btnSim = document.getElementById("mode-btn-sim");
@@ -8478,11 +8498,10 @@ function injectModeToggleBar(expId, expSection) {
     document.body.classList.add("sim-mode-active");
   });
 
-  // Inject Notes UI below the experiment workspace
-  injectNotesUI(expId, expSection);
 }
 
 function injectNotesUI(expId, expSection) {
+  if (!expSection) return;
   const existing = document.getElementById(`edu-notes-${expId}`);
   existing?.remove();
 
@@ -8492,15 +8511,21 @@ function injectNotesUI(expId, expSection) {
   notesContainer.innerHTML = `
     <div class="edu-notes-header">
       <h3 class="edu-notes-title">Notes</h3>
-      <button type="button" id="edu-notes-add-btn-${expId}" class="edu-note-btn primary">+ Add</button>
+      <button type="button" id="edu-notes-add-btn-${expId}" class="edu-note-btn primary">Add Note</button>
     </div>
     <div id="edu-notes-list-${expId}" class="edu-notes-list"></div>
-    <div id="edu-notes-empty-${expId}" class="edu-notes-empty hidden">
-      No notes yet. Add your first note below.
+    <div id="edu-notes-empty-${expId}" class="edu-notes-empty" role="status">
+      Loading notes…
     </div>
     <div id="edu-notes-add-bar-${expId}" class="edu-notes-add-bar hidden">
-      <input type="text" id="edu-notes-title-${expId}" class="edu-notes-input-title" placeholder="Title" maxlength="100" />
-      <textarea id="edu-notes-content-${expId}" class="edu-notes-input-content" placeholder="Write your notes..." rows="3" maxlength="1000"></textarea>
+      <label class="edu-notes-field">
+        <span>Title</span>
+        <input type="text" id="edu-notes-title-${expId}" class="edu-notes-input-title" placeholder="Note title" maxlength="100" />
+      </label>
+      <label class="edu-notes-field">
+        <span>Content</span>
+        <textarea id="edu-notes-content-${expId}" class="edu-notes-input-content" placeholder="Write your note..." rows="4" maxlength="1000"></textarea>
+      </label>
       <button type="button" id="edu-notes-save-${expId}" class="edu-note-btn primary">Save</button>
       <button type="button" id="edu-notes-cancel-${expId}" class="edu-note-btn">Cancel</button>
     </div>
@@ -8516,65 +8541,101 @@ function injectNotesUI(expId, expSection) {
   const addBar = document.getElementById(`edu-notes-add-bar-${expId}`);
 
   let editingNoteId = null;
-
-  addBtn?.addEventListener("click", () => {
+  const setEditor = (note = null) => {
+    editingNoteId = note?.id || null;
+    titleInput.value = note?.title || "";
+    contentInput.value = note?.content || "";
+    saveBtn.textContent = editingNoteId ? "Save Changes" : "Save";
+    addBar.classList.remove("hidden");
+    titleInput.focus();
+  };
+  const clearEditor = () => {
+    addBar.classList.add("hidden");
     editingNoteId = null;
     titleInput.value = "";
     contentInput.value = "";
-    addBar.classList.remove("hidden");
-    titleInput.focus();
+    saveBtn.textContent = "Save";
+  };
+  const render = () => renderNotesList(expId, setEditor);
+
+  addBtn?.addEventListener("click", () => {
+    if (!auth?.currentUser?.uid) {
+      showToast("Sign in to create and view experiment notes.");
+      openLoginModal("Sign in to create and view experiment notes.");
+      return;
+    }
+    setEditor();
   });
 
   cancelBtn?.addEventListener("click", () => {
-    addBar.classList.add("hidden");
-    editingNoteId = null;
+    clearEditor();
   });
 
   saveBtn?.addEventListener("click", async () => {
     const title = titleInput.value.trim();
     const content = contentInput.value.trim();
-    if (!title && !content) return;
-
-    const uid = auth?.currentUser?.uid;
-    if (!uid) {
-      showToast("Sign in to save notes");
+    if (!title && !content) {
+      showToast("Enter a title or note content before saving.");
       return;
     }
 
-    if (editingNoteId) {
-      await updateExperimentNote(uid, expId, editingNoteId, { title, content });
-    } else {
-      await createExperimentNote(uid, expId, { title, content });
+    const uid = auth?.currentUser?.uid;
+    if (!uid) {
+      showToast("Sign in to save experiment notes.");
+      openLoginModal("Sign in to save experiment notes.");
+      return;
     }
 
-    addBar.classList.add("hidden");
-    editingNoteId = null;
-    titleInput.value = "";
-    contentInput.value = "";
-    renderNotesList(expId, expSection);
+    const wasEditing = Boolean(editingNoteId);
+    saveBtn.disabled = true;
+    try {
+      if (editingNoteId) {
+        await updateExperimentNote(uid, expId, editingNoteId, { title, content });
+      } else {
+        await createExperimentNote(uid, expId, { title, content });
+      }
+      clearEditor();
+      await render();
+      showToast(wasEditing ? "Note updated." : "Note saved.");
+    } catch (error) {
+      console.error("[Notes UI] Could not save note:", error);
+      showToast("Could not save your note. Please try again.");
+    } finally {
+      saveBtn.disabled = false;
+    }
   });
 
-  renderNotesList(expId, expSection);
+  notesContainer.addEventListener("physix:notes-refresh", render);
+  render();
 }
 
-async function renderNotesList(expId, expSection) {
+async function renderNotesList(expId, onEdit) {
   const uid = auth?.currentUser?.uid;
   const listEl = document.getElementById(`edu-notes-list-${expId}`);
   const emptyEl = document.getElementById(`edu-notes-empty-${expId}`);
   if (!listEl || !emptyEl) return;
 
+  listEl.innerHTML = "";
   if (!uid) {
-    listEl.innerHTML = "";
     emptyEl.textContent = "Sign in to view and create notes.";
     emptyEl.classList.remove("hidden");
     listEl.classList.add("hidden");
     return;
   }
 
-  const notes = await getExperimentNotes(uid, expId);
-  listEl.innerHTML = "";
+  let notes;
+  try {
+    notes = await getExperimentNotes(uid, expId);
+  } catch (error) {
+    console.error("[Notes UI] Could not load notes:", error);
+    emptyEl.textContent = "Notes could not be loaded. Please try again.";
+    emptyEl.classList.remove("hidden");
+    listEl.classList.add("hidden");
+    return;
+  }
 
   if (notes.length === 0) {
+    emptyEl.textContent = "No notes yet. Select Add Note to create your first note.";
     emptyEl.classList.remove("hidden");
     listEl.classList.add("hidden");
     return;
@@ -8603,23 +8664,33 @@ async function renderNotesList(expId, expSection) {
     const deleteBtn = card.querySelector(".delete");
 
     editBtn?.addEventListener("click", () => {
-      editingNoteId = note.id;
-      titleInput.value = note.title || "";
-      contentInput.value = note.content || "";
-      addBar.classList.remove("hidden");
-      titleInput.focus();
+      onEdit(note);
     });
 
     deleteBtn?.addEventListener("click", async () => {
       if (!confirm("Delete this note?")) return;
-      const uid2 = auth?.currentUser?.uid;
-      if (!uid2) return;
-      await deleteExperimentNote(uid2, expId, note.id);
-      renderNotesList(expId, expSection);
+      const currentUid = auth?.currentUser?.uid;
+      if (!currentUid) {
+        showToast("Sign in to delete experiment notes.");
+        openLoginModal("Sign in to delete experiment notes.");
+        return;
+      }
+      try {
+        await deleteExperimentNote(currentUid, expId, note.id);
+        await renderNotesList(expId, onEdit);
+        showToast("Note deleted.");
+      } catch (error) {
+        console.error("[Notes UI] Could not delete note:", error);
+        showToast("Could not delete your note. Please try again.");
+      }
     });
 
     listEl.appendChild(card);
   });
+}
+
+function refreshActiveExperimentNotes() {
+  document.getElementById(`edu-notes-${activeExperimentId}`)?.dispatchEvent(new Event("physix:notes-refresh"));
 }
 
 function escapeHtml(text) {

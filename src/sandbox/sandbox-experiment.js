@@ -185,19 +185,22 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    const cssW = Math.max(320, rect.width);
-    const cssH = Math.max(380, Math.min(620, window.innerHeight * 0.58));
+    const cssW = Math.max(1, rect.width);
+    const preferredCssH = Math.max(380, Math.min(620, window.innerHeight * 0.58));
+    const cssH = preferredCssH * Math.min(1, cssW / 320);
 
-    canvas.width = cssW * dpr;
-    canvas.height = cssH * dpr;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
 
     if (ctx) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
     // Update scale (pixels per meter)
-    state.scale = cssW / state.worldWidthMeters;
-    state.worldHeightMeters = cssH / state.scale;
+    const logicalWidth = canvas.width / dpr;
+    const logicalHeight = canvas.height / dpr;
+    state.scale = logicalWidth / state.worldWidthMeters;
+    state.worldHeightMeters = logicalHeight / state.scale;
     world.bounds.xMax = state.worldWidthMeters - 0.4;
     world.bounds.yMax = state.worldHeightMeters - 0.4;
 
@@ -215,8 +218,14 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
   }
 
   function canvasToWorld(cx, cy) {
-    const wx = cx / state.scale;
-    const wy = ((canvas.height / (window.devicePixelRatio || 1)) - cy) / state.scale;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const logicalWidth = canvas.width / dpr;
+    const logicalHeight = canvas.height / dpr;
+    const canvasX = rect.width ? cx * logicalWidth / rect.width : cx;
+    const canvasY = rect.height ? cy * logicalHeight / rect.height : cy;
+    const wx = canvasX / state.scale;
+    const wy = (logicalHeight - canvasY) / state.scale;
     return { wx, wy };
   }
 
@@ -1062,9 +1071,16 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle grid pattern
+    // Subtle grid pattern; perspective affects the environment, not body geometry.
     ctx.strokeStyle = isLight ? "rgba(100, 116, 139, 0.08)" : "rgba(100, 116, 139, 0.12)";
     ctx.lineWidth = 1;
+    const angle = Math.max(0, Math.min(90, Number(state.perspectiveAngle) || 0));
+    const perspectiveSkew = Math.max(
+      -0.35,
+      Math.min(0.35, Math.tan(angle * Math.PI / 180) * 0.15)
+    );
+    ctx.save();
+    ctx.transform(1, 0, perspectiveSkew, 1, 0, 0);
     for (let x = 40; x < w; x += 60) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -1077,17 +1093,10 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       ctx.lineTo(w, y);
       ctx.stroke();
     }
+    ctx.restore();
 
     // ========================================
-    // 2. Apply 3D Perspective Transform
-    // ========================================
-    const perspRad = (state.perspectiveAngle || 45) * Math.PI / 180;
-    const perspSkew = Math.tan(perspRad) * 0.15;
-    ctx.save();
-    ctx.transform(1, 0, perspSkew, 1, 0, 0);
-
-    // ========================================
-    // 3. RENDER OBJECTS (Realistic Physics Bodies)
+    // 2. RENDER OBJECTS (Realistic Physics Bodies)
     // ========================================
     for (let i = 0; i < world.objects.length; i++) {
       const obj = world.objects[i];
@@ -1097,7 +1106,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     ctx.restore();
 
     // ========================================
-    // 4. Render Active Simulation Banner Overlays
+    // 3. Render Active Simulation Banner Overlays
     // ========================================
     renderCanvasHUD(w, h);
   }
@@ -1566,6 +1575,8 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     const valSize = document.getElementById("val-prop-size");
     const inputVx = document.getElementById("prop-vx");
     const inputVy = document.getElementById("prop-vy");
+    const inputColor = document.getElementById("prop-color");
+    const valColor = document.getElementById("val-prop-color");
 
     const obj = world.getObject(state.selectedObjectId);
 

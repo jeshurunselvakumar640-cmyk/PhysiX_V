@@ -1374,62 +1374,7 @@
   ===================================== -->
   <header class="header">
     <div class="logo">
-      <div class="nav-atom-wrap">
-        <svg class="nav-svg-atom" viewBox="0 0 100 100" fill="none">
-          <defs>
-            <linearGradient id="nav-orbit-grad1" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#38bdf8" />
-              <stop offset="50%" stop-color="#818cf8" />
-              <stop offset="100%" stop-color="#c084fc" />
-            </linearGradient>
-            <linearGradient id="nav-orbit-grad2" x1="100%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#34d399" />
-              <stop offset="50%" stop-color="#38bdf8" />
-              <stop offset="100%" stop-color="#60a5fa" />
-            </linearGradient>
-            <filter id="electron-glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="1.5" result="coloredBlur" />
-              <feMerge>
-                <feMergeNode in="coloredBlur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          <!-- Orbit 1 (30 deg) -->
-          <g class="nav-orbit-plane" transform="rotate(30 50 50)">
-            <ellipse class="nav-orbit-stroke" cx="50" cy="50" rx="42" ry="17" stroke="url(#nav-orbit-grad1)"
-              stroke-width="2.4" stroke-linecap="round" />
-            <circle id="nav-electron-1" class="nav-svg-electron" cx="92" cy="50" r="3.2" fill="#ffffff"
-              filter="url(#electron-glow)" />
-          </g>
-
-          <!-- Orbit 2 (-30 deg) -->
-          <g class="nav-orbit-plane" transform="rotate(-30 50 50)">
-            <ellipse class="nav-orbit-stroke" cx="50" cy="50" rx="42" ry="17" stroke="url(#nav-orbit-grad2)"
-              stroke-width="2.4" stroke-linecap="round" />
-            <circle id="nav-electron-2" class="nav-svg-electron" cx="8" cy="50" r="3.2" fill="#38bdf8"
-              filter="url(#electron-glow)" />
-          </g>
-
-          <!-- Orbit 3 (90 deg) -->
-          <g class="nav-orbit-plane" transform="rotate(90 50 50)">
-            <ellipse class="nav-orbit-stroke" cx="50" cy="50" rx="42" ry="17" stroke="url(#nav-orbit-grad1)"
-              stroke-width="2.4" stroke-linecap="round" />
-            <circle id="nav-electron-3" class="nav-svg-electron" cx="50" cy="67" r="3.2" fill="#818cf8"
-              filter="url(#electron-glow)" />
-          </g>
-
-          <!-- Core Nucleus -->
-          <circle class="nav-core-halo" cx="50" cy="50" r="14" fill="#38bdf8" opacity="0.25" />
-          <circle class="nav-core-mid" cx="50" cy="50" r="7" fill="#38bdf8" opacity="0.9" />
-          <circle class="nav-core-center" cx="50" cy="50" r="3.2" fill="#ffffff" />
-        </svg>
-      </div>
-      <div>
-        <h1>Physi<span>X</span></h1>
-        <p>An Interactive Physics Laboratory</p>
-      </div>
+      <img src="/physix-logo.png" alt="PhysiX" class="website-logo-img" />
     </div>
 
     <div class="nav-links">
@@ -3914,11 +3859,8 @@
             </div>
 
           </div>
-        </div>
 
       </aside>
-
-    </div><!-- /.sandbox-dashboard -->
 
     <!-- =====================================
          CHALLENGES WORKSTATION

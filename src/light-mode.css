@@ -6930,7 +6930,7 @@ body.light-mode .us-procedure-ribbon {
     display: flex !important;
   }
 
-  body.light-mode .header .nav-btn {
+  body.light-mode .header .nav-links .nav-btn {
     width: 100% !important;
     justify-content: flex-start !important;
   }
@@ -7653,6 +7653,46 @@ body.light-mode .lab-mobile-menu-btn {
 
   body.light-mode .header .user-text-group {
     display: none !important;
+  }
+}
+
+@media (max-width: 360px) {
+  body.light-mode .header {
+    gap: 8px !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+
+  body.light-mode .header .logo {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  body.light-mode .header .logo .website-logo-img {
+    width: 128px !important;
+    height: auto !important;
+  }
+
+  body.light-mode .header-right-actions {
+    gap: 4px !important;
+    min-width: 0 !important;
+  }
+
+  body.light-mode .header-right-actions #btn-lab-home {
+    width: 38px !important;
+    min-width: 38px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+
+  body.light-mode .header-right-actions #btn-lab-home span {
+    display: none !important;
+  }
+
+  body.light-mode .header-right-actions .lab-mobile-menu-btn {
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    height: 38px !important;
   }
 }
 

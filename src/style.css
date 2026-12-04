@@ -11802,7 +11802,7 @@ input[type="range"] {
 #sandbox-canvas {
   display: block;
   width: 100% !important;
-  height: 100% !important;
+  height: auto !important;
   touch-action: none;
 }
 
@@ -16721,6 +16721,17 @@ body.on-standalone-page .ai-context-strip {
   margin-bottom: 12px;
 }
 
+.edu-notes-field {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .edu-notes-title {
   font-size: 16px;
   font-weight: 700;
@@ -16793,9 +16804,9 @@ body.on-standalone-page .ai-context-strip {
 }
 
 .edu-note-btn {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 8px 12px;
   border-radius: 6px;
   border: none;
   background: transparent;
@@ -16828,6 +16839,8 @@ body.on-standalone-page .ai-context-strip {
 
 .edu-notes-add-bar {
   display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 16px;
   padding-top: 16px;
@@ -16867,6 +16880,37 @@ body.on-standalone-page .ai-context-strip {
   }
   .edu-notes-add-bar {
     flex-direction: column;
+  }
+  .edu-notes-field {
+    font-size: 14px;
+  }
+  .edu-notes-field,
+  .edu-notes-add-bar .edu-note-btn {
+    width: 100%;
+  }
+  .edu-note-card-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .edu-note-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+  }
+  .edu-note-content {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  .edu-note-btn {
+    min-height: 44px;
+  }
+  .edu-notes-input-title,
+  .edu-notes-input-content {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .edu-notes-input-content {
+    min-height: 104px;
   }
 }
 
@@ -16913,10 +16957,16 @@ body.on-standalone-page .ai-context-strip {
 }
 
 /* Optical Fiber — Prevent cropping */
-#exp-optical-section canvas,
-#exp-optical-section svg {
+#exp-optical-section canvas {
   min-width: 100% !important;
   width: auto !important;
+}
+
+@media (max-width: 480px) {
+  #exp-sandbox-section .shc-vfd-digit {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
 }
 
 /* Projectile Motion — Reduce render load */

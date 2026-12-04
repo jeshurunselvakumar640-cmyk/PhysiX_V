@@ -88,6 +88,10 @@ body.sim-mode-active .exp-section-wrapper .sm-stage {
   }
 }
 
+body.sim-mode-active .exp-section-wrapper:not(.hidden) .edu-notes-section {
+  display: block !important;
+}
+
 /* Left Side: Scaled Simulation Visualization */
 body.sim-mode-active .sm-left-sim {
   height: 100%;
@@ -482,6 +486,13 @@ body.sim-mode-active.sm-portrait-fallback .sm-right-panel {
   height: auto !important;
   max-height: 52dvh;
   min-height: 280px;
+}
+
+@media (max-width: 768px) {
+  body.sim-mode-active #exp-sandbox-section .sandbox-viewport-tip,
+  body.sim-mode-active #exp-sandbox-section .sandbox-edu-card {
+    display: none !important;
+  }
 }
 
 /* Responsive Guided Experiment Tour Overlay + Enhanced Mobile Fit */

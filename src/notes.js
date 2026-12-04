@@ -8,7 +8,6 @@ import {
   doc,
   collection,
   addDoc,
-  setDoc,
   updateDoc,
   deleteDoc,
   getDoc,
@@ -23,12 +22,21 @@ import { db, auth } from "./firebase.js";
 const COLLECTION_PATH = (uid, expId) => collection(db, "users", uid, "experiments", expId, "notes");
 const DOC_PATH = (uid, expId, noteId) => doc(db, "users", uid, "experiments", expId, "notes", noteId);
 
+function assertNoteAccess(uid, expId) {
+  if (!uid || !expId) {
+    throw new Error("A signed-in user and experiment are required to access notes.");
+  }
+  if (!auth.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error("You must be signed in to this account to access these notes.");
+  }
+}
+
 /**
  * Get all notes for an experiment and user.
  * Returns array of note objects sorted by updatedAt desc.
  */
 export async function getExperimentNotes(uid, expId) {
-  if (!uid || !expId) return [];
+  assertNoteAccess(uid, expId);
   try {
     const q = query(COLLECTION_PATH(uid, expId), orderBy("updatedAt", "desc"));
     const snap = await getDocs(q);
@@ -40,30 +48,29 @@ export async function getExperimentNotes(uid, expId) {
     }));
   } catch (e) {
     console.error("[Notes] getExperimentNotes error:", e);
-    return [];
+    throw e;
   }
 }
 
 /**
  * Create a new note for an experiment.
- * Returns the created note object or null on failure.
+ * Returns the created note object and rejects if the Firestore write fails.
  */
 export async function createExperimentNote(uid, expId, { title = "", content = "" } = {}) {
-  if (!uid || !expId) return null;
+  assertNoteAccess(uid, expId);
   try {
-    const now = serverTimestamp();
+    const now = Timestamp.now();
     const data = {
       title: String(title).trim(),
       content: String(content).trim(),
-      createdAt: now,
-      updatedAt: now
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
     };
     const ref = await addDoc(COLLECTION_PATH(uid, expId), data);
-    const snap = await getDoc(ref);
-    return { id: ref.id, ...snap.data(), createdAt: now, updatedAt: now };
+    return { id: ref.id, title: data.title, content: data.content, createdAt: now, updatedAt: now };
   } catch (e) {
     console.error("[Notes] createExperimentNote error:", e);
-    return null;
+    throw e;
   }
 }
 
@@ -71,17 +78,22 @@ export async function createExperimentNote(uid, expId, { title = "", content = "
  * Update an existing note.
  */
 export async function updateExperimentNote(uid, expId, noteId, updates = {}) {
-  if (!uid || !expId || !noteId) return false;
+  assertNoteAccess(uid, expId);
+  if (!noteId) throw new Error("A note ID is required to update a note.");
   try {
+    const data = {};
+    if (Object.prototype.hasOwnProperty.call(updates, "title")) data.title = String(updates.title).trim();
+    if (Object.prototype.hasOwnProperty.call(updates, "content")) data.content = String(updates.content).trim();
+    if (Object.keys(data).length === 0) throw new Error("At least one note field is required to update a note.");
     const ref = DOC_PATH(uid, expId, noteId);
     await updateDoc(ref, {
-      ...updates,
+      ...data,
       updatedAt: serverTimestamp()
     });
     return true;
   } catch (e) {
     console.error("[Notes] updateExperimentNote error:", e);
-    return false;
+    throw e;
   }
 }
 
@@ -89,13 +101,14 @@ export async function updateExperimentNote(uid, expId, noteId, updates = {}) {
  * Delete a note.
  */
 export async function deleteExperimentNote(uid, expId, noteId) {
-  if (!uid || !expId || !noteId) return false;
+  assertNoteAccess(uid, expId);
+  if (!noteId) throw new Error("A note ID is required to delete a note.");
   try {
     await deleteDoc(DOC_PATH(uid, expId, noteId));
     return true;
   } catch (e) {
     console.error("[Notes] deleteExperimentNote error:", e);
-    return false;
+    throw e;
   }
 }
 
@@ -103,13 +116,20 @@ export async function deleteExperimentNote(uid, expId, noteId) {
  * Get a single note by ID.
  */
 export async function getExperimentNote(uid, expId, noteId) {
-  if (!uid || !expId || !noteId) return null;
+  assertNoteAccess(uid, expId);
+  if (!noteId) throw new Error("A note ID is required to read a note.");
   try {
     const snap = await getDoc(DOC_PATH(uid, expId, noteId));
     if (!snap.exists()) return null;
-    return { id: snap.id, ...snap.data() };
+    const data = snap.data();
+    return {
+      id: snap.id,
+      ...data,
+      createdAt: data.createdAt?.toDate?.() || data.createdAt,
+      updatedAt: data.updatedAt?.toDate?.() || data.updatedAt
+    };
   } catch (e) {
     console.error("[Notes] getExperimentNote error:", e);
-    return null;
+    throw e;
   }
 }
