@@ -16,8 +16,7 @@ const CORE_PRECACHE_URLS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/favicon.svg',
-  '/icons.svg',
+  '/manifest-logo.png',
   '/cursor.png',
   '/offline.html',
   '/fonts/fonts.css',
@@ -441,7 +440,7 @@ function sanitizeAssetUrl(rawUrl, defaultUrl, baseOrigin) {
  *     "title": "Your PhysiX streak is at risk!",
  *     "body": "Complete a physics activity before midnight to protect your streak.",
  *     "url": "/",
- *     "icon": "/favicon.svg",
+ *     "icon": "/manifest-logo.png",
  *     "tag": "physix-streak-reminder"
  *   }
  * }
@@ -449,7 +448,7 @@ function sanitizeAssetUrl(rawUrl, defaultUrl, baseOrigin) {
 self.addEventListener('push', (event) => {
   const DEFAULT_TITLE = 'PhysiX — Daily Streak Reminder';
   const DEFAULT_BODY = "Don't break your learning momentum! Complete an experiment today.";
-  const DEFAULT_ICON = '/favicon.svg';
+  const DEFAULT_ICON = '/manifest-logo.png';
 
   let title = DEFAULT_TITLE;
   let body = DEFAULT_BODY;

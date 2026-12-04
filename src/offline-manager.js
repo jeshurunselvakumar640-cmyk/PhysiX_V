@@ -210,8 +210,7 @@ async function cacheCurrentPageAssets() {
       window.location.origin + "/",
       window.location.origin + "/index.html",
       window.location.origin + "/manifest.webmanifest",
-      window.location.origin + "/favicon.svg",
-      window.location.origin + "/icons.svg",
+      window.location.origin + "/manifest-logo.png",
       window.location.origin + "/cursor.png",
       window.location.origin + "/offline.html"
     ]);

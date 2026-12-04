@@ -69,7 +69,7 @@ body.on-homepage .exp-section-wrapper {
 .edu-navbar-inner {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 12px 24px;
+  padding: 20px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -114,6 +114,20 @@ body.on-homepage .exp-section-wrapper {
 
 .edu-brand-accent {
   color: #8B70D6;
+}
+
+.website-logo-img {
+  width: 190px;
+  height: 70px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.footer-logo-img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .edu-nav-links {
@@ -1195,6 +1209,11 @@ body.on-homepage .exp-section-wrapper {
 
   .edu-navbar-inner {
     padding: 10px 16px;
+  }
+
+  .website-logo-img {
+    width: 155px;
+    height: 58px;
   }
 
   .edu-hero {

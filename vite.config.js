@@ -55,7 +55,7 @@ export default defineConfig({
       srcDir: "public",
       filename: "sw.js",
       registerType: "prompt",
-      includeAssets: ["favicon.svg", "icons.svg", "cursor.png"],
+      includeAssets: ["manifest-logo.png", "cursor.png"],
       manifest: false, // Use custom manifest.webmanifest in public/
       injectManifest: {
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

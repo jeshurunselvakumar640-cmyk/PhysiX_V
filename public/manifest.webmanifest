@@ -9,15 +9,15 @@
   "theme_color": "#1e293b",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "/manifest-logo.png",
       "sizes": "192x192 512x512 any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons.svg",
+      "src": "/manifest-logo.png",
       "sizes": "192x192 512x512 any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     }
   ],
@@ -28,28 +28,28 @@
       "short_name": "Projectile",
       "description": "2D Projectile Motion Virtual Lab",
       "url": "/experiment/projectile",
-      "icons": [{ "src": "/favicon.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "/manifest-logo.png", "sizes": "192x192" }]
     },
     {
       "name": "Optical Fibre",
       "short_name": "Optical",
       "description": "Determination of Numerical Aperture of an Optical Fibre",
       "url": "/experiment/optical",
-      "icons": [{ "src": "/favicon.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "/manifest-logo.png", "sizes": "192x192" }]
     },
     {
       "name": "Colour Sensor",
       "short_name": "Colour Sensor",
       "description": "Study of Colour Sensor (TCS3200)",
       "url": "/experiment/colour-sensor",
-      "icons": [{ "src": "/favicon.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "/manifest-logo.png", "sizes": "192x192" }]
     },
     {
       "name": "Physics Sandbox",
       "short_name": "Sandbox",
       "description": "Physics Sandbox — Build & Simulate",
       "url": "/experiment/sandbox",
-      "icons": [{ "src": "/favicon.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "/manifest-logo.png", "sizes": "192x192" }]
     }
   ]
 }
