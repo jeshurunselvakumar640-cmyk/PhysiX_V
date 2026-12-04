@@ -288,91 +288,93 @@ export async function recordChallengeCompletionInFirestore(uid, challengeId, xpA
     return { alreadyCompleted: false, offline: true };
   }
 
-  try {
-    const userRef = doc(db, "users", uid);
-    const xpToAdd = Math.max(0, Number(xpAmount) || 0);
+  const userRef = doc(db, "users", uid);
+  const xpToAdd = Math.max(0, Number(xpAmount) || 0);
 
-    const result = await runTransaction(db, async (transaction) => {
-      const snap = await transaction.get(userRef);
-      if (!snap.exists()) {
-        console.warn(`[Firestore] User document users/${uid} does not exist for challenge completion.`);
-        return null;
-      }
+  const runChallengeTx = () => runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(userRef);
+    if (!snap.exists()) {
+      console.warn(`[Firestore] User document users/${uid} does not exist for challenge completion.`);
+      return null;
+    }
 
-      const currentData = snap.data();
-      const existingChallenges = Array.isArray(currentData.completedChallenges) ? currentData.completedChallenges : [];
-      
-      // Idempotency check: check if already completed
-      const isAlreadyCompleted = existingChallenges.includes(challengeId);
-      if (isAlreadyCompleted) {
-        console.log(`[Firestore] Challenge '${challengeId}' already completed for users/${uid}. Idempotent bypass.`);
-        return {
-          alreadyCompleted: true,
-          totalXP: currentData.totalXP || 0,
-          level: currentData.level || 1,
-          completedChallenges: existingChallenges,
-          badges: Array.isArray(currentData.badges) ? currentData.badges : []
-        };
-      }
+    const currentData = snap.data();
+    const existingChallenges = Array.isArray(currentData.completedChallenges) ? currentData.completedChallenges : [];
 
-      // Compute new values
-      const currentXp = Number(currentData.totalXP) || 0;
-      const newTotalXp = currentXp + xpToAdd;
-      const rankInfo = calculateRankFromXp(newTotalXp);
-      const updatedChallenges = [...existingChallenges, challengeId];
-      
-      const existingBadges = Array.isArray(currentData.badges) ? currentData.badges : [];
-      let updatedBadges = existingBadges;
-      if (badgeId && !existingBadges.includes(badgeId)) {
-        updatedBadges = [...existingBadges, badgeId];
-      }
-
-      const now = new Date().toISOString();
-      const updates = {
-        completedChallenges: updatedChallenges,
-        totalXP: newTotalXp,
-        level: rankInfo.level,
-        badges: updatedBadges,
-        lastActiveDate: now,
-        updatedAt: now
-      };
-
-      transaction.update(userRef, updates);
-
-      console.log(`%c[Firestore] ✓ Challenge '${challengeId}' completed (+${xpToAdd} XP) in users/${uid}`, "color: #10b981; font-weight: bold;");
-
+    // Idempotency check: check if already completed
+    if (existingChallenges.includes(challengeId)) {
+      console.log(`[Firestore] Challenge '${challengeId}' already completed for users/${uid}. Idempotent bypass.`);
       return {
-        alreadyCompleted: false,
-        totalXP: newTotalXp,
-        level: rankInfo.level,
-        completedChallenges: updatedChallenges,
-        badges: updatedBadges
+        alreadyCompleted: true,
+        totalXP: currentData.totalXP || 0,
+        level: currentData.level || 1,
+        completedChallenges: existingChallenges,
+        badges: Array.isArray(currentData.badges) ? currentData.badges : []
       };
-    });
+    }
 
-    return result;
+    // Compute new values
+    const currentXp = Number(currentData.totalXP) || 0;
+    const newTotalXp = currentXp + xpToAdd;
+    const rankInfo = calculateRankFromXp(newTotalXp);
+    const updatedChallenges = [...existingChallenges, challengeId];
+
+    const existingBadges = Array.isArray(currentData.badges) ? currentData.badges : [];
+    let updatedBadges = existingBadges;
+    if (badgeId && !existingBadges.includes(badgeId)) {
+      updatedBadges = [...existingBadges, badgeId];
+    }
+
+    const now = new Date().toISOString();
+    const updates = {
+      completedChallenges: updatedChallenges,
+      totalXP: newTotalXp,
+      level: rankInfo.level,
+      badges: updatedBadges,
+      lastActiveDate: now,
+      updatedAt: now
+    };
+
+    transaction.update(userRef, updates);
+
+    console.log(`%c[Firestore] ✓ Challenge '${challengeId}' completed (+${xpToAdd} XP) in users/${uid}`, "color: #10b981; font-weight: bold;");
+
+    return {
+      alreadyCompleted: false,
+      totalXP: newTotalXp,
+      level: rankInfo.level,
+      completedChallenges: updatedChallenges,
+      badges: updatedBadges
+    };
+  });
+
+  try {
+    return await runChallengeTx();
   } catch (err) {
     console.error(`[Firestore] recordChallengeCompletionInFirestore error for ${challengeId}:`, err);
     if (!isCloudOperationAllowed()) {
       return { alreadyCompleted: false, offline: true };
     }
-    // Fallback: If transaction failed while online, use safe atomic setDoc
+    // Safe fallback: verify whether the transaction already committed server-side
+    // and never perform an unconditional increment(xpAmount).
     try {
-      const userRef = doc(db, "users", uid);
-      const updates = {
-        completedChallenges: arrayUnion(challengeId),
-        updatedAt: new Date().toISOString()
-      };
-      if (badgeId) {
-        updates.badges = arrayUnion(badgeId);
+      const checkSnap = await getDoc(userRef);
+      if (!checkSnap.exists()) return null;
+      const checkData = checkSnap.data() || {};
+      const checkChallenges = Array.isArray(checkData.completedChallenges) ? checkData.completedChallenges : [];
+      if (checkChallenges.includes(challengeId)) {
+        return {
+          alreadyCompleted: true,
+          totalXP: checkData.totalXP || 0,
+          level: checkData.level || 1,
+          completedChallenges: checkChallenges,
+          badges: Array.isArray(checkData.badges) ? checkData.badges : []
+        };
       }
-      if (xpAmount > 0) {
-        updates.totalXP = increment(xpAmount);
-      }
-      await setDoc(userRef, updates, { merge: true });
-      return { alreadyCompleted: false, fallback: true };
+      // Retry transaction once while online rather than performing an unchecked XP increment
+      return await runChallengeTx();
     } catch (fbErr) {
-      console.error("[Firestore] Fallback write error:", fbErr);
+      console.error("[Firestore] Safe challenge verification/retry failed:", fbErr);
       return null;
     }
   }

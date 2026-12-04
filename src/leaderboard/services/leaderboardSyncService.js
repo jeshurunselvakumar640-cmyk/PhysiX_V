@@ -158,18 +158,26 @@ export function syncLeaderboardProfile({ displayName, photoURL } = {}) {
   return sendWithRetry("/sync/profile", payload, `prof_${auth.currentUser.uid}`).catch(() => null);
 }
 
-export function syncLeaderboardXpEvent({ eventId, eventType = "activity", xpDelta, reason = "", completedCount, displayName, photoURL } = {}) {
-  if (!auth?.currentUser || !Number(xpDelta) || Number(xpDelta) <= 0) return Promise.resolve(null);
-  const id = eventId || buildEventId(eventType);
+export function syncLeaderboardXpEvent({ eventId, eventType, challengeId, milestoneKey, xpDelta, reason = "", displayName, photoURL } = {}) {
+  const normalizedType = String(eventType || "").trim().toLowerCase();
+  if (!auth?.currentUser || (normalizedType !== "challenge" && normalizedType !== "milestone")) {
+    return Promise.resolve(null);
+  }
+  const deterministicId = eventId ||
+    (normalizedType === "challenge" && challengeId ? `ch_${challengeId}` : "") ||
+    (normalizedType === "milestone" && milestoneKey ? `milestone_${milestoneKey}` : "");
+  if (!deterministicId) return Promise.resolve(null);
+
   return sendWithRetry("/sync/xp-event", {
-    eventId: id,
-    eventType,
-    xpDelta: Math.floor(Number(xpDelta)),
+    eventId: deterministicId,
+    eventType: normalizedType,
+    ...(challengeId ? { challengeId } : {}),
+    ...(milestoneKey ? { milestoneKey } : {}),
+    ...(xpDelta !== undefined && Number(xpDelta) > 0 ? { xpDelta: Math.floor(Number(xpDelta)) } : {}),
     reason,
-    ...(completedCount !== undefined ? { completedCount: Number(completedCount) } : {}),
     displayName,
     photoURL
-  }, id).catch(() => null);
+  }, deterministicId).catch(() => null);
 }
 
 export async function claimWeeklyChampionReward() {

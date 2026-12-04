@@ -56,7 +56,7 @@ export function isFirebaseAdminConfigured() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
     try {
       const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
-      return Boolean(parsed.project_id && parsed.client_email && hasPemPrivateKeyShape(parsed.private_key));
+      return Boolean(parsed.project_id && parsed.client_email && parsed.private_key);
     } catch (_) {
       return false;
     }
@@ -66,7 +66,7 @@ export function isFirebaseAdminConfigured() {
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
-  return Boolean(projectId && clientEmail && hasPemPrivateKeyShape(privateKey));
+  return Boolean(projectId && clientEmail && privateKey);
 }
 
 /**
@@ -101,11 +101,13 @@ export function getAdminApp() {
     try {
       serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
     } catch (err) {
-      throw new Error(`Failed to initialize Firebase Admin from FIREBASE_SERVICE_ACCOUNT_KEY: ${err.message}`);
+      console.warn("[Firebase Admin] Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", err.message);
+      return null;
     }
 
     if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
-      throw new Error("Failed to initialize Firebase Admin from FIREBASE_SERVICE_ACCOUNT_KEY: Missing required credentials.");
+      console.warn("[Firebase Admin] Missing required credentials in FIREBASE_SERVICE_ACCOUNT_KEY.");
+      return null;
     }
 
     try {
@@ -118,7 +120,8 @@ export function getAdminApp() {
       });
       return adminApp;
     } catch (err) {
-      throw new Error(`Failed to initialize Firebase Admin from FIREBASE_SERVICE_ACCOUNT_KEY: ${err.message}`);
+      console.warn("[Firebase Admin] Initialization from FIREBASE_SERVICE_ACCOUNT_KEY failed:", err.message);
+      return null;
     }
   }
 
@@ -127,9 +130,8 @@ export function getAdminApp() {
   const rawKey = process.env.FIREBASE_PRIVATE_KEY;
 
   if (!clientEmail || !rawKey) {
-    throw new Error(
-      "Firebase Admin credentials are not configured. Set FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY."
-    );
+    console.warn("[Firebase Admin] FIREBASE_CLIENT_EMAIL or FIREBASE_PRIVATE_KEY not set.");
+    return null;
   }
 
   try {
@@ -142,7 +144,8 @@ export function getAdminApp() {
     });
     return adminApp;
   } catch (err) {
-    throw new Error(`Firebase Admin initialization failed: ${err.message}`);
+    console.warn("[Firebase Admin] Initialization failed:", err.message);
+    return null;
   }
 }
 
@@ -154,8 +157,15 @@ export function getAdminFirestore() {
   if (firestoreDb) return firestoreDb;
 
   const app = getAdminApp();
-  firestoreDb = getFirestore(app);
-  return firestoreDb;
+  if (!app) return null;
+
+  try {
+    firestoreDb = getFirestore(app);
+    return firestoreDb;
+  } catch (err) {
+    console.warn("[Firebase Admin] Firestore initialization failed:", err.message);
+    return null;
+  }
 }
 
 /**
@@ -166,8 +176,15 @@ export function getAdminMessaging() {
   if (messagingService) return messagingService;
 
   const app = getAdminApp();
-  messagingService = getMessaging(app);
-  return messagingService;
+  if (!app) return null;
+
+  try {
+    messagingService = getMessaging(app);
+    return messagingService;
+  } catch (err) {
+    console.warn("[Firebase Admin] Messaging initialization failed:", err.message);
+    return null;
+  }
 }
 
 /**
@@ -178,8 +195,15 @@ export function getAdminAuth() {
   if (authService) return authService;
 
   const app = getAdminApp();
-  authService = getAuth(app);
-  return authService;
+  if (!app) return null;
+
+  try {
+    authService = getAuth(app);
+    return authService;
+  } catch (err) {
+    console.warn("[Firebase Admin] Auth initialization failed:", err.message);
+    return null;
+  }
 }
 
 export default {

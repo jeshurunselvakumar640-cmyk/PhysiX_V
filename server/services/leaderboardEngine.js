@@ -29,23 +29,140 @@ export const VALID_CATEGORIES = ["global", "weekly", "experiments", "quiz"];
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 50;
 
-const MAX_XP_BY_EVENT_TYPE = {
-  challenge: 300,
-  experiment: 200,
-  quiz: 150,
-  observation: 100,
-  telemetry: 100,
-  activity: 150,
-  milestone: 2000
-};
+export const AUTHORITATIVE_CHALLENGE_XP = Object.freeze({
+  "projectile.target": 50,
+  "projectile.complementary": 75,
+  "projectile.apex": 100,
+  "optical.spotMatch": 100,
+  "optical.rapidCalib": 125,
+  "optical.multiSweep": 150,
+  "colour-sensor.primaryCalib": 100,
+  "colour-sensor.mysteryDetective": 125,
+  "colour-sensor.distanceSweep": 150,
+  "hall-effect.carrierType": 100,
+  "hall-effect.linearSweep": 125,
+  "hall-effect.carrierDensity": 150,
+  "hall-effect.zeroOffsetCalib": 100,
+  "hall-effect.carrierIdentification": 125,
+  "hall-effect.mobilityExtraction": 150,
+  "sandbox.thrust": 100,
+  "sandbox.kick": 125,
+  "sandbox.zerog": 150,
+  "diffraction.firstOrder": 100,
+  "diffraction.highDensity": 125,
+  "diffraction.secondOrder": 150,
+  "diffraction.wavelengthShift": 175,
+  "diffraction.spectroscopyMaster": 200,
+  "diode.setRangesFwd": 60,
+  "diode.connectFwd": 100,
+  "diode.recordFwd": 75,
+  "diode.setRangesRev": 60,
+  "diode.connectRev": 100,
+  "diode.recordRev": 75,
+  "diode.generateFwdCurve": 120,
+  "diode.generateRevCurve": 120,
+  "pof-attenuation.pof-chal-pin": 100,
+  "pof-attenuation.pof-chal-connect": 100,
+  "pof-attenuation.pof-chal-pout": 125,
+  "pof-attenuation.pof-chal-calc": 150,
+  "pof-attenuation.pof-chal-multi": 175,
+  "pof-attenuation.pof-chal-bend": 150,
+  "planck.zeroNullStopping": 100,
+  "planck.multiFrequencySweep": 125,
+  "planck.planckConstantExtraction": 150,
+  "plancks-constant-led.firstLed": 100,
+  "plancks-constant-led.multiWavelength": 150,
+  "plancks-constant-led.tangentMethod": 125,
+  "plancks-constant-led.lowErrorMaster": 225,
+  "laser-divergence.singleStep": 100,
+  "laser-divergence.multiSweep": 125,
+  "laser-divergence.wavelengthLaw": 150,
+  "ultrasonic-sensor.echoLocator": 50,
+  "ultrasonic-sensor.calibrationMaster": 100,
+  "ultrasonic-sensor.thermalVelocity": 75,
+  "wf-ch-1": 50,
+  "wf-ch-2": 100,
+  "wf-ch-3": 75,
+  "nr.alignRing": 150,
+  "nr.extractLambda": 200,
+  "nr.mysteryMedium": 250,
+  "rtd.calibrationSweep": 100,
+  "rtd.determineTcr": 200,
+  "rtd.leadCompensation": 150
+});
 
-const MILESTONE_EVENT_CAPS = {
-  milestone_guidedTour: 100,
-  milestone_pdfExport: 100,
-  milestone_csvExport: 100,
-  milestone_observation: 100,
-  milestone_allExperiments: 2000
-};
+export const AUTHORITATIVE_MILESTONE_REWARDS = Object.freeze({
+  guidedTour: Object.freeze({ key: "guidedTour", eventId: "milestone_guidedTour", challengeId: "milestone.guidedTour", xp: 100 }),
+  pdfExport: Object.freeze({ key: "pdfExport", eventId: "milestone_pdfExport", challengeId: "milestone.pdfExport", xp: 100 }),
+  csvExport: Object.freeze({ key: "csvExport", eventId: "milestone_csvExport", challengeId: "milestone.csvExport", xp: 100 }),
+  observation: Object.freeze({ key: "observation", eventId: "milestone_observation", challengeId: "milestone.observation", xp: 100 }),
+  allExperiments: Object.freeze({ key: "allExperiments", eventId: "milestone_allExperiments", challengeId: "milestone.allExperiments", xp: 2000, requiredExperiments: 14 })
+});
+
+export const ALLOWED_XP_EVENT_TYPES = Object.freeze(["challenge", "milestone"]);
+
+/**
+ * Resolves a leaderboard XP event purely from server-authoritative catalogs and
+ * derives a deterministic eventId. Rejects unknown events, disallowed event types,
+ * and client-inflated XP values.
+ */
+export function resolveAuthoritativeXpEvent(payload = {}) {
+  const eventType = String(payload.eventType || "").trim().toLowerCase();
+  if (!ALLOWED_XP_EVENT_TYPES.includes(eventType)) {
+    throw new Error(`Unsupported or disallowed XP eventType: "${eventType || "unknown"}".`);
+  }
+
+  if (eventType === "challenge") {
+    const rawEventId = String(payload.eventId || "").trim();
+    const rawChallengeId = String(payload.challengeId || "").trim() ||
+      (rawEventId.startsWith("ch_") ? rawEventId.slice(3) : rawEventId);
+
+    if (!rawChallengeId || !Object.prototype.hasOwnProperty.call(AUTHORITATIVE_CHALLENGE_XP, rawChallengeId)) {
+      throw new Error(`Unrecognized challengeId: "${rawChallengeId || ""}".`);
+    }
+
+    const authoritativeXp = AUTHORITATIVE_CHALLENGE_XP[rawChallengeId];
+    if (payload.xpDelta !== undefined && payload.xpDelta !== null) {
+      const clientDelta = Number(payload.xpDelta);
+      if (!Number.isFinite(clientDelta) || Math.floor(clientDelta) <= 0 || Math.floor(clientDelta) !== authoritativeXp) {
+        throw new Error(`Invalid xpDelta (${payload.xpDelta}) for challenge "${rawChallengeId}".`);
+      }
+    }
+
+    return {
+      eventType: "challenge",
+      challengeId: rawChallengeId,
+      eventId: sanitizeKeySegment(`ch_${rawChallengeId}`, 100),
+      xpDelta: authoritativeXp
+    };
+  }
+
+  // eventType === "milestone"
+  const rawEventId = String(payload.eventId || "").trim();
+  const rawKey = String(payload.milestoneKey || "").trim() ||
+    (rawEventId.startsWith("milestone_") ? rawEventId.slice("milestone_".length) : rawEventId);
+
+  if (!rawKey || !Object.prototype.hasOwnProperty.call(AUTHORITATIVE_MILESTONE_REWARDS, rawKey)) {
+    throw new Error(`Invalid milestone event "${rawEventId || rawKey}".`);
+  }
+
+  const spec = AUTHORITATIVE_MILESTONE_REWARDS[rawKey];
+  if (payload.xpDelta !== undefined && payload.xpDelta !== null) {
+    const clientDelta = Number(payload.xpDelta);
+    if (!Number.isFinite(clientDelta) || Math.floor(clientDelta) <= 0 || Math.floor(clientDelta) !== spec.xp) {
+      throw new Error(`Invalid xpDelta (${payload.xpDelta}) for milestone "${spec.eventId}".`);
+    }
+  }
+
+  return {
+    eventType: "milestone",
+    milestoneKey: spec.key,
+    challengeId: spec.challengeId,
+    requiredExperiments: spec.requiredExperiments || 0,
+    eventId: spec.eventId,
+    xpDelta: spec.xp
+  };
+}
 
 export const CANONICAL_EXPERIMENT_MAP = {
   projectile: "projectile",
@@ -160,7 +277,8 @@ function toEpochMs(ts, fallbackMs = Date.now()) {
 }
 
 function resolveDb(dbOverride = null) {
-  return dbOverride || getAdminFirestore();
+  const db = dbOverride || getAdminFirestore();
+  return db;
 }
 
 /**
@@ -326,47 +444,34 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
 }
 
 /**
- * Processes an idempotent, validated XP event for Global, Weekly (Asia/Kolkata), and Season rankings.
- * Weekly XP ONLY increments from genuine event deltas — never copies lifetime totalXP.
+ * Processes an idempotent, server-authoritative XP event for Global, Weekly (Asia/Kolkata), and Season rankings.
+ * Weekly XP ONLY increments from verified, deduplicated challenge/milestone completions — never trusts client XP amounts
+ * or unverified activity/count claims.
  */
 export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOverride = null) {
   const db = resolveDb(dbOverride);
   const nowMs = nowOverride instanceof Date ? nowOverride.getTime() : Number(nowOverride || Date.now());
-  const eventId = sanitizeKeySegment(payload.eventId);
-  if (!eventId) {
-    throw new Error("eventId is required for idempotent XP processing.");
-  }
-
-  const eventType = String(payload.eventType || "activity").trim().toLowerCase();
-  const maxAllowed = MAX_XP_BY_EVENT_TYPE[eventType];
-  if (!maxAllowed) {
-    throw new Error(`Unsupported XP eventType: "${eventType}".`);
-  }
-
-  const rawDelta = Number(payload.xpDelta);
-  if (!Number.isFinite(rawDelta) || rawDelta <= 0 || rawDelta > maxAllowed) {
-    throw new Error(`Invalid xpDelta (${payload.xpDelta}) for eventType "${eventType}". Allowed range: 1..${maxAllowed}.`);
-  }
-  const xpDelta = Math.floor(rawDelta);
+  const resolvedEvent = resolveAuthoritativeXpEvent(payload);
+  const { eventType, eventId, xpDelta } = resolvedEvent;
 
   const authUser = await readAuthoritativeUserSnapshot(db, uid);
-  if (eventType === "milestone") {
-    const milestoneCap = MILESTONE_EVENT_CAPS[eventId];
-    if (!milestoneCap || xpDelta > milestoneCap) {
-      throw new Error(`Invalid milestone event "${eventId}" or xpDelta (${xpDelta}).`);
-    }
-    if (eventId === "milestone_allExperiments") {
-      const completedTotal = Math.max(authUser.experimentsCompleted, Number(payload.completedCount || 0));
-      if (completedTotal < 14) {
-        throw new Error("All 14 experiments must be completed before claiming the 2000 XP milestone.");
-      }
+  if (!authUser.exists) {
+    throw new Error("Authoritative user profile does not exist in Firestore.");
+  }
+
+  if (eventType === "milestone" && resolvedEvent.requiredExperiments > 0) {
+    // Strictly trust authoritative Firestore users/{uid}/experiments count, never payload.completedCount
+    if (authUser.experimentsCompleted < resolvedEvent.requiredExperiments) {
+      throw new Error("All 14 experiments must be completed before claiming the 2000 XP milestone.");
     }
   }
+
   const displayName = sanitizeDisplayName(payload.displayName || authUser.displayName, authUser.displayName);
   const photoURL = payload.photoURL !== undefined ? sanitizePhotoUrl(payload.photoURL) : authUser.photoURL;
 
   const weekInfo = getKolkataWeekInfo(nowMs);
   const ledgerDocId = `${uid}_${eventId}`;
+  const userRef = db.collection("users").doc(uid);
   const eventRef = db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).doc(ledgerDocId);
   const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
   const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${weekInfo.weekId}_${uid}`);
@@ -374,6 +479,28 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
   const seasonEntryRef = seasonMetaRef.collection("entries").doc(uid);
 
   const txResult = await db.runTransaction(async (tx) => {
+    const userSnap = await tx.get(userRef);
+    if (!userSnap.exists) {
+      throw new Error("Authoritative user profile does not exist in Firestore.");
+    }
+    const uData = userSnap.data() || {};
+    const completedChallenges = Array.isArray(uData.completedChallenges) ? uData.completedChallenges : [];
+
+    // Validate challenge / milestone eligibility against trusted Firestore records
+    if (eventType === "challenge") {
+      if (!completedChallenges.includes(resolvedEvent.challengeId)) {
+        throw new Error(`Challenge "${resolvedEvent.challengeId}" is not completed in authoritative user records.`);
+      }
+    } else if (eventType === "milestone") {
+      const rewardRecorded = Boolean(
+        completedChallenges.includes(resolvedEvent.challengeId) ||
+        (uData.oneTimeRewards && uData.oneTimeRewards[resolvedEvent.milestoneKey] === true)
+      );
+      if (!rewardRecorded) {
+        throw new Error(`Milestone "${resolvedEvent.milestoneKey}" is not completed in authoritative user records.`);
+      }
+    }
+
     const evSnap = await tx.get(eventRef);
     if (evSnap.exists) {
       const wExisting = await tx.get(weeklyRef);
@@ -563,7 +690,7 @@ export async function syncExperimentCompletion(uid, payload = {}, dbOverride = n
 export async function syncQuizSubmission(uid, payload = {}, dbOverride = null, nowOverride = null) {
   const db = resolveDb(dbOverride);
   const nowMs = nowOverride instanceof Date ? nowOverride.getTime() : Number(nowOverride || Date.now());
-  const submissionKey = sanitizeKeySegment(payload.submissionId || payload.attemptId);
+  const submissionKey = sanitizeKeySegment(payload.attemptId || payload.submissionId);
   if (!submissionKey) {
     throw new Error("submissionId or attemptId is required for idempotent quiz synchronization.");
   }
@@ -573,7 +700,7 @@ export async function syncQuizSubmission(uid, payload = {}, dbOverride = null, n
   let validatedQuizId = String(payload.quizId || "").trim();
 
   if (Array.isArray(payload.answers) && payload.answers.length > 0) {
-    // Mode A: Full server-side answer validation against authoritative question bank
+    // Mode A: Full server-side answer validation against authoritative 10-question quiz scale
     const bank = getQuizBank(payload.experimentId || payload.quizId || "projectile");
     validatedQuizId = bank.quizId || validatedQuizId || `${bank.experimentId}-mastery-quiz`;
     const byId = new Map(bank.questions.map((q) => [String(q.id), q]));
@@ -589,7 +716,7 @@ export async function syncQuizSubmission(uid, payload = {}, dbOverride = null, n
         correct += 1;
       }
     }
-    validatedTotal = Math.max(seenQIds.size || 10, 1);
+    validatedTotal = 10;
     validatedScore = Math.min(correct, validatedTotal);
   } else if (payload.attemptId) {
     // Mode B: Verify persisted Firestore attempt document in users/{uid}/quizAttempts/{attemptId}
@@ -804,6 +931,18 @@ export async function getUserRankLookup(category, uid, options = {}, dbOverride 
     throw new Error(`Invalid leaderboard category "${category}".`);
   }
   const db = resolveDb(dbOverride);
+  if (!db) {
+    return {
+      ranked: false,
+      category,
+      userId: uid,
+      rank: null,
+      movement: null,
+      xpToNextRank: null,
+      nextRival: null,
+      entry: null
+    };
+  }
   const weekInfo = getKolkataWeekInfo(options.now || Date.now());
   const targetWeekId = options.weekId || weekInfo.weekId;
   const collName = getCollectionNameForCategory(category);
@@ -973,6 +1112,25 @@ export async function fetchLeaderboard(category = "global", options = {}, dbOver
     throw new Error(`Invalid leaderboard category "${category}".`);
   }
   const db = resolveDb(dbOverride);
+  if (!db) {
+    return {
+      category,
+      entries: [],
+      pagination: { limit: 50, cursor: null, nextCursor: null, nextOffset: 0, hasMore: false },
+      meta: {
+        timezone: "Asia/Kolkata",
+        weekId: null,
+        activeWeekId: null,
+        previousWeekId: null,
+        seasonId: null,
+        weekStartAt: null,
+        weekEndAt: null,
+        msUntilReset: 0,
+        weeklyChampion: null
+      },
+      myRanking: null
+    };
+  }
   const weekInfo = getKolkataWeekInfo(options.now || Date.now());
   const targetWeekId = options.weekId || weekInfo.weekId;
   const limitNum = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(options.limit || DEFAULT_PAGE_SIZE)));
@@ -1278,6 +1436,17 @@ function getPreviousDailyPeriodId(nowMs = Date.now()) {
  */
 export async function fetchDailySnapshot(periodId = null, options = {}, dbOverride = null) {
   const db = resolveDb(dbOverride);
+  if (!db) {
+    return {
+      success: true,
+      periodId: periodId || getDailyPeriodId(options.now || Date.now()),
+      snapshot: null,
+      entries: [],
+      champion: null,
+      biggestClimber: null,
+      meta: { exists: false }
+    };
+  }
   const targetPeriodId = periodId || getDailyPeriodId(options.now || Date.now());
 
   const snap = await db.collection(DAILY_COLLECTIONS.DAILY_SNAPSHOTS).doc(targetPeriodId).get();
@@ -1330,6 +1499,9 @@ export async function fetchDailySnapshot(periodId = null, options = {}, dbOverri
  */
 export async function fetchDailyChampion(periodId = null, options = {}, dbOverride = null) {
   const db = resolveDb(dbOverride);
+  if (!db) {
+    return { success: true, periodId: periodId || getDailyPeriodId(options.now || Date.now()), champion: null };
+  }
   const targetPeriodId = periodId || getDailyPeriodId(options.now || Date.now());
 
   const snap = await db.collection(DAILY_COLLECTIONS.DAILY_CHAMPIONS).doc(targetPeriodId).get();
@@ -1356,6 +1528,9 @@ export async function fetchDailyChampion(periodId = null, options = {}, dbOverri
  */
 export async function fetchBiggestClimber(periodId = null, options = {}, dbOverride = null) {
   const db = resolveDb(dbOverride);
+  if (!db) {
+    return { success: true, periodId: periodId || getDailyPeriodId(options.now || Date.now()), climber: null };
+  }
   const targetPeriodId = periodId || getDailyPeriodId(options.now || Date.now());
 
   const snap = await db.collection(DAILY_COLLECTIONS.DAILY_CLIMBERS).doc(targetPeriodId).get();
@@ -1372,6 +1547,9 @@ export async function fetchBiggestClimber(periodId = null, options = {}, dbOverr
  */
 export async function fetchDailyStats(periodId = null, options = {}, dbOverride = null) {
   const db = resolveDb(dbOverride);
+  if (!db) {
+    return { success: true, periodId: periodId || getDailyPeriodId(options.now || Date.now()), stats: null };
+  }
   const targetPeriodId = periodId || getDailyPeriodId(options.now || Date.now());
 
   const snap = await db.collection(DAILY_COLLECTIONS.DAILY_STATS).doc(targetPeriodId).get();
@@ -1390,6 +1568,9 @@ export async function fetchUserDailyHistory(uid, options = {}, dbOverride = null
   if (!uid) throw new Error("User ID is required.");
 
   const db = resolveDb(dbOverride);
+  if (!db) {
+    return { success: true, userId: uid, history: [] };
+  }
   const limit = Math.min(50, Math.max(1, Number(options.limit || 30)));
 
   let docsList = [];
@@ -1423,6 +1604,9 @@ export async function fetchUserLatestDailyRank(uid, options = {}, dbOverride = n
   if (!uid) throw new Error("User ID is required.");
 
   const db = resolveDb(dbOverride);
+  if (!db) {
+    return { success: true, userId: uid, latest: null };
+  }
 
   const snap = await db.collection(DAILY_COLLECTIONS.HISTORY).doc(`daily_latest_${uid}`).get();
 

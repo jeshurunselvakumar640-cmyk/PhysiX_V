@@ -2191,7 +2191,16 @@ export async function awardOneTimeXp(key, xp, reason) {
 
       const res = await recordChallengeCompletionInFirestore(user.uid, challengeId, numXp);
       if (res && res.alreadyCompleted) {
+        if (typeof res.totalXP === "number") {
+          setAuthoritativeUserXp(user.uid, res.totalXP);
+          loadUserProfile();
+        }
         await persistOneTimeRewardsToCloud(map);
+        return false;
+      }
+      if (!res) {
+        setAuthoritativeUserXp(user.uid, prevXp);
+        loadUserProfile();
         return false;
       }
 
@@ -2210,8 +2219,8 @@ export async function awardOneTimeXp(key, xp, reason) {
         syncLeaderboardXpEvent({
           eventId: `milestone_${key}`,
           eventType: "milestone",
+          milestoneKey: key,
           xpDelta: numXp,
-          completedCount: getStoredCompletedExperiments(user.uid).length,
           reason
         });
         showChallengeGraffiti(reason, numXp);
@@ -2504,20 +2513,24 @@ export async function completeChallengeAuthoritatively({ challengeId, xp, badgeI
         if (res && Array.isArray(res.completedChallenges)) {
           activeAuthoritativeCompletedChallenges = res.completedChallenges;
         }
-        if (numXp > 0) {
+        if (numXp > 0 && res && !res.alreadyCompleted && !res.offline) {
           syncLeaderboardXpEvent({
             eventId: `ch_${challengeId}`,
             eventType: "challenge",
+            challengeId,
             xpDelta: numXp,
             reason: title || challengeId
           });
+          api.addXp(user.uid, numXp, title || challengeId, {
+            eventId: `ch_${challengeId}`,
+            eventType: "challenge",
+            challengeId
+          }).catch(() => { });
         }
       } catch (err) {
         console.error("[Challenge] Error recording completion in Firestore:", err);
       }
 
-      // Sync with Express backend
-      api.addXp(user.uid, numXp, title || challengeId).catch(() => { });
       if (badgeId) {
         api.unlockBadge(user.uid, badgeId).catch(() => { });
       }
@@ -2745,18 +2758,10 @@ function addStudentXp(amount, reason) {
       if (res && typeof res.totalXP === "number") {
         setAuthoritativeUserXp(user.uid, res.totalXP);
         loadUserProfile();
-        syncLeaderboardXpEvent({
-          eventType: "activity",
-          xpDelta: numAmount,
-          reason
-        });
       }
     }).catch(err => {
       console.error("[Firestore] Failed to award XP in cloud:", err);
     });
-
-    // Sync to Express backend
-    api.addXp(user.uid, numAmount, reason).catch(() => { });
   } else {
     if (!canPerformCloudOperation()) {
       showChallengeGraffiti(reason || "Laboratory Challenge Completed", numAmount);
@@ -3060,6 +3065,7 @@ function recordCurrentObservation() {
 
   // Sync to Firestore users/{uid}/experiments/projectile if online
   if (auth.currentUser && canPerformCloudOperation()) {
+    markExperimentCompleted("projectile");
     recordExperimentInFirestore(auth.currentUser.uid, "projectile", {
       experimentName: "2D Projectile Motion",
       completed: true,
@@ -3074,11 +3080,10 @@ function recordCurrentObservation() {
         unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
       }
       syncLeaderboardExperimentCompletion("projectile");
+      maybeAwardAllExperimentsReward().catch(() => { });
     }).catch(() => { });
 
-    // Track performed lab for All-14 milestone and award first observation reward once only
-    markExperimentCompleted("projectile");
-    maybeAwardAllExperimentsReward().catch(() => { });
+    // Award first observation reward once only
     if (!hasOneTimeReward("observation")) {
       awardOneTimeXp("observation", 100, "First Observation Recorded").catch(() => { });
     }
@@ -5991,7 +5996,6 @@ function handleExperimentRecordedToCloud(id, data = {}) {
 
   // Always mark this canonical experiment performed toward All-14 (2000 XP) milestone
   markExperimentCompleted(canonicalId);
-  maybeAwardAllExperimentsReward().catch(() => { });
 
   if (auth.currentUser && canPerformCloudOperation()) {
     recordExperimentInFirestore(auth.currentUser.uid, canonicalId, cloudData).then(res => {
@@ -6003,12 +6007,14 @@ function handleExperimentRecordedToCloud(id, data = {}) {
         unlockBadge("badge-lab-veteran", "Laboratory Veteran (Explored Labs 5+ Times)");
       }
       syncLeaderboardExperimentCompletion(canonicalId);
+      maybeAwardAllExperimentsReward().catch(() => { });
       // One-time first observation reward: 100 XP only the first time, never again
       if (!hasOneTimeReward("observation")) {
         awardOneTimeXp("observation", 100, "First Observation Recorded").catch(() => { });
       }
     }).catch(() => { });
   } else {
+    maybeAwardAllExperimentsReward().catch(() => { });
     if (!hasOneTimeReward("observation")) {
       awardOneTimeXp("observation", 100, "First Observation Recorded").catch(() => { });
     }

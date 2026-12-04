@@ -3,6 +3,8 @@
  * Seamlessly interfaces with Express.js backend on /api with offline local storage fallback.
  */
 
+import { auth } from "./firebase.js";
+
 const API_BASE = "/api";
 const DIRECT_API_BASE = "http://localhost:3001/api";
 
@@ -186,10 +188,17 @@ export const api = {
   },
 
   // XP & Challenges
-  async addXp(userId = "guest", amount = 0, reason = "Challenge Complete") {
+  async addXp(userId = "guest", amount = 0, reason = "Challenge Complete", meta = {}) {
+    if (!userId || userId === "guest" || !auth?.currentUser) return null;
+    const headers = {};
+    try {
+      const token = await auth.currentUser.getIdToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch (_) {}
     const res = await fetchJson(`${API_BASE}/telemetry/xp`, {
       method: "POST",
-      body: JSON.stringify({ userId, amount, reason })
+      headers,
+      body: JSON.stringify({ userId, amount, reason, ...meta })
     });
     return res && res.success ? res.bonusXp : null;
   },

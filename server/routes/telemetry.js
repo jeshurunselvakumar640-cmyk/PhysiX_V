@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { store } from "../data/store.js";
+import { requireFirebaseAuth } from "../middleware/firebaseAuth.js";
+import { resolveAuthoritativeXpEvent } from "../services/leaderboardEngine.js";
 
 const router = Router();
 
@@ -170,14 +172,42 @@ router.delete("/observations", (req, res) => {
   }
 });
 
-// XP Routes
-router.post("/xp", (req, res) => {
+// XP Routes - Authenticated & Server-Authoritative
+router.post("/xp", requireFirebaseAuth, (req, res) => {
   try {
-    const { userId = "guest", amount = 0, reason = "Challenge Complete" } = req.body;
-    const totalBonusXp = store.addBonusXp(userId, amount);
-    res.json({ success: true, message: `Awarded ${amount} XP for ${reason}`, userId, bonusXp: totalBonusXp });
+    const uid = req.authUser.uid;
+    const resolved = resolveAuthoritativeXpEvent({
+      eventId: req.body?.eventId,
+      eventType: req.body?.eventType,
+      challengeId: req.body?.challengeId,
+      milestoneKey: req.body?.milestoneKey,
+      xpDelta: req.body?.xpDelta !== undefined ? req.body.xpDelta : req.body?.amount
+    });
+    const user = store.getUser(uid);
+    if (!Array.isArray(user.xpEvents)) user.xpEvents = [];
+    if (user.xpEvents.includes(resolved.eventId)) {
+      return res.json({
+        success: true,
+        duplicate: true,
+        eventId: resolved.eventId,
+        userId: uid,
+        bonusXp: store.getBonusXp(uid)
+      });
+    }
+    user.xpEvents.push(resolved.eventId);
+    const reason = typeof req.body?.reason === "string" ? req.body.reason : resolved.eventId;
+    const totalBonusXp = store.addBonusXp(uid, resolved.xpDelta);
+    res.json({
+      success: true,
+      duplicate: false,
+      eventId: resolved.eventId,
+      awardedXp: resolved.xpDelta,
+      message: `Awarded ${resolved.xpDelta} XP for ${reason}`,
+      userId: uid,
+      bonusXp: totalBonusXp
+    });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(400).json({ success: false, error: err.message });
   }
 });
 

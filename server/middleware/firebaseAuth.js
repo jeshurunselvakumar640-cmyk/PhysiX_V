@@ -42,6 +42,12 @@ export async function requireFirebaseAuth(req, res, next) {
 
   try {
     const adminAuth = getAdminAuth();
+    if (!adminAuth) {
+      return res.status(503).json({
+        success: false,
+        error: "Firebase Admin auth service is not available."
+      });
+    }
     const decoded = await adminAuth.verifyIdToken(token);
     if (!decoded || !decoded.uid) {
       return res.status(401).json({

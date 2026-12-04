@@ -6,8 +6,12 @@ import { fileURLToPath } from "node:url";
 
 import { setMockFirebaseAdmin, _resetAdminStateForTesting } from "../server/firebase-admin.js";
 import { requireFirebaseAuth } from "../server/middleware/firebaseAuth.js";
+import telemetryRouter from "../server/routes/telemetry.js";
 import { getKolkataWeekInfo } from "../server/services/leaderboardTime.js";
 import {
+  AUTHORITATIVE_CHALLENGE_XP,
+  AUTHORITATIVE_MILESTONE_REWARDS,
+  resolveAuthoritativeXpEvent,
   calculateLevelFromXp,
   sanitizeDisplayName,
   syncProfileAndGlobal,
@@ -265,42 +269,55 @@ describe("PhysiX Independent Leaderboard Engine", () => {
     assert.notStrictEqual(sunInfo.weekId, monInfo.weekId);
     assert.strictEqual(monInfo.previousWeekId, sunInfo.weekId);
 
-    // User already has 5000 lifetime totalXP
-    await db.collection("users").doc("uid-w1").set({ name: "Priya", totalXP: 5000, badges: ["a"] });
+    // User already has 5000 lifetime totalXP and authoritative completed challenges
+    await db.collection("users").doc("uid-w1").set({
+      name: "Priya",
+      totalXP: 5000,
+      badges: ["a"],
+      completedChallenges: ["optical.rapidCalib", "projectile.apex", "projectile.target"]
+    });
 
-    // Sunday XP event (+120 XP) lands in Sunday's week
+    // Sunday XP event (server awards canonical 125 XP for optical.rapidCalib) lands in Sunday's week
     const evSun = await processXpEvent("uid-w1", {
-      eventId: "ch_sun_1",
+      eventId: "ch_optical.rapidCalib",
       eventType: "challenge",
-      xpDelta: 120
+      challengeId: "optical.rapidCalib"
     }, db, sundayIstMs);
     assert.strictEqual(evSun.weekId, sunInfo.weekId);
-    assert.strictEqual(evSun.weeklyXP, 120); // NOT 5000!
+    assert.strictEqual(evSun.weeklyXP, 125); // NOT 5000!
     assert.strictEqual(evSun.totalXP, 5000);
 
-    // Duplicate eventId on same Sunday MUST NOT double count
+    // Duplicate eventId OR tampered alias eventId for same challenge MUST NOT double count
     const evSunDup = await processXpEvent("uid-w1", {
-      eventId: "ch_sun_1",
-      eventType: "challenge",
-      xpDelta: 120
+      eventId: "ch_optical.rapidCalib",
+      eventType: "challenge"
     }, db, sundayIstMs);
     assert.strictEqual(evSunDup.duplicate, true);
-    assert.strictEqual(evSunDup.weeklyXP, 120);
+    assert.strictEqual(evSunDup.weeklyXP, 125);
 
-    // Monday rollover (+80 XP) starts new week at 80 while keeping Sunday week & lifetime XP
-    const evMon = await processXpEvent("uid-w1", {
-      eventId: "ch_mon_1",
+    const evSunSpoofedId = await processXpEvent("uid-w1", {
+      eventId: "ch_optical.rapidCalib_replay_2",
       eventType: "challenge",
-      xpDelta: 80
+      challengeId: "optical.rapidCalib"
+    }, db, sundayIstMs);
+    assert.strictEqual(evSunSpoofedId.duplicate, true);
+    assert.strictEqual(evSunSpoofedId.weeklyXP, 125);
+
+    // Monday rollover (canonical 100 XP for projectile.apex) starts new week at 100 while keeping Sunday week & lifetime XP
+    const evMon = await processXpEvent("uid-w1", {
+      eventId: "ch_projectile.apex",
+      eventType: "challenge",
+      challengeId: "projectile.apex",
+      xpDelta: 100
     }, db, mondayIstMs);
     assert.strictEqual(evMon.weekId, monInfo.weekId);
-    assert.strictEqual(evMon.weeklyXP, 80);
+    assert.strictEqual(evMon.weeklyXP, 100);
     assert.strictEqual(evMon.totalXP, 5000);
 
     // Check Sunday historical week preserved
     const prevWeekBoard = await fetchLeaderboard("weekly", { weekId: sunInfo.weekId, now: mondayIstMs }, db);
     assert.strictEqual(prevWeekBoard.entries.length, 1);
-    assert.strictEqual(prevWeekBoard.entries[0].weeklyXP, 120);
+    assert.strictEqual(prevWeekBoard.entries[0].weeklyXP, 125);
   });
 
   test("EXPERIMENTS: Counts unique completed=true experiments only, ignoring opens & duplicates", async () => {
@@ -396,14 +413,52 @@ describe("PhysiX Independent Leaderboard Engine", () => {
     }, makeRes(), () => { status = 200; });
     assert.strictEqual(status, 403);
 
-    // 3. Inflated client XP delta -> rejected
+    // 3. Authoritative server XP hardening: reject inflated, disallowed activity, unrecognized, or unverified challenge claims
+    await db.collection("users").doc("uid-1").set({
+      name: "User One",
+      totalXP: 50,
+      completedChallenges: ["projectile.target"]
+    });
     await assert.rejects(() => processXpEvent("uid-1", {
-      eventId: "hack_1",
+      eventId: "ch_projectile.target",
       eventType: "challenge",
+      challengeId: "projectile.target",
       xpDelta: 50000
     }, db), /Invalid xpDelta/);
 
-    // 4. Verify firestore.rules locks all leaderboard collections from direct browser writes
+    await assert.rejects(() => processXpEvent("uid-1", {
+      eventId: "ch_projectile.target",
+      eventType: "challenge",
+      challengeId: "projectile.target",
+      xpDelta: 300
+    }, db), /Invalid xpDelta/);
+
+    await assert.rejects(() => processXpEvent("uid-1", {
+      eventId: "act_random_1",
+      eventType: "activity",
+      xpDelta: 150
+    }, db), /Unsupported or disallowed XP eventType/);
+
+    await assert.rejects(() => processXpEvent("uid-1", {
+      eventId: "ch_projectile.apex",
+      eventType: "challenge",
+      challengeId: "projectile.apex",
+      xpDelta: 100
+    }, db), /is not completed in authoritative user records/);
+
+    // 4. Reject single-question quiz scaling exploit (1/1 must score out of 10 = 0 XP, not 50 XP)
+    const projBank = getQuizBank("projectile");
+    const singleAns = [{ questionId: projBank.questions[0].id, chosenOption: projBank.questions[0].correct_option || projBank.questions[0].answer }];
+    const singleRes = await syncQuizSubmission("uid-1", {
+      experimentId: "projectile",
+      submissionId: "single-q-bypass",
+      answers: singleAns
+    }, db);
+    assert.strictEqual(singleRes.validatedScore, 1);
+    assert.strictEqual(singleRes.validatedTotal, 10);
+    assert.strictEqual(singleRes.earnedPoints, 0);
+
+    // 5. Verify firestore.rules locks all leaderboard collections and user-data-service avoids blind fallback increment
     const rules = fs.readFileSync(path.join(ROOT, "firestore.rules"), "utf8");
     for (const coll of [
       "leaderboard_global",
@@ -417,6 +472,21 @@ describe("PhysiX Independent Leaderboard Engine", () => {
     }
     assert.ok(rules.includes("allow create, update, delete: if false;"));
     assert.ok(rules.includes("leaderboard_xp_events"));
+
+    const udsSrc = fs.readFileSync(path.join(ROOT, "src", "user-data-service.js"), "utf8");
+    const challengeFnStart = udsSrc.indexOf("export async function recordChallengeCompletionInFirestore");
+    const challengeFnEnd = udsSrc.indexOf("export async function unlockBadgeInFirestore");
+    const challengeFnBody = udsSrc.slice(challengeFnStart, challengeFnEnd);
+    assert.strictEqual(challengeFnBody.includes("totalXP: increment("), false);
+    assert.strictEqual(challengeFnBody.includes("fallback: true"), false);
+
+    // 6. Verify /api/telemetry/xp handler rejects unauthenticated calls & enforces catalog XP amounts
+    assert.strictEqual(AUTHORITATIVE_CHALLENGE_XP["projectile.target"], 50);
+    assert.strictEqual(AUTHORITATIVE_MILESTONE_REWARDS.allExperiments.xp, 2000);
+    assert.throws(() => resolveAuthoritativeXpEvent({ eventType: "activity", xpDelta: 100 }), /Unsupported or disallowed/);
+    const xpLayer = telemetryRouter.stack.find((l) => l.route?.path === "/xp" && l.route.methods?.post);
+    assert.ok(xpLayer, "POST /xp route exists");
+    assert.ok(xpLayer.route.stack.length >= 2, "POST /xp must run requireFirebaseAuth middleware");
   });
 
   test("REWARDS: Quiz XP schedule (0..10), milestone validation, and weekly #1 +100 XP claim", async () => {
@@ -426,28 +496,44 @@ describe("PhysiX Independent Leaderboard Engine", () => {
       assert.strictEqual(calculateQuizXpReward(score, 10), xp, `Score ${score}/10 should yield ${xp} XP`);
     });
 
-    // Reject forged allExperiments 2000 XP milestone when fewer than 14 labs are completed
-    await db.collection("users").doc("uid-m1").set({ name: "Meera", totalXP: 100 });
+    // Reject forged allExperiments 2000 XP milestone even if client spoofs completedCount: 14 when Firestore < 14
+    await db.collection("users").doc("uid-m1").set({
+      name: "Meera",
+      totalXP: 100,
+      completedChallenges: ["milestone.allExperiments"],
+      oneTimeRewards: { allExperiments: true }
+    });
+    for (const expId of ["projectile", "optical", "colour-sensor", "hall-effect"]) {
+      await db.collection("users").doc("uid-m1").collection("experiments").doc(expId).set({ completed: true });
+    }
     await assert.rejects(() => processXpEvent("uid-m1", {
       eventId: "milestone_allExperiments",
       eventType: "milestone",
+      milestoneKey: "allExperiments",
       xpDelta: 2000,
-      completedCount: 4
+      completedCount: 14
     }, db), /All 14 experiments must be completed/);
 
-    // Allow +2000 XP once 14 labs are completed and block duplicate claims
+    // Allow +2000 XP once all 14 canonical experiments are completed in Firestore and block duplicate claims
+    for (const expId of [
+      "diffraction", "sandbox", "diode", "pof-attenuation", "planck",
+      "laser-divergence", "ultrasonic-sensor", "wedge-film", "newtons-rings", "rtd-sensor"
+    ]) {
+      await db.collection("users").doc("uid-m1").collection("experiments").doc(expId).set({ completed: true });
+    }
     const ok2k = await processXpEvent("uid-m1", {
       eventId: "milestone_allExperiments",
       eventType: "milestone",
-      xpDelta: 2000,
-      completedCount: 14
+      milestoneKey: "allExperiments",
+      xpDelta: 2000
     }, db);
     assert.strictEqual(ok2k.duplicate, false);
+    assert.strictEqual(ok2k.weeklyXP, 2000);
     const dup2k = await processXpEvent("uid-m1", {
       eventId: "milestone_allExperiments",
       eventType: "milestone",
-      xpDelta: 2000,
-      completedCount: 14
+      milestoneKey: "allExperiments",
+      xpDelta: 2000
     }, db);
     assert.strictEqual(dup2k.duplicate, true);
 
@@ -455,11 +541,19 @@ describe("PhysiX Independent Leaderboard Engine", () => {
     const dbChamp = createMockFirestore();
     const sundayIstMs = Date.parse("2026-12-06T18:25:00.000Z");
     const mondayIstMs = Date.parse("2026-12-06T18:35:00.000Z");
-    await dbChamp.collection("users").doc("uid-champ").set({ name: "Aarav", totalXP: 500 });
-    await dbChamp.collection("users").doc("uid-runner").set({ name: "Rohan", totalXP: 400 });
+    await dbChamp.collection("users").doc("uid-champ").set({
+      name: "Aarav",
+      totalXP: 500,
+      completedChallenges: ["nr.mysteryMedium"]
+    });
+    await dbChamp.collection("users").doc("uid-runner").set({
+      name: "Rohan",
+      totalXP: 400,
+      completedChallenges: ["optical.rapidCalib"]
+    });
 
-    await processXpEvent("uid-champ", { eventId: "w_ch1", eventType: "challenge", xpDelta: 250 }, dbChamp, sundayIstMs);
-    await processXpEvent("uid-runner", { eventId: "w_ch2", eventType: "challenge", xpDelta: 120 }, dbChamp, sundayIstMs);
+    await processXpEvent("uid-champ", { eventId: "ch_nr.mysteryMedium", eventType: "challenge", challengeId: "nr.mysteryMedium" }, dbChamp, sundayIstMs);
+    await processXpEvent("uid-runner", { eventId: "ch_optical.rapidCalib", eventType: "challenge", challengeId: "optical.rapidCalib" }, dbChamp, sundayIstMs);
 
     // Runner-up cannot claim #1 reward
     const runnerClaim = await claimWeeklyChampionReward("uid-runner", dbChamp, mondayIstMs);

@@ -204,12 +204,17 @@ router.post("/sync/profile", requireFirebaseAuth, async (req, res) => {
   }
 });
 
-// POST /api/leaderboard/sync/xp-event - Idempotent XP delta event for Global + Weekly + Season
+// POST /api/leaderboard/sync/xp-event - Idempotent server-authoritative XP event for Global + Weekly + Season
 router.post("/sync/xp-event", requireFirebaseAuth, async (req, res) => {
   try {
     const uid = req.authUser.uid;
     const result = await processXpEvent(uid, {
-      ...(req.body || {}),
+      eventId: req.body?.eventId,
+      eventType: req.body?.eventType,
+      challengeId: req.body?.challengeId,
+      milestoneKey: req.body?.milestoneKey,
+      xpDelta: req.body?.xpDelta,
+      reason: req.body?.reason,
       displayName: req.body?.displayName || req.authUser.name,
       photoURL: req.body?.photoURL !== undefined ? req.body.photoURL : req.authUser.picture
     });
