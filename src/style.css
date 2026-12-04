@@ -4097,7 +4097,7 @@ button:active {
   background: rgba(15, 23, 42, 0.95);
   border: 1px solid var(--accent-purple);
   color: #fff;
-  padding: 12px 24px;
+  padding: 10px 16px 10px 20px;
   border-radius: 12px;
   font-size: 13px;
   font-weight: 600;
@@ -4105,6 +4105,100 @@ button:active {
   z-index: 200;
   backdrop-filter: blur(10px);
   animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 200px;
+  max-width: 400px;
+}
+
+.toast-close {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  color: #fff;
+  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.8;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.toast-close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.toast-message {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mobile Normal Mode / Simulation Mode Toggle Bar */
+.mode-toggle-bar {
+  display: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 6px 12px;
+  margin: 12px auto 0;
+  max-width: fit-content;
+  font-family: inherit;
+}
+
+@media (max-width: 768px) {
+  .mode-toggle-bar {
+    display: flex;
+  }
+}
+
+.mode-toggle-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.mode-btn {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.mode-btn:hover {
+  border-color: #6d28d9;
+  color: #6d28d9;
+}
+
+.mode-btn-active {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  color: #ffffff;
+}
+
+.mode-btn-active:hover {
+  background: #5b21b6;
+  border-color: #5b21b6;
 }
 
 @keyframes toastIn {
@@ -16608,5 +16702,226 @@ body.on-standalone-page .ai-context-strip {
     width: 56px;
     height: 56px;
   }
+}
+
+/* ==========================================================================
+   Experiment Notes — Per-experiment, per-user notes UI
+   ========================================================================== */
+.edu-notes-section {
+  margin: 24px auto 0;
+  max-width: 700px;
+  font-family: inherit;
+}
+
+.edu-notes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.edu-notes-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+
+.edu-notes-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: #64748b;
+  font-size: 14px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+}
+
+.edu-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.edu-note-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.edu-note-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edu-note-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 0;
+  flex: 1;
+}
+
+.edu-note-meta {
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.edu-note-content {
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.edu-note-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  justify-content: flex-end;
+}
+
+.edu-note-btn {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.edu-note-btn:hover {
+  color: #6d28d9;
+}
+
+.edu-note-btn.delete {
+  color: #dc2626;
+}
+
+.edu-note-btn.delete:hover {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.edu-note-btn.primary {
+  background: #6d28d9;
+  color: #ffffff;
+}
+
+.edu-note-btn.primary:hover {
+  background: #5b21b6;
+}
+
+.edu-notes-add-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.edu-notes-input-title,
+.edu-notes-input-content {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.edu-notes-input-title::placeholder,
+.edu-notes-input-content::placeholder {
+  color: #94a3b8;
+}
+
+.edu-notes-input-content {
+  min-height: 60px;
+  resize: vertical;
+}
+
+@media (max-width: 768px) {
+  .edu-notes-section {
+    margin: 16px auto 0;
+    max-width: 100%;
+    padding: 0 12px;
+    box-sizing: border-box;
+  }
+  .edu-note-card {
+    padding: 12px 14px;
+  }
+  .edu-notes-add-bar {
+    flex-direction: column;
+  }
+}
+
+/* ==========================================================================
+   Experiment Canvas Visibility — Fix cropped/hidden visualizations
+   ========================================================================== */
+.exp-section-wrapper canvas,
+.exp-section-wrapper [id*="-canvas"],
+.exp-section-wrapper [id*="-svg"] {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  max-width: none !important;
+  max-height: none !important;
+  width: auto !important;
+  height: auto !important;
+}
+
+/* Ensure experiment sections are not clipped when visible */
+.exp-section-wrapper:not(.hidden) {
+  display: block !important;
+  visibility: visible !important;
+  overflow: visible !important;
+}
+
+/* Hall Effect — Ensure Region A canvas is visible */
+#exp-hall-effect-section .hall-canvas-box canvas {
+  min-width: 100% !important;
+  width: auto !important;
+}
+
+/* Diffraction Grating — Ensure bench and screen canvases are visible */
+#exp-diffraction-section .dg-canvas-box canvas,
+#exp-diffraction-section .dg-screen-box canvas {
+  min-width: 100% !important;
+  width: auto !important;
+}
+
+/* Planck's Constant — Ensure full simulation visible */
+#exp-planck-section canvas,
+#exp-plancks-constant-section canvas {
+  min-width: 100% !important;
+  width: auto !important;
+}
+
+/* Optical Fiber — Prevent cropping */
+#exp-optical-section canvas,
+#exp-optical-section svg {
+  min-width: 100% !important;
+  width: auto !important;
+}
+
+/* Projectile Motion — Reduce render load */
+.exp-section-wrapper canvas[data-matter-canvas],
+.exp-section-wrapper .matter-canvas {
+  image-rendering: pixelated !important;
 }
 

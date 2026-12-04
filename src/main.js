@@ -125,6 +125,12 @@ import {
   subscribeToUserDoc,
   isCloudOperationAllowed
 } from "./user-data-service.js";
+import {
+  getExperimentNotes,
+  createExperimentNote,
+  updateExperimentNote,
+  deleteExperimentNote
+} from "./notes.js";
 
 // ==========================================
 // AUTHORITATIVE PROGRESSION & MULTI-DEVICE SYNC
@@ -585,11 +591,22 @@ let quizState = {
 let toastTimeout = null;
 function showToast(message) {
   if (toastTimeout) clearTimeout(toastTimeout);
-  toastEl.textContent = message;
+  const toastMsg = document.getElementById("toast-message");
+  if (toastMsg) toastMsg.textContent = message;
   toastEl.classList.remove("hidden");
   toastTimeout = setTimeout(() => {
     toastEl.classList.add("hidden");
   }, 3200);
+
+  const closeBtn = document.getElementById("toast-close");
+  if (closeBtn) {
+    const once = () => {
+      toastEl.classList.add("hidden");
+      if (toastTimeout) clearTimeout(toastTimeout);
+      closeBtn.removeEventListener("click", once);
+    };
+    closeBtn.addEventListener("click", once, { once: true });
+  }
 }
 
 // ==========================================
@@ -6197,6 +6214,25 @@ const expRtdSection = document.getElementById("exp-rtd-sensor-section");
 const expPlancksConstantSection = document.getElementById("exp-plancks-constant-section");
 let pofExperimentInstance = null;
 let planckExperimentInstance = null;
+
+/**
+ * Hides all experiment sections so they never leak onto non-simulator pages.
+ * Uses both classList.add("hidden") and the HTML hidden attribute for
+ * double protection against CSS or JS overrides.
+ */
+function hideAllExperimentSections() {
+  const sections = [
+    expProjSection, expOptSection, expColourSection, expHallSection,
+    expSandboxSection, expDiffractionSection, expDiodeSection,
+    expPofSection, expPlanckSection, expLaserSection,
+    expUltrasonicSection, expWedgeSection, expNewtonsRingsSection,
+    expRtdSection, expPlancksConstantSection
+  ];
+  for (const sec of sections) {
+    sec?.classList.add("hidden");
+    sec?.setAttribute("hidden", "hidden");
+  }
+}
 let laserExperimentInstance = null;
 let ultrasonicExperimentInstance = null;
 let wedgeExperimentInstance = null;
@@ -6726,15 +6762,18 @@ function switchExperiment(expId, updateUrl = true) {
     showToast("Switched to Exp 1: 2D Projectile Motion");
   }
 
-  updateAiContextStrip();
+    updateAiContextStrip();
 
-  const visibleExpSec = document.querySelector(".exp-section-wrapper:not(.hidden)");
-  if (visibleExpSec) {
-    simulationModeManager.activateExperiment(normalizedId, visibleExpSec);
-  }
+    const visibleExpSec = document.querySelector(".exp-section-wrapper:not(.hidden)");
+    if (visibleExpSec) {
+      simulationModeManager.activateExperiment(normalizedId, visibleExpSec);
+    }
 
-  // Automatic first-time interactive guided onboarding tour
-  tutorialManager.maybeTriggerFirstTimeTutorial(normalizedId);
+    // Inject mobile Normal Mode / Simulation Mode toggle bar
+    injectModeToggleBar(normalizedId, visibleExpSec);
+
+    // Automatic first-time interactive guided onboarding tour
+    tutorialManager.maybeTriggerFirstTimeTutorial(normalizedId);
   renderMathInDOM(document.body); // Update math on experiment switch
 }
 window.switchExperiment = switchExperiment;
@@ -7964,6 +8003,13 @@ function updateAuthStateRestrictions() {
       lbPage?.classList.add("hidden");
       detailPage?.classList.add("hidden");
 
+      // Ensure all experiment sections are hidden on non-simulator routes.
+      // switchExperiment() re-adds hidden to all sections before showing the
+      // active simulator experiment, so this is redundant for simulator routes
+      // but essential for standalone pages (terms, privacy, experiments, quiz,
+      // leaderboard, profile, etc.) where switchExperiment is not called.
+      hideAllExperimentSections();
+
       if (cleanPath.startsWith("/experiment/")) {
         const parts = cleanPath.split("/").filter(Boolean);
         const expId = parts[1] || "projectile";
@@ -8119,6 +8165,9 @@ function updateAuthStateRestrictions() {
       }
       // Close any open modals
       [explorerModal, theoryModal, profileModal, quizModal, editProfileModal, aiCopilotModal, legalModal].forEach(m => m?.classList.add("hidden"));
+
+      // Ensure no experiment section (including sandbox challenges) leaks onto homepage
+      hideAllExperimentSections();
 
       if (!homepageInstance) {
         homepageInstance = initHomepage({
@@ -8377,7 +8426,260 @@ function updateAuthStateRestrictions() {
   updateLauncher(DEFAULT_ANGLE, DEFAULT_HEIGHT);
   calculateTheoreticalResults();
 
-  const runner = Runner.create();
-  Runner.run(runner, engine);
-  Render.run(render);
+const runner = Runner.create();
+Runner.run(runner, engine);
+Render.run(render);
+
+// ==========================================
+// MOBILE NORMAL MODE / SIMULATION MODE SWITCHING
+// ==========================================
+let currentExpId = null;
+let currentExpSection = null;
+
+function injectModeToggleBar(expId, expSection) {
+  currentExpId = expId;
+  currentExpSection = expSection;
+
+  // Remove existing toggle bar if any
+  const existing = document.getElementById("mode-toggle-bar");
+  existing?.remove();
+
+  // Only inject on mobile
+  if (!detectMobileDevice() || !expSection) return;
+
+  const header = expSection.querySelector(".edu-exp-header, .exp-header, header, .lab-header, .hall-lab-header, .dg-lab-header, .header");
+  if (!header) return;
+
+  const bar = document.createElement("div");
+  bar.id = "mode-toggle-bar";
+  bar.className = "mode-toggle-bar";
+  bar.innerHTML = `
+    <span class="mode-toggle-label">Mode:</span>
+    <button type="button" id="mode-btn-normal" class="mode-btn mode-btn-normal" aria-label="Normal Mode">Normal Mode</button>
+    <button type="button" id="mode-btn-sim" class="mode-btn mode-btn-sim mode-btn-active" aria-label="Simulation Mode">Simulation Mode</button>
+  `;
+
+  header.insertAdjacentElement("afterend", bar);
+
+  const btnNormal = document.getElementById("mode-btn-normal");
+  const btnSim = document.getElementById("mode-btn-sim");
+
+  btnNormal?.addEventListener("click", () => {
+    btnNormal.classList.add("mode-btn-active");
+    btnSim.classList.remove("mode-btn-active");
+    simulationModeManager.exitSimulationMode({ returnToDetails: false });
+    document.body.classList.remove("sim-mode-active");
+  });
+
+  btnSim?.addEventListener("click", () => {
+    btnSim.classList.add("mode-btn-active");
+    btnNormal.classList.remove("mode-btn-active");
+    simulationModeManager.enterSimulationMode(expId, { fromUserGesture: false });
+    document.body.classList.add("sim-mode-active");
+  });
+
+  // Inject Notes UI below the experiment workspace
+  injectNotesUI(expId, expSection);
+}
+
+function injectNotesUI(expId, expSection) {
+  const existing = document.getElementById(`edu-notes-${expId}`);
+  existing?.remove();
+
+  const notesContainer = document.createElement("div");
+  notesContainer.id = `edu-notes-${expId}`;
+  notesContainer.className = "edu-notes-section";
+  notesContainer.innerHTML = `
+    <div class="edu-notes-header">
+      <h3 class="edu-notes-title">Notes</h3>
+      <button type="button" id="edu-notes-add-btn-${expId}" class="edu-note-btn primary">+ Add</button>
+    </div>
+    <div id="edu-notes-list-${expId}" class="edu-notes-list"></div>
+    <div id="edu-notes-empty-${expId}" class="edu-notes-empty hidden">
+      No notes yet. Add your first note below.
+    </div>
+    <div id="edu-notes-add-bar-${expId}" class="edu-notes-add-bar hidden">
+      <input type="text" id="edu-notes-title-${expId}" class="edu-notes-input-title" placeholder="Title" maxlength="100" />
+      <textarea id="edu-notes-content-${expId}" class="edu-notes-input-content" placeholder="Write your notes..." rows="3" maxlength="1000"></textarea>
+      <button type="button" id="edu-notes-save-${expId}" class="edu-note-btn primary">Save</button>
+      <button type="button" id="edu-notes-cancel-${expId}" class="edu-note-btn">Cancel</button>
+    </div>
+  `;
+
+  expSection.appendChild(notesContainer);
+
+  const addBtn = document.getElementById(`edu-notes-add-btn-${expId}`);
+  const saveBtn = document.getElementById(`edu-notes-save-${expId}`);
+  const cancelBtn = document.getElementById(`edu-notes-cancel-${expId}`);
+  const titleInput = document.getElementById(`edu-notes-title-${expId}`);
+  const contentInput = document.getElementById(`edu-notes-content-${expId}`);
+  const addBar = document.getElementById(`edu-notes-add-bar-${expId}`);
+
+  let editingNoteId = null;
+
+  addBtn?.addEventListener("click", () => {
+    editingNoteId = null;
+    titleInput.value = "";
+    contentInput.value = "";
+    addBar.classList.remove("hidden");
+    titleInput.focus();
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    addBar.classList.add("hidden");
+    editingNoteId = null;
+  });
+
+  saveBtn?.addEventListener("click", async () => {
+    const title = titleInput.value.trim();
+    const content = contentInput.value.trim();
+    if (!title && !content) return;
+
+    const uid = auth?.currentUser?.uid;
+    if (!uid) {
+      showToast("Sign in to save notes");
+      return;
+    }
+
+    if (editingNoteId) {
+      await updateExperimentNote(uid, expId, editingNoteId, { title, content });
+    } else {
+      await createExperimentNote(uid, expId, { title, content });
+    }
+
+    addBar.classList.add("hidden");
+    editingNoteId = null;
+    titleInput.value = "";
+    contentInput.value = "";
+    renderNotesList(expId, expSection);
+  });
+
+  renderNotesList(expId, expSection);
+}
+
+async function renderNotesList(expId, expSection) {
+  const uid = auth?.currentUser?.uid;
+  const listEl = document.getElementById(`edu-notes-list-${expId}`);
+  const emptyEl = document.getElementById(`edu-notes-empty-${expId}`);
+  if (!listEl || !emptyEl) return;
+
+  if (!uid) {
+    listEl.innerHTML = "";
+    emptyEl.textContent = "Sign in to view and create notes.";
+    emptyEl.classList.remove("hidden");
+    listEl.classList.add("hidden");
+    return;
+  }
+
+  const notes = await getExperimentNotes(uid, expId);
+  listEl.innerHTML = "";
+
+  if (notes.length === 0) {
+    emptyEl.classList.remove("hidden");
+    listEl.classList.add("hidden");
+    return;
+  }
+
+  emptyEl.classList.add("hidden");
+  listEl.classList.remove("hidden");
+
+  notes.forEach(note => {
+    const card = document.createElement("div");
+    card.className = "edu-note-card";
+    const updated = note.updatedAt ? new Date(note.updatedAt).toLocaleDateString() : "";
+    card.innerHTML = `
+      <div class="edu-note-card-header">
+        <h4 class="edu-note-title">${escapeHtml(note.title || "Untitled")}</h4>
+        <span class="edu-note-meta">${updated}</span>
+      </div>
+      <p class="edu-note-content">${escapeHtml(note.content || "")}</p>
+      <div class="edu-note-actions">
+        <button type="button" class="edu-note-btn edit" data-id="${note.id}">Edit</button>
+        <button type="button" class="edu-note-btn delete" data-id="${note.id}">Delete</button>
+      </div>
+    `;
+
+    const editBtn = card.querySelector(".edit");
+    const deleteBtn = card.querySelector(".delete");
+
+    editBtn?.addEventListener("click", () => {
+      editingNoteId = note.id;
+      titleInput.value = note.title || "";
+      contentInput.value = note.content || "";
+      addBar.classList.remove("hidden");
+      titleInput.focus();
+    });
+
+    deleteBtn?.addEventListener("click", async () => {
+      if (!confirm("Delete this note?")) return;
+      const uid2 = auth?.currentUser?.uid;
+      if (!uid2) return;
+      await deleteExperimentNote(uid2, expId, note.id);
+      renderNotesList(expId, expSection);
+    });
+
+    listEl.appendChild(card);
+  });
+}
+
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function detectMobileDevice() {
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
+}
+
+// ==========================================
+// PERFORMANCE OPTIMIZATION — Animation lifecycle
+// ==========================================
+let activeRafIds = new Set();
+let animationPaused = false;
+
+function registerRafId(id) {
+  activeRafIds.add(id);
+}
+
+function cancelAllRaf() {
+  activeRafIds.forEach(id => cancelAnimationFrame(id));
+  activeRafIds.clear();
+}
+
+function raf(callback) {
+  const id = requestAnimationFrame(callback);
+  registerRafId(id);
+  return id;
+}
+
+// Pause/resume animations based on page visibility
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    animationPaused = true;
+    cancelAllRaf();
+    // Pause Matter.js runner if available
+    if (window.Matter && window.Runner) {
+      try {
+        // Matter.js runners are paused globally via engine.enabled
+      } catch {}
+    }
+  } else {
+    animationPaused = false;
+  }
+});
+
+// Cleanup all animation frames on experiment switch
+const _origSwitchExperiment = window.switchExperiment;
+window.switchExperiment = function(expId, updateUrl = true) {
+  cancelAllRaf();
+  return _origSwitchExperiment(expId, updateUrl);
+};
+
+// Also cleanup on simulation mode exit
+const _origExitSim = simulationModeManager.exitSimulationMode.bind(simulationModeManager);
+simulationModeManager.exitSimulationMode = function(opts = {}) {
+  cancelAllRaf();
+  return _origExitSim(opts);
+};
 

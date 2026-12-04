@@ -537,7 +537,6 @@
     <header class="standalone-navbar">
       <div class="standalone-nav-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
           <img src="/physix-logo.png" alt="PhysiX" class="website-logo-img" />
-          <span class="standalone-brand-badge">TERMS</span>
         </div>
       <nav class="standalone-nav-links">
         <button type="button" class="standalone-link-btn" data-route="/experiments">Explore Simulations</button>
@@ -720,7 +719,6 @@
     <header class="standalone-navbar">
       <div class="standalone-nav-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
           <img src="/physix-logo.png" alt="PhysiX" class="website-logo-img" />
-          <span class="standalone-brand-badge badge-privacy">PRIVACY</span>
         </div>
       <nav class="standalone-nav-links">
         <button type="button" class="standalone-link-btn" data-route="/experiments">Explore Simulations</button>
@@ -1204,7 +1202,6 @@
     <header class="standalone-navbar">
       <div class="standalone-nav-brand" role="button" tabindex="0" title="Return to PhysiX Homepage" data-route="/">
           <img src="/physix-logo.png" alt="PhysiX" class="website-logo-img" />
-          <span class="standalone-brand-badge badge-labs">LAB MANUAL</span>
         </div>
       <nav class="standalone-nav-links">
         <button type="button" class="standalone-link-btn" data-route="/">Home</button>
@@ -13137,7 +13134,10 @@
   </div>
 
   <!-- Toast Notification Container -->
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="alert" aria-live="polite">
+    <span id="toast-message"></span>
+    <button id="toast-close" class="toast-close" aria-label="Dismiss notification">&times;</button>
+  </div>
 
   <!-- Module Script Entry -->
   <script type="module" src="/src/main.js"></script>
