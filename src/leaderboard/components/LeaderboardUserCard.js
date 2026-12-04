@@ -7,7 +7,7 @@ import { getAllTimeLeadershipTier } from "../utils/leaderboardConstants.js";
 import { escapeHtml } from "./RankMovement.js";
 
 export function renderLeaderboardAvatar(entry, sizeClass = "lb-avatar-sm") {
-  const name = entry?.displayName || "PhysiX Scholar";
+  const name = entry?.displayName || "Student";
   const initials = getInitials(name);
   if (entry?.photoURL) {
     return `

@@ -18,6 +18,11 @@ import { getClientKolkataWeekWindow } from "../utils/leaderboardCalculations.js"
 import { sanitizeDisplayName, sanitizePhotoUrl, calculateLevelFromXp, formatMetricValue } from "../utils/leaderboardCalculations.js";
 
 const activeListeners = new Map();
+const listenerState = new Map(); // key -> { status, error, retryCount, lastSnapshotAt }
+
+const RETRY_MAX_ATTEMPTS = 5;
+const RETRY_BASE_DELAY_MS = 1000;
+const RETRY_MAX_DELAY_MS = 30000;
 
 function generateListenerKey(category, options = {}) {
   const parts = [category];
@@ -36,90 +41,176 @@ function sanitizeSnapshot(docSnap) {
   return { id: docSnap.id, ...docSnap.data() };
 }
 
+function classifyError(err) {
+  const code = err?.code || "";
+  const message = String(err?.message || "").toLowerCase();
+  if (code === "permission-denied" || message.includes("permission")) return "permission";
+  if (code === "unauthenticated" || message.includes("auth")) return "authentication";
+  if (code === "failed-precondition" || message.includes("index")) return "index";
+  if (code === "unavailable" || message.includes("network")) return "network";
+  if (code === "deadline-exceeded" || message.includes("deadline")) return "network";
+  return "unknown";
+}
+
+function isRecoverableError(err) {
+  const type = classifyError(err);
+  return type === "network" || type === "unknown";
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getListenerState(key) {
+  return listenerState.get(key) || { status: "connecting", error: null, retryCount: 0, lastSnapshotAt: 0 };
+}
+
+function setListenerState(key, updates) {
+  const current = getListenerState(key);
+  listenerState.set(key, { ...current, ...updates });
+}
+
+function clearListenerState(key) {
+  listenerState.delete(key);
+}
+
+const LEADERBOARD_COLLECTIONS_MAP = {
+  global: LEADERBOARD_CONFIG.collections.global,
+  weekly: LEADERBOARD_CONFIG.collections.weekly,
+  experiments: LEADERBOARD_CONFIG.collections.experiments,
+  quiz: LEADERBOARD_CONFIG.collections.quiz
+};
+
 /**
  * Subscribes to real-time updates for a leaderboard category.
  * Returns an unsubscribe function.
+ * 
+ * Implements automatic retry with exponential backoff for recoverable errors.
+ * Only reports "Connected" after a successful initial snapshot.
+ * Distinguishes permission, authentication, index, and network errors.
  */
-export function subscribeToLeaderboardCategory(category, options = {}, callbacks = {}) {
+export async function subscribeToLeaderboardCategory(category, options = {}, callbacks = {}) {
   const { onUpdate, onError, onInitial } = callbacks;
   const key = generateListenerKey(category, options);
 
-  // Clean up existing listener for this key
+  // Clean up existing listener for this key to prevent duplicates
   if (activeListeners.has(key)) {
     activeListeners.get(key)();
     activeListeners.delete(key);
   }
 
-  let isInitial = true;
+  setListenerState(key, { status: "connecting", error: null, retryCount: 0, lastSnapshotAt: 0 });
 
-  try {
-    const weekWin = getClientKolkataWeekWindow();
-    const targetWeekId = options.weekId || weekWin.weekId;
-    const collName = LEADERBOARD_CONFIG.collections[category] || LEADERBOARD_CONFIG.collections.global;
+  const weekWin = getClientKolkataWeekWindow();
+  const targetWeekId = options.weekId || weekWin.weekId;
+  const collName = LEADERBOARD_COLLECTIONS_MAP[category] || LEADERBOARD_CONFIG.collections.global;
 
+  async function establishListener(attempt = 0) {
     let q;
-    if (category === "weekly") {
-      q = query(
-        collection(db, collName),
-        where("weekId", "==", targetWeekId),
-        orderBy("weeklyXP", "desc"),
-        limit(50)
-      );
-    } else if (category === "experiments") {
-      q = query(
-        collection(db, collName),
-        orderBy("experimentsCompleted", "desc"),
-        limit(50)
-      );
-    } else if (category === "quiz") {
-      q = query(
-        collection(db, collName),
-        orderBy("quizPoints", "desc"),
-        limit(50)
-      );
-    } else {
-      q = query(
-        collection(db, collName),
-        orderBy("totalXP", "desc"),
-        limit(50)
-      );
-    }
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const entries = [];
-      let rank = 1;
-      snapshot.docChanges().forEach((change) => {
-        // We'll rebuild the full list from snapshot.docs to ensure correct ranking
-      });
-
-      snapshot.docs.forEach((docSnap) => {
-        const data = docSnap.data() || {};
-        entries.push(formatLeaderboardRow(data, rank++));
-      });
-
-      if (isInitial) {
-        isInitial = false;
-        if (onInitial) onInitial(entries);
-      } else if (onUpdate) {
-        onUpdate(entries, category);
+    try {
+      if (category === "weekly") {
+        q = query(
+          collection(db, collName),
+          where("weekId", "==", targetWeekId),
+          orderBy("weeklyXP", "desc"),
+          limit(50)
+        );
+      } else if (category === "experiments") {
+        q = query(
+          collection(db, collName),
+          orderBy("experimentsCompleted", "desc"),
+          limit(50)
+        );
+      } else if (category === "quiz") {
+        q = query(
+          collection(db, collName),
+          orderBy("quizPoints", "desc"),
+          limit(50)
+        );
+      } else {
+        q = query(
+          collection(db, collName),
+          orderBy("totalXP", "desc"),
+          limit(50)
+        );
       }
-    }, (err) => {
-      console.error(`[Real-time Leaderboard] Error in ${category}:`, {
-        code: err?.code || "unknown",
-        message: err?.message || "Unknown error",
-        category
+
+      let isInitial = true;
+
+      const unsubscribe = onSnapshot(q,
+        (snapshot) => {
+          const entries = [];
+          snapshot.docs.forEach((docSnap) => {
+            const data = docSnap.data() || {};
+            entries.push(formatLeaderboardRow(data, entries.length + 1));
+          });
+
+          isInitial = false;
+          setListenerState(key, {
+            status: "connected",
+            error: null,
+            retryCount: 0,
+            lastSnapshotAt: Date.now()
+          });
+
+          if (onInitial) onInitial(entries);
+          else if (onUpdate) onUpdate(entries, category);
+        },
+        (err) => {
+          const errorType = classifyError(err);
+          console.error(`[Real-time Leaderboard] Error in ${category} (${errorType}):`, {
+            code: err?.code || "unknown",
+            message: err?.message || "Unknown error",
+            category,
+            attempt
+          });
+
+          setListenerState(key, {
+            status: "error",
+            error: { type: errorType, message: err?.message || "Unknown error", code: err?.code || "unknown" },
+            retryCount: attempt + 1
+          });
+
+          // Unrecoverable errors: report and stop retrying
+          if (!isRecoverableError(err)) {
+            if (onError) onError(err);
+            return;
+          }
+
+          // Recoverable: retry with backoff if under max attempts
+          if (attempt < RETRY_MAX_ATTEMPTS) {
+            const backoffMs = Math.min(RETRY_BASE_DELAY_MS * Math.pow(2, attempt), RETRY_MAX_DELAY_MS);
+            delay(backoffMs).then(() => {
+              if (activeListeners.has(key)) {
+                establishListener(attempt + 1);
+              }
+            });
+          } else {
+            if (onError) onError(err);
+          }
+        }
+      );
+
+      activeListeners.set(key, unsubscribe);
+      return unsubscribe;
+
+    } catch (err) {
+      const errorType = classifyError(err);
+      console.error(`[Real-time Leaderboard] Failed to subscribe to ${category} (${errorType}):`, err);
+
+      setListenerState(key, {
+        status: "error",
+        error: { type: errorType, message: err?.message || "Unknown error", code: err?.code || "unknown" },
+        retryCount: attempt + 1
       });
+
       if (onError) onError(err);
-    });
-
-    activeListeners.set(key, unsubscribe);
-    return unsubscribe;
-
-  } catch (err) {
-    console.error(`[Real-time Leaderboard] Failed to subscribe to ${category}:`, err);
-    if (onError) onError(err);
-    return () => {};
+      return () => {};
+    }
   }
+
+  const unsubscribe = await establishListener(0);
+  return unsubscribe;
 }
 
 /**

@@ -1051,7 +1051,15 @@ export function compareEntries(category, a, b) {
 export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = null) {
   const db = resolveDb(dbOverride);
   const authUser = await readAuthoritativeUserSnapshot(db, uid);
-  const displayName = sanitizeDisplayName(profileHint.displayName || authUser.displayName, authUser.displayName);
+
+  // Preserve existing valid display name; only update when a non-empty value is provided.
+  const existingDisplayName = authUser.displayName || "";
+  const hintDisplayName = profileHint.displayName && String(profileHint.displayName).trim()
+    ? String(profileHint.displayName).trim()
+    : null;
+  const resolvedDisplayName = hintDisplayName || existingDisplayName || undefined;
+  const displayName = sanitizeDisplayName(resolvedDisplayName, undefined);
+
   const photoURL = profileHint.photoURL !== undefined ? sanitizePhotoUrl(profileHint.photoURL) : authUser.photoURL;
   const nowMs = Date.now();
   const weekInfo = getKolkataWeekInfo(nowMs);
@@ -1071,10 +1079,16 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
       ? Math.max(0, Number(existingQuizSnap.data()?.quizPoints || 0))
       : authUser.quizPoints;
 
+    // Preserve existing valid display name; do not overwrite with empty/undefined.
+    const existingGlobalDisplayName = prev.displayName && String(prev.displayName).trim()
+      ? String(prev.displayName).trim()
+      : null;
+    const finalDisplayName = displayName || existingGlobalDisplayName || undefined;
+
     const nextGlobal = {
       userId: uid,
-      displayName,
-      photoURL,
+      displayName: finalDisplayName,
+      photoURL: photoURL !== undefined ? photoURL : (prev.photoURL || null),
       totalXP: targetXp,
       level: calculateLevelFromXp(targetXp),
       badgesCount: Math.max(Number(prev.badgesCount || 0), authUser.badgesCount),
@@ -1091,18 +1105,37 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
     const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${weekInfo.weekId}_${uid}`);
     const wSnap = await tx.get(weeklyRef);
     if (wSnap.exists) {
-      tx.set(weeklyRef, { displayName, photoURL, level: nextGlobal.level, badgesCount: nextGlobal.badgesCount }, { merge: true });
+      const wPrev = wSnap.data() || {};
+      const wExistingName = wPrev.displayName && String(wPrev.displayName).trim()
+        ? String(wPrev.displayName).trim()
+        : null;
+      tx.set(weeklyRef, {
+        displayName: finalDisplayName || wExistingName || undefined,
+        photoURL: photoURL !== undefined ? photoURL : (wPrev.photoURL || null),
+        level: nextGlobal.level,
+        badgesCount: nextGlobal.badgesCount
+      }, { merge: true });
     }
 
     const expRef = db.collection(LEADERBOARD_COLLECTIONS.EXPERIMENTS).doc(uid);
     const eSnap = await tx.get(expRef);
     if (eSnap.exists) {
-      tx.set(expRef, { displayName, photoURL, level: nextGlobal.level, totalXP: targetXp, badgesCount: nextGlobal.badgesCount }, { merge: true });
+      const ePrev = eSnap.data() || {};
+      const eExistingName = ePrev.displayName && String(ePrev.displayName).trim()
+        ? String(ePrev.displayName).trim()
+        : null;
+      tx.set(expRef, {
+        displayName: finalDisplayName || eExistingName || undefined,
+        photoURL: photoURL !== undefined ? photoURL : (ePrev.photoURL || null),
+        level: nextGlobal.level,
+        totalXP: targetXp,
+        badgesCount: nextGlobal.badgesCount
+      }, { merge: true });
     } else if (authUser.experimentsCompleted > 0) {
       tx.set(expRef, {
         userId: uid,
-        displayName,
-        photoURL,
+        displayName: finalDisplayName,
+        photoURL: photoURL !== undefined ? photoURL : null,
         experimentsCompleted: authUser.experimentsCompleted,
         completedExperimentIds: authUser.completedExperimentIds,
         level: nextGlobal.level,
@@ -1115,7 +1148,11 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
     }
 
     if (existingQuizSnap.exists) {
-      tx.set(db.collection(LEADERBOARD_COLLECTIONS.QUIZ).doc(uid), { displayName, photoURL, level: nextGlobal.level }, { merge: true });
+      tx.set(db.collection(LEADERBOARD_COLLECTIONS.QUIZ).doc(uid), {
+        displayName: finalDisplayName,
+        photoURL: photoURL !== undefined ? photoURL : null,
+        level: nextGlobal.level
+      }, { merge: true });
     }
 
     return nextGlobal;
@@ -1251,9 +1288,7 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
     throw new Error("Authoritative user profile does not exist in Firestore.");
   }
 
-  const displayName = sanitizeDisplayName(payload.displayName || authUser.displayName, authUser.displayName);
   const photoURL = payload.photoURL !== undefined ? sanitizePhotoUrl(payload.photoURL) : authUser.photoURL;
-
   const weekInfo = getKolkataWeekInfo(nowMs);
   const ledgerDocId = `${uid}_${eventId}`;
   const userRef = db.collection("users").doc(uid);
@@ -1330,6 +1365,17 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
     const level = calculateLevelFromXp(authoritativeTotalXp);
     const xpIncreasedGlobal = !gSnap.exists || authoritativeTotalXp > prevGlobalXp;
 
+    // Preserve existing valid display name; only update when a non-empty value is provided.
+    const hintDisplayName = payload.displayName && String(payload.displayName).trim()
+      ? String(payload.displayName).trim()
+      : null;
+    const resolvedDisplayName = hintDisplayName || authUser.displayName || undefined;
+    const computedDisplayName = sanitizeDisplayName(resolvedDisplayName, undefined);
+    const existingGlobalName = prevGlobal.displayName && String(prevGlobal.displayName).trim()
+      ? String(prevGlobal.displayName).trim()
+      : null;
+    const finalDisplayName = computedDisplayName || existingGlobalName || undefined;
+
     const prevWeeklyXp = wSnap.exists ? Number(wSnap.data()?.weeklyXP || 0) : 0;
     const nextWeeklyXp = prevWeeklyXp + xpDelta;
 
@@ -1360,8 +1406,8 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
 
     tx.set(globalRef, {
       userId: uid,
-      displayName,
-      photoURL,
+      displayName: finalDisplayName,
+      photoURL: photoURL !== undefined ? photoURL : (prevGlobal.photoURL || null),
       totalXP: authoritativeTotalXp,
       level,
       badgesCount: Math.max(Number(prevGlobal.badgesCount || 0), authUser.badgesCount),
@@ -1374,8 +1420,8 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
 
     tx.set(weeklyRef, {
       userId: uid,
-      displayName,
-      photoURL,
+      displayName: finalDisplayName,
+      photoURL: photoURL !== undefined ? photoURL : null,
       weeklyXP: nextWeeklyXp,
       weekId: weekInfo.weekId,
       level,
@@ -1394,8 +1440,8 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
 
     tx.set(seasonEntryRef, {
       userId: uid,
-      displayName,
-      photoURL,
+      displayName: finalDisplayName,
+      photoURL: photoURL !== undefined ? photoURL : null,
       seasonalXP: nextSeasonXp,
       seasonId: weekInfo.seasonId,
       level,
@@ -1426,7 +1472,7 @@ export async function syncExperimentCompletion(uid, payload = {}, dbOverride = n
   const db = resolveDb(dbOverride);
   const nowMs = Date.now();
   const authUser = await readAuthoritativeUserSnapshot(db, uid);
-  const displayName = sanitizeDisplayName(payload.displayName || authUser.displayName, authUser.displayName);
+
   const photoURL = payload.photoURL !== undefined ? sanitizePhotoUrl(payload.photoURL) : authUser.photoURL;
 
   const targetCanon = payload.experimentId ? normalizeExperimentId(payload.experimentId) : null;
@@ -1459,10 +1505,24 @@ export async function syncExperimentCompletion(uid, payload = {}, dbOverride = n
     const totalXP = prevGlobalXp;
     const level = calculateLevelFromXp(totalXP);
 
+    // Preserve existing valid display name
+    const hintDisplayName = payload.displayName && String(payload.displayName).trim()
+      ? String(payload.displayName).trim()
+      : null;
+    const resolvedDisplayName = hintDisplayName || authUser.displayName || undefined;
+    const computedDisplayName = sanitizeDisplayName(resolvedDisplayName, undefined);
+    const existingExpName = prev.displayName && String(prev.displayName).trim()
+      ? String(prev.displayName).trim()
+      : null;
+    const existingGlobalName = gSnap.exists && gSnap.data()?.displayName && String(gSnap.data().displayName).trim()
+      ? String(gSnap.data().displayName).trim()
+      : null;
+    const finalDisplayName = computedDisplayName || existingExpName || existingGlobalName || undefined;
+
     const nextExpDoc = {
       userId: uid,
-      displayName,
-      photoURL,
+      displayName: finalDisplayName,
+      photoURL: photoURL !== undefined ? photoURL : (prev.photoURL || null),
       experimentsCompleted: mergedIds.length,
       completedExperimentIds: mergedIds,
       totalXP,
@@ -1476,8 +1536,8 @@ export async function syncExperimentCompletion(uid, payload = {}, dbOverride = n
     tx.set(expRef, nextExpDoc, { merge: true });
     tx.set(globalRef, {
       userId: uid,
-      displayName,
-      photoURL,
+      displayName: finalDisplayName,
+      photoURL: photoURL !== undefined ? photoURL : null,
       totalXP,
       level,
       badgesCount: authUser.badgesCount,
@@ -2813,7 +2873,7 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
         const xpDelta = Number(data.xpDelta || 0);
         const weekId = data.weekId;
         const seasonId = data.seasonId;
-        const displayName = data.displayName || null;
+        const displayName = sanitizeDisplayName(data.displayName);
         const photoURL = data.photoURL || null;
 
         if (!uid || !Number.isFinite(xpDelta) || xpDelta <= 0) continue;
@@ -2852,7 +2912,7 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
             totalXp: 0,
             weeklyXp: new Map(),
             seasonalXp: new Map(),
-            displayName: userData.displayName || userData.name || null,
+            displayName: sanitizeDisplayName(userData.displayName || userData.name),
             photoURL: userData.photoURL || null,
             eventCount: 0
           });
@@ -2899,9 +2959,13 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
           }
 
           const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
+          const existingName = existing && existing.displayName && String(existing.displayName).trim()
+            ? String(existing.displayName).trim()
+            : null;
+          const finalDisplayName = agg.displayName !== "PhysiX Scholar" ? agg.displayName : (existingName || agg.displayName);
           batch.set(globalRef, {
             userId: uid,
-            displayName: agg.displayName,
+            displayName: finalDisplayName,
             photoURL: agg.photoURL,
             totalXP: verifiedTotalXp,
             level,
@@ -2916,9 +2980,14 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
 
           for (const [wkId, wkXp] of agg.weeklyXp) {
             const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${wkId}_${uid}`);
+            const wExisting = existing ? (existing.weeklyXp || {}) : {};
+            const wPrevName = wExisting[wkId] && wExisting[wkId].displayName
+              ? String(wExisting[wkId].displayName).trim()
+              : null;
+            const wFinalName = agg.displayName !== "PhysiX Scholar" ? agg.displayName : (wPrevName || agg.displayName);
             batch.set(weeklyRef, {
               userId: uid,
-              displayName: agg.displayName,
+              displayName: wFinalName,
               photoURL: agg.photoURL,
               weeklyXP: wkXp,
               weekId: wkId,
@@ -2942,9 +3011,13 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
             batchOps++;
 
             const seasonEntryRef = seasonMetaRef.collection("entries").doc(uid);
+            const sPrevName = existing && existing.seasonalXP && existing.seasonalXP[seasonId] && existing.seasonalXP[seasonId].displayName
+              ? String(existing.seasonalXP[seasonId].displayName).trim()
+              : null;
+            const sFinalName = agg.displayName !== "PhysiX Scholar" ? agg.displayName : (sPrevName || agg.displayName);
             batch.set(seasonEntryRef, {
               userId: uid,
-              displayName: agg.displayName,
+              displayName: sFinalName,
               photoURL: agg.photoURL,
               seasonalXP: seasonXp,
               seasonId,

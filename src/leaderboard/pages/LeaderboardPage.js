@@ -65,6 +65,7 @@ export function createLeaderboardPageController({
     lastUpdatedTimestamp: null,
     isRealtimeConnected: false,
     isRealtimeConnecting: true,
+    realtimeError: null,
     activeRealtimeKey: null
   };
 
@@ -145,6 +146,7 @@ export function createLeaderboardPageController({
     state.activeRealtimeKey = subKey;
     state.isRealtimeConnected = false;
     state.isRealtimeConnecting = true;
+    state.realtimeError = null;
     updateConnectionStatus(false);
 
     const subscribedCategory = state.activeCategory;
@@ -161,6 +163,7 @@ export function createLeaderboardPageController({
         state.error = null;
         state.isRealtimeConnecting = false;
         state.isRealtimeConnected = true;
+        state.realtimeError = null;
         state.lastUpdatedTimestamp = Date.now();
         updateConnectionStatus(true);
         render();
@@ -172,17 +175,23 @@ export function createLeaderboardPageController({
           state.entries = entries;
           state.isRealtimeConnected = true;
           state.isRealtimeConnecting = false;
+          state.realtimeError = null;
           state.lastUpdatedTimestamp = Date.now();
           updateConnectionStatus(true);
           updatePodiumAndTable();
           render();
         }
       },
-      onError: () => {
+      onError: (err) => {
+        if (state.activeCategory !== subscribedCategory) return;
         state.isRealtimeConnected = false;
         state.isRealtimeConnecting = false;
-        state.activeRealtimeKey = null; // Allow re-subscription on next loadCategory call
+        const errType = err?.code || "unknown";
+        const errMsg = err?.message || "Connection error";
+        state.realtimeError = { type: errType, message: errMsg };
+        // Keep activeRealtimeKey so the page can retry on user action
         updateConnectionStatus(false);
+        render();
       }
     });
     state.realtimeUnsubscribes.push(catUnsub);
@@ -269,9 +278,30 @@ export function createLeaderboardPageController({
     if (connected !== undefined) state.isRealtimeConnected = connected;
     const el = containerEl?.querySelector(".lb-connection-status");
     if (el) {
-      el.className = `lb-connection-status ${state.isRealtimeConnected ? "connected" : state.isRealtimeConnecting ? "connecting" : "disconnected"}`;
+      let statusClass, statusText;
+      if (state.isRealtimeConnected) {
+        statusClass = "connected";
+        statusText = "Connected";
+      } else if (state.isRealtimeConnecting) {
+        statusClass = "connecting";
+        statusText = "Connecting...";
+      } else if (state.realtimeError) {
+        statusClass = "error";
+        const typeLabels = {
+          permission: "Permission denied",
+          authentication: "Authentication required",
+          index: "Database index missing",
+          network: "Network error",
+          unknown: "Connection error"
+        };
+        statusText = typeLabels[state.realtimeError.type] || state.realtimeError.message || "Error";
+      } else {
+        statusClass = "disconnected";
+        statusText = "Disconnected";
+      }
+      el.className = `lb-connection-status ${statusClass}`;
       const textEl = el.querySelector(".lb-connection-text");
-      if (textEl) textEl.textContent = state.isRealtimeConnected ? "Connected" : state.isRealtimeConnecting ? "Connecting..." : "Reconnecting...";
+      if (textEl) textEl.textContent = statusText;
     }
   }
 
