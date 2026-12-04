@@ -63,7 +63,8 @@ export function createLeaderboardPageController({
     weeklyClaimResult: null,
     checkedWeeklyClaimUid: null,
     lastUpdatedTimestamp: null,
-    isRealtimeConnected: true,
+    isRealtimeConnected: false,
+    isRealtimeConnecting: true,
     activeRealtimeKey: null
   };
 
@@ -142,6 +143,9 @@ export function createLeaderboardPageController({
 
     clearRealtimeSubscriptions();
     state.activeRealtimeKey = subKey;
+    state.isRealtimeConnected = false;
+    state.isRealtimeConnecting = true;
+    updateConnectionStatus(false);
 
     const subscribedCategory = state.activeCategory;
     const currentPeriodId = getCurrentDailyPeriodId();
@@ -151,27 +155,33 @@ export function createLeaderboardPageController({
       weekId: weekWin.weekId
     }, {
       onInitial: (entries) => {
-        if (state.activeCategory === subscribedCategory && Array.isArray(entries) && entries.length > 0) {
-          state.entries = entries;
-          state.isLoading = false;
-          state.error = null;
-          state.isRealtimeConnected = true;
-          state.lastUpdatedTimestamp = Date.now();
-          render();
-        }
+        if (state.activeCategory !== subscribedCategory) return;
+        state.entries = entries;
+        state.isLoading = false;
+        state.error = null;
+        state.isRealtimeConnecting = false;
+        state.isRealtimeConnected = true;
+        state.lastUpdatedTimestamp = Date.now();
+        updateConnectionStatus(true);
+        render();
       },
       onUpdate: (entries) => {
-        if (state.activeCategory === subscribedCategory && Array.isArray(entries)) {
+        if (state.activeCategory !== subscribedCategory) return;
+        if (Array.isArray(entries)) {
           if (entries.length === 0 && state.entries.length > 0) return;
           state.entries = entries;
           state.isRealtimeConnected = true;
-          updateLastUpdated(Date.now());
+          state.isRealtimeConnecting = false;
+          state.lastUpdatedTimestamp = Date.now();
+          updateConnectionStatus(true);
           updatePodiumAndTable();
+          render();
         }
       },
       onError: () => {
         state.isRealtimeConnected = false;
-        updateConnectionStatus();
+        state.isRealtimeConnecting = false;
+        updateConnectionStatus(false);
       }
     });
     state.realtimeUnsubscribes.push(catUnsub);
@@ -258,9 +268,9 @@ export function createLeaderboardPageController({
     if (connected !== undefined) state.isRealtimeConnected = connected;
     const el = containerEl?.querySelector(".lb-connection-status");
     if (el) {
-      el.className = `lb-connection-status ${state.isRealtimeConnected ? "connected" : "disconnected"}`;
+      el.className = `lb-connection-status ${state.isRealtimeConnected ? "connected" : state.isRealtimeConnecting ? "connecting" : "disconnected"}`;
       const textEl = el.querySelector(".lb-connection-text");
-      if (textEl) textEl.textContent = state.isRealtimeConnected ? "Connected" : "Reconnecting...";
+      if (textEl) textEl.textContent = state.isRealtimeConnected ? "Connected" : state.isRealtimeConnecting ? "Connecting..." : "Reconnecting...";
     }
   }
 
@@ -377,7 +387,9 @@ export function createLeaderboardPageController({
       ? renderLastUpdated(state.lastUpdatedTimestamp, { showLive: true, label: "Rankings updated" })
       : renderLastUpdated(null, { showLive: true, label: "Rankings updated" });
 
-    const connectionStatusHtml = renderConnectionStatus(state.isRealtimeConnected);
+    const connectionStatusHtml = renderConnectionStatus(state.isRealtimeConnected, {
+      isConnecting: state.isRealtimeConnecting
+    });
 
     containerEl.innerHTML = `
       ${renderLeaderboardTabs(state.activeCategory, { isLoading: state.isLoading })}

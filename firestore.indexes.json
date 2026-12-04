@@ -66,27 +66,6 @@
       ]
     },
     {
-      "collectionGroup": "leaderboard_daily_stats",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "periodId", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "leaderboard_daily_champions",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "periodId", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "leaderboard_daily_climbers",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "periodId", "order": "ASCENDING" }
-      ]
-    },
-    {
       "collectionGroup": "leaderboard_history",
       "queryScope": "COLLECTION",
       "fields": [

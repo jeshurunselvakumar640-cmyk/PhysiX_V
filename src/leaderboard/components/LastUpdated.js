@@ -46,12 +46,14 @@ export function renderLastUpdated(timestamp, { showLive = true, label = "Last up
   `;
 }
 
-export function renderConnectionStatus(isConnected, { showDetails = false } = {}) {
+export function renderConnectionStatus(isConnected, { showDetails = false, isConnecting = false } = {}) {
+  const statusClass = isConnected ? "connected" : isConnecting ? "connecting" : "disconnected";
+  const statusText = isConnected ? "Connected" : isConnecting ? "Connecting..." : "Reconnecting...";
   return `
-    <div class="lb-connection-status ${isConnected ? "connected" : "disconnected"}" aria-live="polite">
+    <div class="lb-connection-status ${statusClass}" aria-live="polite">
       <span class="lb-connection-indicator" aria-hidden="true"></span>
-      <span class="lb-connection-text">${isConnected ? "Connected" : "Reconnecting..."}</span>
-      ${showDetails && !isConnected ? `<span class="lb-connection-retry">Retrying...</span>` : ""}
+      <span class="lb-connection-text">${statusText}</span>
+      ${showDetails && !isConnected ? `<span class="lb-connection-retry">${isConnecting ? "Establishing connection..." : "Retrying..."}</span>` : ""}
     </div>
   `;
 }

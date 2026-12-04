@@ -114,7 +114,11 @@ export function subscribeToLeaderboardCategory(category, options = {}, callbacks
         onUpdate(entries, category);
       }
     }, (err) => {
-      console.error(`[Real-time Leaderboard] Error in ${category}:`, err);
+      console.error(`[Real-time Leaderboard] Error in ${category}:`, {
+        code: err?.code || "unknown",
+        message: err?.message || "Unknown error",
+        category
+      });
       if (onError) onError(err);
     });
 
@@ -170,7 +174,11 @@ export function subscribeToDailySnapshot(periodId = null, callbacks = {}) {
         }
       },
       (err) => {
-        console.error("[Real-time Daily Snapshot] Error:", err);
+        console.error("[Real-time Daily Snapshot] Error:", {
+          code: err?.code || "unknown",
+          message: err?.message || "Unknown error",
+          target: "daily_snapshot"
+        });
         if (onError) onError(err);
       }
     );
@@ -223,7 +231,11 @@ export function subscribeToDailyChampion(periodId = null, callbacks = {}) {
         }
       },
       (err) => {
-        console.error("[Real-time Daily Champion] Error:", err);
+        console.error("[Real-time Daily Champion] Error:", {
+          code: err?.code || "unknown",
+          message: err?.message || "Unknown error",
+          target: "daily_champion"
+        });
         if (onError) onError(err);
       }
     );
@@ -276,7 +288,11 @@ export function subscribeToBiggestClimber(periodId = null, callbacks = {}) {
         }
       },
       (err) => {
-        console.error("[Real-time Biggest Climber] Error:", err);
+        console.error("[Real-time Biggest Climber] Error:", {
+          code: err?.code || "unknown",
+          message: err?.message || "Unknown error",
+          target: "biggest_climber"
+        });
         if (onError) onError(err);
       }
     );
@@ -353,7 +369,12 @@ export function subscribeToUserRank(category, uid, options = {}, callbacks = {})
         }
       },
       (err) => {
-        console.error(`[Real-time User Rank] Error for ${category}/${uid}:`, err);
+        console.error(`[Real-time User Rank] Error for ${category}/${uid}:`, {
+          code: err?.code || "unknown",
+          message: err?.message || "Unknown error",
+          category,
+          userId: uid
+        });
         if (onError) onError(err);
       }
     );
