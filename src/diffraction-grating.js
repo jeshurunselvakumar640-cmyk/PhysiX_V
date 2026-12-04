@@ -1515,7 +1515,7 @@ export function createDiffractionGratingExperiment(callbacks = {}) {
     if (typeof onChallengeCompleted === "function") {
       onChallengeCompleted(challengeData);
     } else if (typeof onXpAwarded === "function") {
-      onXpAwarded(challengeData.xp, challengeData.title);
+      onXpAwarded(challengeData.xp, challengeData.title, undefined, challengeData.challengeId);
       if (typeof showToast === "function") {
         showToast(`Challenge Completed: ${challengeData.title} (+${challengeData.xp} XP)`);
       }

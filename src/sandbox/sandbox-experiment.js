@@ -1757,7 +1757,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
           title: "Physics Sandbox: High-Impulse Ballistic Kick"
         });
       } else {
-        if (onXpAwarded) onXpAwarded(state.challenges.kick.xp, "Physics Sandbox: High-Impulse Ballistic Kick");
+          if (onXpAwarded) onXpAwarded(state.challenges.kick.xp, "Physics Sandbox: High-Impulse Ballistic Kick", undefined, "sandbox.kick");
         if (unlockBadge) unlockBadge("badge-sb-kick", "Momentum Master (High-Impulse Kick)");
         if (showToast) showToast(`Challenge Accomplished: Ballistic Kick (KE ≥ 100 J) +${state.challenges.kick.xp} XP!`);
       }
@@ -1787,7 +1787,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
             title: "Physics Sandbox: Newton's Dynamic Thrust"
           });
         } else {
-          if (onXpAwarded) onXpAwarded(state.challenges.thrust.xp, "Physics Sandbox: Newton's Dynamic Thrust");
+          if (onXpAwarded) onXpAwarded(state.challenges.thrust.xp, "Physics Sandbox: Newton's Dynamic Thrust", undefined, "sandbox.thrust");
           if (unlockBadge) unlockBadge("badge-sb-thrust", "Newtonian Dynamicist (Thrust Acceleration)");
           if (showToast) showToast(`Challenge Accomplished: Newton's Thrust (|v| ≥ 12 m/s) +${state.challenges.thrust.xp} XP!`);
         }
@@ -1809,7 +1809,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
             title: "Physics Sandbox: High-Impulse Ballistic Kick"
           });
         } else {
-          if (onXpAwarded) onXpAwarded(state.challenges.kick.xp, "Physics Sandbox: High-Impulse Ballistic Kick");
+        if (onXpAwarded) onXpAwarded(state.challenges.kick.xp, "Physics Sandbox: High-Impulse Ballistic Kick", undefined, "sandbox.kick");
           if (unlockBadge) unlockBadge("badge-sb-kick", "Momentum Master (High-Impulse Kick)");
           if (showToast) showToast(`Challenge Accomplished: Ballistic Kick (KE ≥ 100 J) +${state.challenges.kick.xp} XP!`);
         }
@@ -1834,7 +1834,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
               title: "Physics Sandbox: Zero-G Inertial Cruise"
             });
           } else {
-            if (onXpAwarded) onXpAwarded(state.challenges.zerog.xp, "Physics Sandbox: Zero-G Inertial Cruise");
+            if (onXpAwarded) onXpAwarded(state.challenges.zerog.xp, "Physics Sandbox: Zero-G Inertial Cruise", undefined, "sandbox.zerog");
             if (unlockBadge) unlockBadge("badge-sb-zerog", "Gravity Defier (Zero-G Drift)");
             if (showToast) showToast(`Challenge Accomplished: Zero-G Inertial Cruise (3s drift) +${state.challenges.zerog.xp} XP!`);
           }

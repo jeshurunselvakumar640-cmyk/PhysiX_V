@@ -1576,8 +1576,7 @@ export function createLaserDivergenceExperiment(callbacks = {}) {
         }
         if (onChallengeCompleted) {
           onChallengeCompleted({ challengeId: "laser-divergence.singleStep", xp: 100, name: "Two-Point Divergence Verification" });
-        }
-        if (onXpAwarded) onXpAwarded(100, "Verified Two-Point Laser Beam Divergence!");
+        } else if (onXpAwarded) onXpAwarded(100, "Verified Two-Point Laser Beam Divergence!", undefined, "laser-divergence.singleStep");
         if (showToast) showToast("Challenge Complete: Two-Point Divergence Verification (+100 XP)!");
       }
     }
@@ -1598,8 +1597,7 @@ export function createLaserDivergenceExperiment(callbacks = {}) {
         }
         if (onChallengeCompleted) {
           onChallengeCompleted({ challengeId: "laser-divergence.multiSweep", xp: 125, name: "Optical Bench Distance Sweep" });
-        }
-        if (onXpAwarded) onXpAwarded(125, "Mastered 4-Point Optical Bench Distance Sweep!");
+        } else if (onXpAwarded) onXpAwarded(125, "Mastered 4-Point Optical Bench Distance Sweep!", undefined, "laser-divergence.multiSweep");
         if (showToast) showToast("Challenge Complete: Optical Bench Distance Sweep (+125 XP)!");
       }
     }
@@ -1620,8 +1618,7 @@ export function createLaserDivergenceExperiment(callbacks = {}) {
         }
         if (onChallengeCompleted) {
           onChallengeCompleted({ challengeId: "laser-divergence.wavelengthLaw", xp: 150, name: "Spectral Divergence Relationship" });
-        }
-        if (onXpAwarded) onXpAwarded(150, "Verified Divergence Wavelength Law θ ∝ λ!");
+        } else if (onXpAwarded) onXpAwarded(150, "Verified Divergence Wavelength Law θ ∝ λ!", undefined, "laser-divergence.wavelengthLaw");
         if (showToast) showToast("Challenge Complete: Spectral Divergence Relationship (+150 XP)!");
       }
     }

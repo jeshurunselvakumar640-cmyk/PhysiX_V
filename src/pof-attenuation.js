@@ -1278,7 +1278,7 @@ export function createPofAttenuationExperiment(callbacks = {}) {
     if (typeof onChallengeCompleted === "function") {
       onChallengeCompleted({ challengeId: `pof-attenuation.${key}`, xp: ch.xp, title: ch.title });
     } else if (typeof onXpAwarded === "function") {
-      onXpAwarded(ch.xp, ch.title);
+      onXpAwarded(ch.xp, ch.title, undefined, `pof-attenuation.${key}`);
     }
   }
 

@@ -1690,7 +1690,7 @@ export function createDiodeExperiment(callbacks = {}) {
     if (typeof onChallengeCompleted === "function") {
       onChallengeCompleted(payload);
     } else if (typeof onXpAwarded === "function") {
-      onXpAwarded(ch.xp, ch.title);
+      onXpAwarded(ch.xp, ch.title, undefined, `diode.${key}`);
       if (typeof showToast === "function") {
         showToast(`Challenge Completed: ${ch.title} (+${ch.xp} XP)`);
       }

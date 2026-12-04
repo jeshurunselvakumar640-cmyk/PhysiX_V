@@ -1582,7 +1582,7 @@ export function createPlancksConstantLedExperiment(callbacks = {}) {
     if (typeof onChallengeCompleted === "function") {
       onChallengeCompleted(data);
     } else if (typeof onXpAwarded === "function") {
-      onXpAwarded(data.xp, data.title);
+      onXpAwarded(data.xp, data.title, undefined, data.challengeId);
       if (typeof showToast === "function") showToast(`Challenge Completed: ${data.title} (+${data.xp} XP)`);
     }
   }

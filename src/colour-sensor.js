@@ -1499,7 +1499,7 @@ export function createColourSensorExperiment(callbacks = {}) {
             title: "Colour Sensor: Primary Triplet Calibration Complete"
           });
         } else {
-          if (onXpAwarded) onXpAwarded(100, "Colour Sensor: Primary Triplet Calibration Complete");
+          if (onXpAwarded) onXpAwarded(100, "Colour Sensor: Primary Triplet Calibration Complete", undefined, "colour-sensor.primaryCalib");
           if (unlockBadge) unlockBadge("badge-cs-tristimulus", "Tristimulus Virtuoso (Primary RGB Calibration)");
         }
         updateChallengeCounters();
@@ -1531,7 +1531,7 @@ export function createColourSensorExperiment(callbacks = {}) {
           title: "Colour Sensor: Mystery Pigment Identified"
         });
       } else {
-        if (onXpAwarded) onXpAwarded(125, "Colour Sensor: Mystery Pigment Identified");
+        if (onXpAwarded) onXpAwarded(125, "Colour Sensor: Mystery Pigment Identified", undefined, "colour-sensor.mysteryDetective");
         if (unlockBadge) unlockBadge("badge-cs-mystery-detective", "Spectroscopic Detective (Mystery Compound Unmasked)");
       }
       updateChallengeCounters();
@@ -1565,7 +1565,7 @@ export function createColourSensorExperiment(callbacks = {}) {
           title: "Colour Sensor: Inverse-Square Distance Sweep Verified"
         });
       } else {
-        if (onXpAwarded) onXpAwarded(150, "Colour Sensor: Inverse-Square Distance Sweep Verified");
+        if (onXpAwarded) onXpAwarded(150, "Colour Sensor: Inverse-Square Distance Sweep Verified", undefined, "colour-sensor.distanceSweep");
         if (unlockBadge) unlockBadge("badge-cs-inverse-sweep", "Optoelectronic Photometrist (Distance Attenuation Sweep)");
       }
       updateChallengeCounters();

@@ -2736,6 +2736,11 @@ function addStudentXp(amount, reason, { experimentId, challengeId } = {}) {
   const numAmount = Math.max(0, Number(amount) || 0);
   if (numAmount <= 0) return;
 
+  // Idempotency: if this challenge was already completed via the authoritative pathway, skip duplicate award
+  if (challengeId && activeAuthoritativeCompletedChallenges.includes(challengeId)) {
+    return;
+  }
+
   if (user && isUserAuthenticated()) {
     if (!canPerformCloudOperation()) {
       // In offline mode: ONLY in-memory visual update for this session!
@@ -2754,28 +2759,34 @@ function addStudentXp(amount, reason, { experimentId, challengeId } = {}) {
     setAuthoritativeUserXp(user.uid, optimisticXp);
 
     // 2. Persist atomically to Firestore users/{uid}.totalXP via increment()
+    // 3. Sync verified XP event to leaderboard engine ONLY after profile award succeeds (consistency)
     awardUserXpInFirestore(user.uid, numAmount, reason).then(res => {
       if (res && typeof res.totalXP === "number") {
         setAuthoritativeUserXp(user.uid, res.totalXP);
         loadUserProfile();
+
+        // Sync leaderboard event after profile award succeeds
+        const eventId = challengeId ? `ch_${challengeId}` : (experimentId ? `exp_${experimentId}` : null);
+        const eventType = challengeId ? "challenge" : (experimentId ? "experiment" : null);
+        if (eventId && eventType) {
+          syncLeaderboardXpEvent({
+            eventId,
+            eventType,
+            ...(challengeId ? { challengeId } : {}),
+            ...(experimentId ? { experimentId } : {}),
+            xpDelta: numAmount,
+            reason
+          }).catch(() => { });
+
+          // Mark challenge as completed in-memory so subsequent calls skip
+          if (challengeId) {
+            activeAuthoritativeCompletedChallenges = Array.from(new Set([...activeAuthoritativeCompletedChallenges, challengeId]));
+          }
+        }
       }
     }).catch(err => {
       console.error("[Firestore] Failed to award XP in cloud:", err);
     });
-
-    // 3. Sync verified XP event to leaderboard engine (server-authoritative, idempotent)
-    const normalizedType = challengeId ? "challenge" : (experimentId ? "experiment" : "experiment");
-    const eventId = challengeId ? `ch_${challengeId}` : (experimentId ? `exp_${experimentId}` : null);
-    if (eventId) {
-      syncLeaderboardXpEvent({
-        eventId,
-        eventType: normalizedType,
-        ...(challengeId ? { challengeId } : {}),
-        ...(experimentId ? { experimentId } : {}),
-        xpDelta: numAmount,
-        reason
-      }).catch(() => { });
-    }
   } else {
     if (!canPerformCloudOperation()) {
       showChallengeGraffiti(reason || "Laboratory Challenge Completed", numAmount);
@@ -6107,7 +6118,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!diffractionExperimentInstance) {
       diffractionExperimentInstance = createDiffractionGratingExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "diffraction", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6135,7 +6146,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!physicsSandboxExperimentInstance) {
       physicsSandboxExperimentInstance = createPhysicsSandboxExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "sandbox", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6194,7 +6205,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!colourSensorExperimentInstance) {
       colourSensorExperimentInstance = createColourSensorExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "colour-sensor", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6250,7 +6261,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!diodeExperimentInstance) {
       diodeExperimentInstance = createDiodeExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "diode", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6278,7 +6289,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!pofExperimentInstance) {
       pofExperimentInstance = createPofAttenuationExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "pof-attenuation", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6307,7 +6318,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!plancksConstantExperimentInstance) {
       plancksConstantExperimentInstance = createPlancksConstantLedExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "planck", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6337,7 +6348,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!laserExperimentInstance) {
       laserExperimentInstance = createLaserDivergenceExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "laser-divergence", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
