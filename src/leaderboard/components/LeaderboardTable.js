@@ -2,9 +2,8 @@
  * LeaderboardTable Component — Ranking Table with Skeleton, Empty, Error & Pagination States
  */
 
-import { extractCategoryDisplayScore } from "../utils/leaderboardCalculations.js";
 import { renderLeaderboardUserCell } from "./LeaderboardUserCard.js";
-import { escapeHtml, renderRankMovement } from "./RankMovement.js";
+import { escapeHtml } from "./RankMovement.js";
 
 export function renderLeaderboardSkeleton() {
   const rows = Array.from({ length: 6 }, () => `
@@ -84,7 +83,7 @@ export function renderLeaderboardTable({
     return "";
   }
 
-  const scoreHeading = categoryMeta?.scoreLabel || "Score";
+  const scoreHeading = categoryMeta?.scoreLabel || "Total XP";
 
   return `
     <div class="lb-table-card">
@@ -102,12 +101,11 @@ export function renderLeaderboardTable({
           <tbody>
             ${rows.map((entry) => {
               const isMe = Boolean(currentUid && entry.userId === currentUid);
-              const score = extractCategoryDisplayScore(entry, category);
+              const totalXP = Number(entry.totalXP || 0);
               return `
                 <tr class="lb-table-row ${isMe ? "is-current-user" : ""}">
                   <td class="lb-col-rank">
                     <span class="lb-rank-num">#${entry.rank}</span>
-                    ${renderRankMovement(entry.movement, { compact: true })}
                   </td>
                   <td class="lb-col-student">
                     ${renderLeaderboardUserCell(entry, { isCurrentUser: isMe, category })}
@@ -117,8 +115,7 @@ export function renderLeaderboardTable({
                   </td>
                   <td class="lb-col-score">
                     <div class="lb-score-wrap">
-                      <strong>${escapeHtml(score.primary)} ${escapeHtml(score.unit)}</strong>
-                      ${score.secondary ? `<span class="lb-score-sub">${escapeHtml(score.secondary)}</span>` : ""}
+                      <strong>${totalXP.toLocaleString("en-IN")} XP</strong>
                     </div>
                   </td>
                   <td class="lb-col-badges">

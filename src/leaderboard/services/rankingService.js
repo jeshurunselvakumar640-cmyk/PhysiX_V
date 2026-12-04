@@ -1,33 +1,33 @@
 /**
- * PhysiX Leaderboard Engine — Ranking Coordinator Service
+ * PhysiX Leaderboard Engine — Ranking Coordinator Service (Global Only)
  *
- * Combines paginated category data, current authenticated user's global + category ranks,
- * rank movement deltas, and next-rival overtake gaps into a unified view model.
+ * Combines paginated global leaderboard data, current authenticated user's
+ * global rank, into a unified view model for the single All-Time leaderboard.
  */
 
 import { fetchLeaderboardCategory, fetchUserRank } from "./leaderboardService.js";
 import { getCategoryMeta } from "../utils/leaderboardConstants.js";
 import { splitPodiumAndTable } from "../utils/leaderboardCalculations.js";
 
-export async function loadLeaderboardViewModel(category = "global", options = {}) {
-  const data = await fetchLeaderboardCategory(category, options);
-  const categoryMeta = getCategoryMeta(category);
+export async function loadLeaderboardViewModel(options = {}) {
+  const data = await fetchLeaderboardCategory("global", options);
+  const categoryMeta = getCategoryMeta("global");
   const entries = Array.isArray(data?.entries) ? data.entries : [];
   const { podium, tableRows } = splitPodiumAndTable(entries);
 
+  const uid = options.uid || null;
   let globalUserRanking = null;
-  if (options.uid && options.uid !== "guest") {
-    if (category === "global" && data.myRanking) {
-      globalUserRanking = data.myRanking;
-    } else {
+  if (uid && uid !== "guest") {
+    globalUserRanking = data.myRanking || null;
+    if (!globalUserRanking) {
       try {
-        globalUserRanking = await fetchUserRank("global", options.uid);
+        globalUserRanking = await fetchUserRank("global", uid);
       } catch (_) {}
     }
   }
 
   return {
-    category,
+    category: "global",
     categoryMeta,
     podium,
     tableRows,

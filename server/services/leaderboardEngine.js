@@ -26,7 +26,7 @@ export const LEADERBOARD_COLLECTIONS = {
   VERIFIED_COMPLETIONS: "leaderboard_verified_completions"
 };
 
-export const VALID_CATEGORIES = ["global", "weekly", "experiments", "quiz"];
+export const VALID_CATEGORIES = ["global"];
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 50;
 
@@ -1010,32 +1010,7 @@ async function readAuthoritativeUserSnapshot(db, uid) {
  * Deterministic comparators matching Firestore composite indexes.
  */
 export function compareEntries(category, a, b) {
-  if (category === "weekly") {
-    const diff = (Number(b.weeklyXP) || 0) - (Number(a.weeklyXP) || 0);
-    if (diff !== 0) return diff;
-    const tDiff = (Number(a.xpReachedAt) || 0) - (Number(b.xpReachedAt) || 0);
-    if (tDiff !== 0) return tDiff;
-    return String(a.userId || "").localeCompare(String(b.userId || ""));
-  }
-  if (category === "experiments") {
-    const diff = (Number(b.experimentsCompleted) || 0) - (Number(a.experimentsCompleted) || 0);
-    if (diff !== 0) return diff;
-    const xpDiff = (Number(b.totalXP) || 0) - (Number(a.totalXP) || 0);
-    if (xpDiff !== 0) return xpDiff;
-    const tDiff = (Number(a.completedAt) || 0) - (Number(b.completedAt) || 0);
-    if (tDiff !== 0) return tDiff;
-    return String(a.userId || "").localeCompare(String(b.userId || ""));
-  }
-  if (category === "quiz") {
-    const diff = (Number(b.quizPoints) || 0) - (Number(a.quizPoints) || 0);
-    if (diff !== 0) return diff;
-    const avgDiff = (Number(b.avgScore) || 0) - (Number(a.avgScore) || 0);
-    if (avgDiff !== 0) return avgDiff;
-    const tDiff = toEpochMs(a.updatedAt, 0) - toEpochMs(b.updatedAt, 0);
-    if (tDiff !== 0) return tDiff;
-    return String(a.userId || "").localeCompare(String(b.userId || ""));
-  }
-  // Default: global
+  // Global: sort by totalXP descending, then by xpReachedAt ascending, then by userId ascending
   const diff = (Number(b.totalXP) || 0) - (Number(a.totalXP) || 0);
   if (diff !== 0) return diff;
   const tDiff = (Number(a.xpReachedAt) || 0) - (Number(b.xpReachedAt) || 0);
@@ -1070,28 +1045,13 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
   const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
 
   const globalEntry = await db.runTransaction(async (tx) => {
-    // ── Phase 1: READS (all reads before any writes) ──
+    // ── Phase 1: READS ──
     const gSnap = await tx.get(globalRef);
     const prev = gSnap.exists ? (gSnap.data() || {}) : {};
     const prevXp = Number(prev.totalXP || 0);
     const targetXp = prevXp;
-    const xpIncreased = !gSnap.exists || targetXp > prevXp;
 
-    const existingQuizSnap = await tx.get(db.collection(LEADERBOARD_COLLECTIONS.QUIZ).doc(uid));
-    const existingQuizPoints = existingQuizSnap.exists
-      ? Math.max(0, Number(existingQuizSnap.data()?.quizPoints || 0))
-      : authUser.quizPoints;
-
-    const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${weekInfo.weekId}_${uid}`);
-    const wSnap = await tx.get(weeklyRef);
-    const wPrev = wSnap.exists ? (wSnap.data() || {}) : {};
-
-    const expRef = db.collection(LEADERBOARD_COLLECTIONS.EXPERIMENTS).doc(uid);
-    const eSnap = await tx.get(expRef);
-    const ePrev = eSnap.exists ? (eSnap.data() || {}) : {};
-
-    // ── Phase 2: WRITES (after all reads) ──
-    // Preserve existing valid display name; do not overwrite with empty/undefined.
+    // ── Phase 2: WRITES ──
     const existingGlobalDisplayName = prev.displayName && String(prev.displayName).trim()
       ? String(prev.displayName).trim()
       : null;
@@ -1105,62 +1065,13 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
       level: calculateLevelFromXp(targetXp),
       badgesCount: Math.max(Number(prev.badgesCount || 0), authUser.badgesCount),
       experimentsCompleted: Math.max(Number(prev.experimentsCompleted || 0), authUser.experimentsCompleted),
-      quizPoints: Math.max(Number(prev.quizPoints || 0), existingQuizPoints),
-      xpReachedAt: xpIncreased ? nowMs : Number(prev.xpReachedAt || nowMs),
+      quizPoints: Math.max(Number(prev.quizPoints || 0), authUser.quizPoints),
+      xpReachedAt: Number(prev.xpReachedAt || nowMs),
       updatedAt: FieldValue.serverTimestamp(),
       updatedAtMs: nowMs
     };
 
     tx.set(globalRef, nextGlobal, { merge: true });
-
-    // Propagate updated displayName/photoURL to weekly doc if it exists
-    if (wSnap.exists) {
-      const wExistingName = wPrev.displayName && String(wPrev.displayName).trim()
-        ? String(wPrev.displayName).trim()
-        : null;
-      tx.set(weeklyRef, {
-        displayName: finalDisplayName || wExistingName || undefined,
-        photoURL: photoURL !== undefined ? photoURL : (wPrev.photoURL || null),
-        level: nextGlobal.level,
-        badgesCount: nextGlobal.badgesCount
-      }, { merge: true });
-    }
-
-    // Propagate to experiments doc
-    if (eSnap.exists) {
-      const eExistingName = ePrev.displayName && String(ePrev.displayName).trim()
-        ? String(ePrev.displayName).trim()
-        : null;
-      tx.set(expRef, {
-        displayName: finalDisplayName || eExistingName || undefined,
-        photoURL: photoURL !== undefined ? photoURL : (ePrev.photoURL || null),
-        level: nextGlobal.level,
-        totalXP: targetXp,
-        badgesCount: nextGlobal.badgesCount
-      }, { merge: true });
-    } else if (authUser.experimentsCompleted > 0) {
-      tx.set(expRef, {
-        userId: uid,
-        displayName: finalDisplayName,
-        photoURL: photoURL !== undefined ? photoURL : null,
-        experimentsCompleted: authUser.experimentsCompleted,
-        completedExperimentIds: authUser.completedExperimentIds,
-        level: nextGlobal.level,
-        totalXP: targetXp,
-        badgesCount: nextGlobal.badgesCount,
-        completedAt: nowMs,
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedAtMs: nowMs
-      }, { merge: true });
-    }
-
-    if (existingQuizSnap.exists) {
-      tx.set(db.collection(LEADERBOARD_COLLECTIONS.QUIZ).doc(uid), {
-        displayName: finalDisplayName,
-        photoURL: photoURL !== undefined ? photoURL : null,
-        level: nextGlobal.level
-      }, { merge: true });
-    }
 
     return nextGlobal;
   });
@@ -1168,7 +1079,7 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
   return {
     synced: true,
     globalEntry,
-    weekId: weekInfo.weekId
+    weekId: null
   };
 }
 
@@ -1301,9 +1212,6 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
   const userRef = db.collection("users").doc(uid);
   const eventRef = db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).doc(ledgerDocId);
   const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
-  const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${weekInfo.weekId}_${uid}`);
-  const seasonMetaRef = db.collection(LEADERBOARD_COLLECTIONS.SEASONS).doc(weekInfo.seasonId);
-  const seasonEntryRef = seasonMetaRef.collection("entries").doc(uid);
 
   const txResult = await db.runTransaction(async (tx) => {
     const userSnap = await tx.get(userRef);
@@ -1350,20 +1258,16 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
 
     const evSnap = await tx.get(eventRef);
     if (evSnap.exists) {
-      const wExisting = await tx.get(weeklyRef);
       const gExisting = await tx.get(globalRef);
       return {
         duplicate: true,
         eventId,
         weekId: weekInfo.weekId,
-        weeklyXP: wExisting.exists ? Number(wExisting.data()?.weeklyXP || 0) : 0,
         totalXP: gExisting.exists ? Number(gExisting.data()?.totalXP || 0) : 0
       };
     }
 
     const gSnap = await tx.get(globalRef);
-    const wSnap = await tx.get(weeklyRef);
-    const sSnap = await tx.get(seasonEntryRef);
 
     const prevGlobal = gSnap.exists ? (gSnap.data() || {}) : {};
     const prevGlobalXp = Number(prevGlobal.totalXP || 0);
@@ -1382,12 +1286,6 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
       ? String(prevGlobal.displayName).trim()
       : null;
     const finalDisplayName = computedDisplayName || existingGlobalName || undefined;
-
-    const prevWeeklyXp = wSnap.exists ? Number(wSnap.data()?.weeklyXP || 0) : 0;
-    const nextWeeklyXp = prevWeeklyXp + xpDelta;
-
-    const prevSeasonXp = sSnap.exists ? Number(sSnap.data()?.seasonalXP || 0) : 0;
-    const nextSeasonXp = prevSeasonXp + xpDelta;
 
     // Atomically increment users/{uid}.totalXP within the SAME transaction
     const prevUserXp = Number(uData.totalXP || 0);
@@ -1425,44 +1323,11 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
       updatedAtMs: nowMs
     }, { merge: true });
 
-    tx.set(weeklyRef, {
-      userId: uid,
-      displayName: finalDisplayName,
-      photoURL: photoURL !== undefined ? photoURL : null,
-      weeklyXP: nextWeeklyXp,
-      weekId: weekInfo.weekId,
-      level,
-      badgesCount: authUser.badgesCount,
-      xpReachedAt: nowMs,
-      updatedAt: FieldValue.serverTimestamp(),
-      updatedAtMs: nowMs
-    }, { merge: true });
-
-    tx.set(seasonMetaRef, {
-      seasonId: weekInfo.seasonId,
-      status: "active",
-      timezone: weekInfo.timezone,
-      updatedAt: FieldValue.serverTimestamp()
-    }, { merge: true });
-
-    tx.set(seasonEntryRef, {
-      userId: uid,
-      displayName: finalDisplayName,
-      photoURL: photoURL !== undefined ? photoURL : null,
-      seasonalXP: nextSeasonXp,
-      seasonId: weekInfo.seasonId,
-      level,
-      xpReachedAt: nowMs,
-      updatedAt: FieldValue.serverTimestamp()
-    }, { merge: true });
-
     return {
       duplicate: false,
       eventId,
       xpDelta,
       weekId: weekInfo.weekId,
-      seasonId: weekInfo.seasonId,
-      weeklyXP: nextWeeklyXp,
       totalXP: authoritativeTotalXp,
       level
     };
@@ -1540,7 +1405,6 @@ export async function syncExperimentCompletion(uid, payload = {}, dbOverride = n
       updatedAtMs: nowMs
     };
 
-    tx.set(expRef, nextExpDoc, { merge: true });
     tx.set(globalRef, {
       userId: uid,
       displayName: finalDisplayName,
@@ -1627,26 +1491,22 @@ export async function syncQuizSubmission(uid, payload = {}, dbOverride = null, n
   const weekInfo = getKolkataWeekInfo(nowMs);
 
   const ledgerRef = db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).doc(`${uid}_quiz_${submissionKey}`);
-  const quizLbRef = db.collection(LEADERBOARD_COLLECTIONS.QUIZ).doc(uid);
   const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
-  const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${weekInfo.weekId}_${uid}`);
 
   const result = await db.runTransaction(async (tx) => {
     const ledgerSnap = await tx.get(ledgerRef);
-    const qSnap = await tx.get(quizLbRef);
     if (ledgerSnap.exists) {
       return {
         duplicate: true,
-        entry: qSnap.exists ? qSnap.data() : null
+        entry: null
       };
     }
 
     const gSnap = await tx.get(globalRef);
-    const wSnap = await tx.get(weeklyRef);
-    const prevQ = qSnap.exists ? (qSnap.data() || {}) : {};
-    const prevCount = Number(prevQ.quizzesCompleted || 0);
-    const prevPoints = Number(prevQ.quizPoints || 0);
-    const prevSumPct = Number(prevQ.cumulativePercentage || (Number(prevQ.avgScore || 0) * prevCount));
+    const prevQ = {};
+    const prevCount = 0;
+    const prevPoints = 0;
+    const prevSumPct = 0;
 
     const nextCount = prevCount + 1;
     const nextPoints = prevPoints + earnedPoints;
@@ -1657,9 +1517,6 @@ export async function syncQuizSubmission(uid, payload = {}, dbOverride = null, n
     const prevGlobalXp = gSnap.exists ? Number(gSnap.data()?.totalXP || 0) : 0;
     const totalXP = Math.max(prevGlobalXp, authUser.totalXP);
     const level = calculateLevelFromXp(totalXP);
-
-    const prevWeeklyXp = wSnap.exists ? Number(wSnap.data()?.weeklyXP || 0) : 0;
-    const nextWeeklyXp = prevWeeklyXp + earnedPoints;
 
     tx.set(ledgerRef, {
       userId: uid,
@@ -1674,23 +1531,6 @@ export async function syncQuizSubmission(uid, payload = {}, dbOverride = null, n
       processedAtMs: nowMs
     });
 
-    const nextQuizDoc = {
-      userId: uid,
-      displayName,
-      photoURL,
-      quizPoints: nextPoints,
-      quizzesCompleted: nextCount,
-      avgScore: nextAvg,
-      cumulativePercentage: nextSumPct,
-      bestScore: nextBest,
-      lastQuizId: validatedQuizId,
-      level,
-      badgesCount: authUser.badgesCount,
-      updatedAt: FieldValue.serverTimestamp(),
-      updatedAtMs: nowMs
-    };
-
-    tx.set(quizLbRef, nextQuizDoc, { merge: true });
     tx.set(globalRef, {
       userId: uid,
       displayName,
@@ -1698,33 +1538,17 @@ export async function syncQuizSubmission(uid, payload = {}, dbOverride = null, n
       totalXP,
       level,
       badgesCount: authUser.badgesCount,
-      quizPoints: nextPoints,
       xpReachedAt: gSnap.exists ? Number(gSnap.data()?.xpReachedAt || nowMs) : nowMs,
       updatedAt: FieldValue.serverTimestamp(),
       updatedAtMs: nowMs
     }, { merge: true });
-
-    if (earnedPoints > 0) {
-      tx.set(weeklyRef, {
-        userId: uid,
-        displayName,
-        photoURL,
-        weeklyXP: nextWeeklyXp,
-        weekId: weekInfo.weekId,
-        level,
-        badgesCount: authUser.badgesCount,
-        xpReachedAt: nowMs,
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedAtMs: nowMs
-      }, { merge: true });
-    }
 
     return {
       duplicate: false,
       validatedScore,
       validatedTotal,
       earnedPoints,
-      entry: nextQuizDoc
+      entry: null
     };
   });
 
@@ -1756,33 +1580,7 @@ export function formatPublicLeaderboardRow(docData, rank, movement = null) {
 }
 
 function buildCategoryQuery(db, category, limitCount, weekId) {
-  if (category === "weekly") {
-    return db
-      .collection(LEADERBOARD_COLLECTIONS.WEEKLY)
-      .where("weekId", "==", weekId)
-      .orderBy("weeklyXP", "desc")
-      .orderBy("xpReachedAt", "asc")
-      .orderBy("userId", "asc")
-      .limit(limitCount);
-  }
-  if (category === "experiments") {
-    return db
-      .collection(LEADERBOARD_COLLECTIONS.EXPERIMENTS)
-      .orderBy("experimentsCompleted", "desc")
-      .orderBy("totalXP", "desc")
-      .orderBy("completedAt", "asc")
-      .orderBy("userId", "asc")
-      .limit(limitCount);
-  }
-  if (category === "quiz") {
-    return db
-      .collection(LEADERBOARD_COLLECTIONS.QUIZ)
-      .orderBy("quizPoints", "desc")
-      .orderBy("avgScore", "desc")
-      .orderBy("updatedAt", "asc")
-      .orderBy("userId", "asc")
-      .limit(limitCount);
-  }
+  // Global only: order by totalXP descending, then xpReachedAt ascending, then userId ascending
   return db
     .collection(LEADERBOARD_COLLECTIONS.GLOBAL)
     .orderBy("totalXP", "desc")
@@ -1792,32 +1590,26 @@ function buildCategoryQuery(db, category, limitCount, weekId) {
 }
 
 function getCollectionNameForCategory(category) {
-  if (category === "weekly") return LEADERBOARD_COLLECTIONS.WEEKLY;
-  if (category === "experiments") return LEADERBOARD_COLLECTIONS.EXPERIMENTS;
-  if (category === "quiz") return LEADERBOARD_COLLECTIONS.QUIZ;
   return LEADERBOARD_COLLECTIONS.GLOBAL;
 }
 
 function getPrimaryScoreField(category) {
-  if (category === "weekly") return "weeklyXP";
-  if (category === "experiments") return "experimentsCompleted";
-  if (category === "quiz") return "quizPoints";
   return "totalXP";
 }
 
 /**
- * Looks up a single user's rank, movement (strictly from real historical data when available),
- * and gap to overtake the next-ranked user without loading the entire user collection.
+ * Looks up a single user's rank in the All-Time leaderboard by counting users
+ * with higher totalXP in the users/ collection. No composite index required.
  */
 export async function getUserRankLookup(category, uid, options = {}, dbOverride = null) {
-  if (!VALID_CATEGORIES.includes(category)) {
-    throw new Error(`Invalid leaderboard category "${category}".`);
+  if (category !== "global") {
+    throw new Error(`Invalid leaderboard category "${category}". Only "global" is available.`);
   }
   const db = resolveDb(dbOverride);
   if (!db) {
     return {
       ranked: false,
-      category,
+      category: "global",
       userId: uid,
       rank: null,
       movement: null,
@@ -1826,173 +1618,103 @@ export async function getUserRankLookup(category, uid, options = {}, dbOverride 
       entry: null
     };
   }
-  const weekInfo = getKolkataWeekInfo(options.now || Date.now());
-  const targetWeekId = options.weekId || weekInfo.weekId;
-  const collName = getCollectionNameForCategory(category);
-  const docId = category === "weekly" ? `${targetWeekId}_${uid}` : uid;
 
-  const userSnap = await db.collection(collName).doc(docId).get();
+  const userSnap = await db.collection("users").doc(uid).get();
   if (!userSnap.exists) {
-    // Also attach global stats snapshot if available
-    let globalStats = null;
-    if (category !== "global") {
-      const gSnap = await db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid).get();
-      if (gSnap.exists) globalStats = formatPublicLeaderboardRow(gSnap.data(), null, null);
-    }
     return {
       ranked: false,
-      category,
+      category: "global",
       userId: uid,
       rank: null,
       movement: null,
       xpToNextRank: null,
       nextRival: null,
-      entry: globalStats
+      entry: null
     };
   }
 
   const userData = userSnap.data() || {};
-  const primaryField = getPrimaryScoreField(category);
-  const userPrimaryVal = Number(userData[primaryField] || 0);
+  const userTotalXp = Number(userData.totalXP || 0);
 
-  // Count strictly ahead by primary metric using indexed count query when supported
+  // Count users with strictly higher totalXP
   let aheadCount = 0;
   try {
-    let baseAhead = db.collection(collName);
-    if (category === "weekly") baseAhead = baseAhead.where("weekId", "==", targetWeekId);
-    const higherQuery = baseAhead.where(primaryField, ">", userPrimaryVal);
-    if (typeof higherQuery.count === "function") {
-      const countRes = await higherQuery.count().get();
-      aheadCount += Number(countRes.data().count || 0);
-    } else {
-      const higherSnaps = await higherQuery.get();
-      aheadCount += higherSnaps.size;
-    }
-
-    // Check deterministic ties at the exact same primary score
-    let tieQuery = db.collection(collName);
-    if (category === "weekly") tieQuery = tieQuery.where("weekId", "==", targetWeekId);
-    const tieSnaps = await tieQuery.where(primaryField, "==", userPrimaryVal).get();
-    tieSnaps.forEach((tDoc) => {
-      const tData = tDoc.data() || {};
-      if (tData.userId !== uid && compareEntries(category, tData, userData) < 0) {
+    const higherSnaps = await db
+      .collection("users")
+      .where("totalXP", ">", userTotalXp)
+      .get();
+    aheadCount = higherSnaps.size;
+  } catch (_) {
+    // Fallback: fetch all users and count
+    const allSnaps = await db.collection("users").get();
+    allSnaps.forEach((d) => {
+      const dd = d.data() || {};
+      if (dd.userId !== uid && Number(dd.totalXP || 0) > userTotalXp) {
         aheadCount += 1;
       }
     });
-  } catch (_) {
-    // Fallback if composite index missing in local setup: sort ordered query slice
-    const allSnaps = await db.collection(collName).get();
-    const list = [];
-    allSnaps.forEach((d) => {
-      const dd = d.data() || {};
-      if (category !== "weekly" || dd.weekId === targetWeekId) list.push(dd);
-    });
-    list.sort((a, b) => compareEntries(category, a, b));
-    const idx = list.findIndex((x) => x.userId === uid);
-    aheadCount = idx >= 0 ? idx : 0;
   }
 
   const rank = aheadCount + 1;
-
-  // Determine real rank movement strictly from historical data when available (never fabricated)
-  let movement = null;
-  if (category === "weekly") {
-    const prevDocId = `${weekInfo.previousWeekId}_${uid}`;
-    const prevSnap = await db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(prevDocId).get();
-    if (prevSnap.exists) {
-      const prevRank = await computeRankInPeriod(db, "weekly", uid, weekInfo.previousWeekId);
-      if (prevRank) {
-        movement = prevRank - rank;
-      }
-    }
-  } else {
-    const histSnap = await db.collection(LEADERBOARD_COLLECTIONS.HISTORY).doc(`${category}_latest_${uid}`).get();
-    if (histSnap.exists && typeof histSnap.data()?.rank === "number") {
-      movement = histSnap.data().rank - rank;
-    }
-  }
 
   // Compute score needed to overtake the student immediately above
   let xpToNextRank = null;
   let nextRival = null;
   if (rank > 1) {
     try {
-      let aboveBase = db.collection(collName);
-      if (category === "weekly") aboveBase = aboveBase.where("weekId", "==", targetWeekId);
-      const aboveSnaps = await aboveBase
-        .where(primaryField, ">", userPrimaryVal)
-        .orderBy(primaryField, "asc")
+      const aboveSnaps = await db
+        .collection("users")
+        .where("totalXP", ">", userTotalXp)
+        .orderBy("totalXP", "asc")
         .limit(1)
         .get();
       if (!aboveSnaps.empty) {
         const rival = aboveSnaps.docs[0].data();
-        const gap = Math.max(1, Number(rival[primaryField] || 0) - userPrimaryVal);
+        const gap = Math.max(1, Number(rival.totalXP || 0) - userTotalXp);
         xpToNextRank = gap;
         nextRival = {
-          displayName: sanitizeDisplayName(rival.displayName),
-          score: Number(rival[primaryField] || 0)
+          displayName: sanitizeDisplayName(rival.name || rival.displayName),
+          score: Number(rival.totalXP || 0)
         };
       }
     } catch (_) {
-      // Optional enrichment if secondary asc index is not built
+      // Optional enrichment
     }
   }
 
-  const entry = formatPublicLeaderboardRow(userData, rank, movement);
-
-  // Merge user's current weekly XP when viewing Global Your Ranking card
-  let currentWeeklyXP = entry.weeklyXP;
-  if (category !== "weekly") {
-    const wSnap = await db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${weekInfo.weekId}_${uid}`).get();
-    if (wSnap.exists) currentWeeklyXP = Number(wSnap.data()?.weeklyXP || 0);
-  }
+  const entry = {
+    rank,
+    userId: uid,
+    displayName: sanitizeDisplayName(userData.name || userData.displayName),
+    photoURL: sanitizePhotoUrl(userData.photoURL),
+    totalXP: Math.max(0, userTotalXp),
+    level: Math.max(1, Number(userData.level || calculateLevelFromXp(userTotalXp))),
+    badgesCount: Math.max(0, Array.isArray(userData.badges) ? new Set(userData.badges).size : 0),
+    experimentsCompleted: Math.max(0, Number(userData.experimentsCompleted || 0)),
+    movement: null,
+    updatedAtMs: Number(userData.updatedAtMs || 0)
+  };
 
   return {
     ranked: true,
-    category,
+    category: "global",
     userId: uid,
     rank,
-    movement,
+    movement: null,
     xpToNextRank,
     nextRival,
-    entry: {
-      ...entry,
-      weeklyXP: currentWeeklyXP
-    }
+    entry
   };
 }
 
-async function computeRankInPeriod(db, category, uid, weekId) {
-  const collName = getCollectionNameForCategory(category);
-  const docSnap = await db.collection(collName).doc(`${weekId}_${uid}`).get();
-  if (!docSnap.exists) return null;
-  const userData = docSnap.data() || {};
-  const primaryField = getPrimaryScoreField(category);
-  const userVal = Number(userData[primaryField] || 0);
-  const higher = await db
-    .collection(collName)
-    .where("weekId", "==", weekId)
-    .where(primaryField, ">", userVal)
-    .get();
-  let ahead = higher.size;
-  const ties = await db
-    .collection(collName)
-    .where("weekId", "==", weekId)
-    .where(primaryField, "==", userVal)
-    .get();
-  ties.forEach((t) => {
-    const td = t.data() || {};
-    if (td.userId !== uid && compareEntries(category, td, userData) < 0) ahead += 1;
-  });
-  return ahead + 1;
-}
-
 /**
- * Fetches paginated rankings (default 50, max 50) using Firestore orderBy + limit + startAfter cursor.
+ * Fetches paginated All-Time rankings from users/{uid}.totalXP (the authoritative
+ * ranking source). Fetches users in pages ordered by document name, treats
+ * missing totalXP as 0, sorts by totalXP descending, and returns paginated results.
  */
 export async function fetchLeaderboard(category = "global", options = {}, dbOverride = null) {
-  if (!VALID_CATEGORIES.includes(category)) {
-    throw new Error(`Invalid leaderboard category "${category}".`);
+  if (category !== "global") {
+    throw new Error(`Invalid leaderboard category "${category}". Only "global" is available.`);
   }
   const db = resolveDb(dbOverride);
   if (!db) {
@@ -2001,165 +1723,112 @@ export async function fetchLeaderboard(category = "global", options = {}, dbOver
       entries: [],
       pagination: { limit: 50, cursor: null, nextCursor: null, nextOffset: 0, hasMore: false },
       meta: {
-        timezone: "Asia/Kolkata",
-        weekId: null,
-        activeWeekId: null,
-        previousWeekId: null,
-        seasonId: null,
-        weekStartAt: null,
-        weekEndAt: null,
-        msUntilReset: 0,
-        weeklyChampion: null
+        timezone: "Asia/Kolkata"
       },
       myRanking: null
     };
   }
-  const weekInfo = getKolkataWeekInfo(options.now || Date.now());
-  const targetWeekId = options.weekId || weekInfo.weekId;
-  const limitNum = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(options.limit || DEFAULT_PAGE_SIZE)));
-  const cursorId = options.cursor ? String(options.cursor) : null;
-  const collName = getCollectionNameForCategory(category);
+  const limitNum = Math.min(50, Math.max(1, Number(options.limit || 50)));
+  const cursorUid = options.cursor ? String(options.cursor) : null;
 
-  let docsList = [];
-  let startOffset = 0;
-
-  try {
-    // Query limit + 1 to detect hasMore cleanly without counting entire database
-    let q = buildCategoryQuery(db, category, limitNum + 1, targetWeekId);
-    if (cursorId) {
-      const cursorSnap = await db.collection(collName).doc(cursorId).get();
-      if (cursorSnap.exists) {
-        q = q.startAfter(cursorSnap);
-      }
-      if (Number.isFinite(Number(options.offset))) {
-        startOffset = Math.max(0, Number(options.offset));
-      }
-    }
-    const snaps = await q.get();
-    snaps.forEach((d) => docsList.push({ id: d.id, data: d.data() }));
-  } catch (err) {
-    // Graceful indexed fallback when composite index is still provisioning
-    let baseQ = db.collection(collName);
-    if (category === "weekly") baseQ = baseQ.where("weekId", "==", targetWeekId);
-    const snaps = await baseQ.get();
-    const all = [];
-    snaps.forEach((d) => all.push({ id: d.id, data: d.data() }));
-    all.sort((a, b) => compareEntries(category, a.data, b.data));
-    if (cursorId) {
-      const idx = all.findIndex((item) => item.id === cursorId);
-      if (idx >= 0) {
-        startOffset = idx + 1;
-        docsList = all.slice(startOffset, startOffset + limitNum + 1);
-      } else {
-        docsList = all.slice(0, limitNum + 1);
-      }
-    } else {
-      docsList = all.slice(0, limitNum + 1);
+  // Fetch all users (paginated by doc name), then sort by totalXP desc client-side.
+  // This ensures every user appears, even those without a totalXP field (treated as 0).
+  let usersQuery = db.collection("users").orderBy("__name__").limit(limitNum * 3);
+  if (cursorUid) {
+    const cursorSnap = await db.collection("users").doc(cursorUid).get();
+    if (cursorSnap.exists()) {
+      usersQuery = db.collection("users").orderBy("__name__").startAfter(cursorSnap).limit(limitNum * 3);
     }
   }
 
-  const hasMore = docsList.length > limitNum;
-  const pageDocs = hasMore ? docsList.slice(0, limitNum) : docsList;
-  const nextCursor = hasMore && pageDocs.length > 0 ? pageDocs[pageDocs.length - 1].id : null;
-
-  // Build weekly movement map from real previousWeek data for visible page rows (when category === "weekly")
-  const prevRanksByUid = new Map();
-  if (category === "weekly" && pageDocs.length > 0) {
-    try {
-      const prevTopSnaps = await db
-        .collection(LEADERBOARD_COLLECTIONS.WEEKLY)
-        .where("weekId", "==", weekInfo.previousWeekId)
-        .orderBy("weeklyXP", "desc")
-        .orderBy("xpReachedAt", "asc")
-        .orderBy("userId", "asc")
-        .limit(100)
-        .get();
-      let r = 1;
-      prevTopSnaps.forEach((d) => {
-        const dd = d.data() || {};
-        if (dd.userId) prevRanksByUid.set(dd.userId, r++);
-      });
-    } catch (_) {
-      const prevSnaps = await db
-        .collection(LEADERBOARD_COLLECTIONS.WEEKLY)
-        .where("weekId", "==", weekInfo.previousWeekId)
-        .get();
-      const prevList = [];
-      prevSnaps.forEach((d) => prevList.push(d.data() || {}));
-      prevList.sort((a, b) => compareEntries("weekly", a, b));
-      prevList.forEach((item, idx) => {
-        if (item.userId) prevRanksByUid.set(item.userId, idx + 1);
-      });
-    }
-  }
-
-  const entries = pageDocs.map((item, idx) => {
-    const rank = startOffset + idx + 1;
-    let movement = null;
-    if (category === "weekly" && prevRanksByUid.has(item.data?.userId)) {
-      movement = prevRanksByUid.get(item.data.userId) - rank;
-    }
-    return formatPublicLeaderboardRow(item.data, rank, movement);
+  const usersSnap = await usersQuery.get();
+  const allUsers = [];
+  usersSnap.forEach((docSnap) => {
+    const d = docSnap.data() || {};
+    allUsers.push({
+      userId: d.userId || docSnap.id,
+      displayName: sanitizeDisplayName(d.name || d.displayName),
+      photoURL: sanitizePhotoUrl(d.photoURL),
+      totalXP: Math.max(0, Number(d.totalXP || 0)),
+      level: Math.max(1, Number(d.level || calculateLevelFromXp(d.totalXP || 0))),
+      badgesCount: Math.max(0, Array.isArray(d.badges) ? new Set(d.badges).size : 0),
+      experimentsCompleted: Math.max(0, Number(d.experimentsCompleted || 0)),
+      updatedAtMs: Number(d.updatedAtMs || 0)
+    });
   });
 
-  // Determine Weekly Champion (current week top 1, plus previous week champion if available)
-  let weeklyChampion = null;
-  if (category === "weekly") {
-    if (!cursorId && entries.length > 0) {
-      weeklyChampion = { ...entries[0], period: targetWeekId, status: targetWeekId === weekInfo.weekId ? "leading" : "champion" };
-    } else {
-      try {
-        const champSnaps = await buildCategoryQuery(db, "weekly", 1, weekInfo.previousWeekId).get();
-        if (!champSnaps.empty) {
-          weeklyChampion = { ...formatPublicLeaderboardRow(champSnaps.docs[0].data(), 1, null), period: weekInfo.previousWeekId, status: "champion" };
-        }
-      } catch (_) {}
-    }
-  }
+  // Sort by totalXP descending, then by userId ascending for deterministic ties
+  allUsers.sort((a, b) => (b.totalXP || 0) - (a.totalXP || 0) || String(a.userId).localeCompare(String(b.userId)));
+
+  const pageEntries = allUsers.slice(0, limitNum);
+  const hasMore = allUsers.length > limitNum;
+  const nextCursor = hasMore ? pageEntries[pageEntries.length - 1].userId : null;
+
+  const entries = pageEntries.map((e, idx) => ({
+    rank: idx + 1,
+    userId: e.userId,
+    displayName: e.displayName,
+    photoURL: e.photoURL,
+    totalXP: e.totalXP,
+    level: e.level,
+    badgesCount: e.badgesCount,
+    experimentsCompleted: e.experimentsCompleted,
+    movement: null,
+    updatedAtMs: e.updatedAtMs
+  }));
 
   let myRanking = null;
   if (options.uid) {
-    myRanking = await getUserRankLookup(category, options.uid, { weekId: targetWeekId, now: options.now }, db);
+    const uid = options.uid;
+    const inList = entries.find((e) => e.userId === uid);
+    if (inList) {
+      myRanking = {
+        ranked: true,
+        category: "global",
+        userId: uid,
+        rank: inList.rank,
+        movement: null,
+        xpToNextRank: null,
+        entry: inList
+      };
+    } else {
+      const mySnap = await db.collection("users").doc(uid).get();
+      if (mySnap.exists()) {
+        const d = mySnap.data() || {};
+        myRanking = {
+          ranked: true,
+          category: "global",
+          userId: uid,
+          rank: null,
+          movement: null,
+          xpToNextRank: null,
+          entry: {
+            userId: uid,
+            displayName: sanitizeDisplayName(d.name || d.displayName),
+            photoURL: sanitizePhotoUrl(d.photoURL),
+            totalXP: Math.max(0, Number(d.totalXP || 0)),
+            level: Math.max(1, Number(d.level || calculateLevelFromXp(d.totalXP || 0))),
+            badgesCount: Math.max(0, Array.isArray(d.badges) ? new Set(d.badges).size : 0),
+            experimentsCompleted: Math.max(0, Number(d.experimentsCompleted || 0)),
+            movement: null
+          }
+        };
+      }
+    }
   }
-
-  // If Global / All-Time Leadership ranking is requested alongside non-global tabs, include user's allTimeRank lookup
-  const globalRankMap = new Map();
-  if (entries.length > 0 && category !== "global") {
-    try {
-      const gTopSnaps = await buildCategoryQuery(db, "global", 100).get();
-      let gr = 1;
-      gTopSnaps.forEach((gd) => {
-        const d = gd.data() || {};
-        if (d.userId) globalRankMap.set(d.userId, gr++);
-      });
-    } catch (_) {}
-  }
-
-  const enrichedEntries = entries.map((e) => ({
-    ...e,
-    allTimeRank: category === "global" ? e.rank : (globalRankMap.get(e.userId) || null)
-  }));
 
   return {
     category,
-    entries: enrichedEntries,
+    entries,
     pagination: {
       limit: limitNum,
-      cursor: cursorId,
+      cursor: cursorUid,
       nextCursor,
-      nextOffset: startOffset + pageDocs.length,
+      nextOffset: pageEntries.length,
       hasMore
     },
     meta: {
-      timezone: weekInfo.timezone,
-      weekId: targetWeekId,
-      activeWeekId: weekInfo.weekId,
-      previousWeekId: weekInfo.previousWeekId,
-      seasonId: weekInfo.seasonId,
-      weekStartAt: weekInfo.weekStartAt,
-      weekEndAt: weekInfo.weekEndAt,
-      msUntilReset: weekInfo.msUntilReset,
-      weeklyChampion
+      timezone: "Asia/Kolkata"
     },
     myRanking
   };
@@ -2913,10 +2582,11 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
       for (const docSnap of eventDocs) {
         const data = docSnap.data() || {};
         const uid = data.userId;
-        const xpDelta = Number(data.xpDelta || 0);
+        const eventType = String(data.eventType || "");
+        // Quiz events store points in earnedPoints, not xpDelta.
+        const xpDelta = eventType === "quiz" ? Number(data.earnedPoints || 0) : Number(data.xpDelta || 0);
         const weekId = data.weekId;
         const seasonId = data.seasonId;
-        const eventType = String(data.eventType || "");
         const displayName = sanitizeDisplayName(data.displayName);
         const photoURL = data.photoURL || null;
 
@@ -2964,6 +2634,8 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
 
       nextEventsCursor = lastEventDoc ? lastEventDoc.id : null;
       eventsCompleted = !lastEventDoc || eventDocs.length < pageSize;
+      // All events (including quiz events) have been scanned when the events page is done.
+      quizCompleted = eventsCompleted;
     }
 
     // ── Phase 2: Process users for automatic discovery (paginated) ──
@@ -3266,9 +2938,9 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
       updatedAtMs: Date.now()
     });
 
-    if (completed) {
-      await releaseBackfillLock(db);
-    }
+    // Always release the lock after each invocation so the next batch can proceed.
+    // The TTL (10 minutes) serves as crash recovery if an invocation dies mid-batch.
+    await releaseBackfillLock(db);
 
     return {
       success: true,

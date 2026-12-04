@@ -1,9 +1,9 @@
 /**
- * YourRankingCard Component — Logged-In Student Performance Card
+ * YourRankingCard Component — Logged-In Student Performance Card (All-Time only)
  */
 
 import { formatMetricValue } from "../utils/leaderboardCalculations.js";
-import { escapeHtml, renderRankMovement } from "./RankMovement.js";
+import { escapeHtml } from "./RankMovement.js";
 
 export function renderYourRankingCard({
   isAuthenticated = false,
@@ -23,7 +23,7 @@ export function renderYourRankingCard({
         </div>
         <h3 class="lb-your-title">Sign in to join the rankings</h3>
         <p class="lb-your-desc">
-          Sign in with Google or Email to sync your XP, experiment completions, weekly progress, and climb the PhysiX Leaderboard.
+          Sign in with Google or Email to sync your XP, experiment completions, and climb the PhysiX Leaderboard.
         </p>
         <div class="lb-your-actions">
           <button type="button" class="edu-btn edu-btn-primary edu-btn-pill" id="btn-lb-signin">Sign In / Join</button>
@@ -32,17 +32,12 @@ export function renderYourRankingCard({
     `;
   }
 
-  const gEntry = globalRanking?.entry || categoryRanking?.entry || {};
+  const entry = globalRanking?.entry || categoryRanking?.entry || {};
   const globalRankDisplay = globalRanking?.rank ? `#${globalRanking.rank}` : "Unranked";
-  const totalXp = gEntry.totalXP ?? localFallbackStats.totalXP ?? 0;
-  const level = gEntry.level ?? localFallbackStats.level ?? 1;
-  const badges = gEntry.badgesCount ?? localFallbackStats.badgesCount ?? 0;
-  const weeklyXp = gEntry.weeklyXP ?? categoryRanking?.entry?.weeklyXP ?? 0;
+  const totalXp = entry.totalXP ?? localFallbackStats.totalXP ?? 0;
+  const level = entry.level ?? localFallbackStats.level ?? 1;
+  const badges = entry.badgesCount ?? localFallbackStats.badgesCount ?? 0;
 
-  const activeRank = categoryRanking?.rank;
-  const movement = categoryRanking?.movement ?? globalRanking?.movement ?? null;
-  const xpToNext = categoryRanking?.xpToNextRank;
-  const nextRivalName = categoryRanking?.nextRival?.displayName;
   const scoreUnit = categoryMeta?.scoreUnit || "XP";
 
   return `
@@ -50,11 +45,11 @@ export function renderYourRankingCard({
       <div class="lb-your-header">
         <div>
           <span class="lb-your-kicker">YOUR PERFORMANCE</span>
-          <h3 class="lb-your-name">${escapeHtml(gEntry.displayName || userDisplayName)}</h3>
+          <h3 class="lb-your-name">${escapeHtml(entry.displayName || userDisplayName)}</h3>
         </div>
         <div class="lb-your-rank-badge">
           <span class="lb-your-rank-label">${escapeHtml(categoryMeta?.label || "Global")} Rank</span>
-          <strong class="lb-your-rank-val">${activeRank ? `#${activeRank}` : globalRankDisplay}</strong>
+          <strong class="lb-your-rank-val">${globalRankDisplay}</strong>
         </div>
       </div>
 
@@ -75,21 +70,7 @@ export function renderYourRankingCard({
           <span class="lb-stat-k">Badges</span>
           <strong class="lb-stat-v">${badges}</strong>
         </div>
-        <div class="lb-your-stat">
-          <span class="lb-stat-k">Weekly XP</span>
-          <strong class="lb-stat-v">${formatMetricValue(weeklyXp)}</strong>
-        </div>
-        <div class="lb-your-stat">
-          <span class="lb-stat-k">Rank Movement</span>
-          <div class="lb-stat-v">${renderRankMovement(movement)}</div>
-        </div>
       </div>
-
-      ${xpToNext ? `
-        <div class="lb-next-rival-bar">
-          <span><strong>${formatMetricValue(xpToNext)} ${escapeHtml(scoreUnit)}</strong> needed to overtake ${escapeHtml(nextRivalName || "the next student")}</span>
-        </div>
-      ` : ""}
 
       <div class="lb-your-actions">
         <button type="button" class="edu-btn edu-btn-primary edu-btn-pill" id="btn-lb-open-profile">View Detailed Profile</button>

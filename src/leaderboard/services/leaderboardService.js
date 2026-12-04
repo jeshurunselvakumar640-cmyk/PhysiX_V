@@ -1,15 +1,17 @@
 /**
  * PhysiX Leaderboard Engine — Data Fetching Service
  *
- * Fetches paginated leaderboards from trusted backend API (/api/leaderboard/*) with:
- * - Short-TTL memory caching (avoids redundant queries while navigating tabs)
+ * Fetches the single All-Time leaderboard from the trusted backend API
+ * (/api/leaderboard/global) which reads users/{uid}.totalXP as the
+ * authoritative ranking source.
+ *
+ * - Short-TTL memory caching
  * - Firebase ID Token attachment for personalized user rank lookup
- * - Safe direct read-only Firestore query fallback (limit + orderBy + startAfter) if Express API is offline
+ * - Safe direct read-only Firestore query fallback from users/ collection
  */
 
-import { auth, db, collection, getDocs, getDoc, doc, query, where, orderBy, limit } from "../../firebase.js";
+import { auth, db, collection, getDocs, doc, getDoc, query, orderBy, limit, startAfter } from "../../firebase.js";
 import { LEADERBOARD_CONFIG } from "../config/leaderboardConfig.js";
-import { getClientKolkataWeekWindow } from "../utils/leaderboardCalculations.js";
 
 const responseCache = new Map();
 
@@ -65,68 +67,66 @@ async function fetchBackendJson(pathAndQuery) {
 }
 
 /**
- * Fallback direct read-only Firestore query (uses strict limit & composite orderBy,
- * strictly respects read-only leaderboard_* collections).
+ * Fallback direct read-only Firestore query from users/ collection.
+ * Fetches all users (paginated by document name), treats missing totalXP as 0,
+ * and sorts by totalXP descending client-side so every user appears.
  */
-async function fallbackReadFirestoreLeaderboard(category, { pageSize, uid, weekId }) {
+async function fallbackReadUsersLeaderboard({ pageSize, uid, cursor }) {
   if (!db) throw new Error("Leaderboard database service is unavailable.");
 
-  const weekWin = getClientKolkataWeekWindow();
-  const targetWeekId = weekId || weekWin.weekId;
-  const collName = LEADERBOARD_CONFIG.collections[category] || LEADERBOARD_CONFIG.collections.global;
-  const collRef = collection(db, collName);
-
-  let q;
-  if (category === "weekly") {
-    q = query(collRef, where("weekId", "==", targetWeekId), orderBy("weeklyXP", "desc"), limit(pageSize));
-  } else if (category === "experiments") {
-    q = query(collRef, orderBy("experimentsCompleted", "desc"), limit(pageSize));
-  } else if (category === "quiz") {
-    q = query(collRef, orderBy("quizPoints", "desc"), limit(pageSize));
-  } else {
-    q = query(collRef, orderBy("totalXP", "desc"), limit(pageSize));
+  let q = query(collection(db, "users"), orderBy("__name__"), limit(pageSize * 3));
+  if (cursor) {
+    const cursorSnap = await doc(db, "users", cursor).get();
+    if (cursorSnap.exists()) {
+      q = query(collection(db, "users"), orderBy("__name__"), startAfter(cursorSnap), limit(pageSize * 3));
+    }
   }
 
   const snaps = await getDocs(q);
-  const entries = [];
-  let r = 1;
+  const allUsers = [];
   snaps.forEach((docSnap) => {
     const d = docSnap.data() || {};
-    entries.push({
-      rank: r++,
+    allUsers.push({
       userId: d.userId || docSnap.id,
-      displayName: d.displayName || "PhysiX Scholar",
+      displayName: d.displayName || d.name || "PhysiX Scholar",
       photoURL: d.photoURL || null,
       totalXP: Number(d.totalXP || 0),
-      weeklyXP: Number(d.weeklyXP || 0),
       level: Number(d.level || 1),
-      badgesCount: Number(d.badgesCount || 0),
-      experimentsCompleted: Number(d.experimentsCompleted || 0),
-      quizPoints: Number(d.quizPoints || 0),
-      quizzesCompleted: Number(d.quizzesCompleted || 0),
-      avgScore: Number(d.avgScore || 0),
-      weekId: d.weekId || null,
-      movement: null
+      badgesCount: Array.isArray(d.badges) ? new Set(d.badges).size : 0,
+      experimentsCompleted: Number(d.experimentsCompleted || 0)
     });
   });
+
+  allUsers.sort((a, b) => (b.totalXP || 0) - (a.totalXP || 0) || String(a.userId).localeCompare(String(b.userId)));
+
+  const startOffset = cursor ? 0 : 0;
+  const pageEntries = allUsers.slice(0, pageSize);
+  const hasMore = allUsers.length > pageSize;
+  const nextCursor = hasMore ? pageEntries[pageEntries.length - 1].userId : null;
+
+  const entries = pageEntries.map((e, idx) => ({
+    rank: idx + 1,
+    ...e,
+    movement: null
+  }));
 
   let myRanking = null;
   if (uid && uid !== "guest") {
     const inList = entries.find((e) => e.userId === uid);
     if (inList) {
-      myRanking = { ranked: true, category, userId: uid, rank: inList.rank, movement: null, xpToNextRank: null, entry: inList };
+      myRanking = { ranked: true, category: "global", userId: uid, rank: inList.rank, movement: null, xpToNextRank: null, entry: inList };
     } else {
-      const targetDocId = category === "weekly" ? `${targetWeekId}_${uid}` : uid;
-      const mySnap = await getDoc(doc(db, collName, targetDocId));
+      const mySnap = await getDoc(doc(db, "users", uid));
       if (mySnap.exists()) {
+        const d = mySnap.data() || {};
         myRanking = {
           ranked: true,
-          category,
+          category: "global",
           userId: uid,
           rank: null,
           movement: null,
           xpToNextRank: null,
-          entry: { ...mySnap.data(), userId: uid }
+          entry: { ...d, userId: uid, totalXP: Number(d.totalXP || 0) }
         };
       }
     }
@@ -134,27 +134,25 @@ async function fallbackReadFirestoreLeaderboard(category, { pageSize, uid, weekI
 
   return {
     success: true,
-    category,
+    category: "global",
     entries,
-    pagination: { limit: pageSize, cursor: null, nextCursor: null, hasMore: false },
+    pagination: { limit: pageSize, cursor: null, nextCursor, hasMore },
     meta: {
-      timezone: LEADERBOARD_CONFIG.timezone,
-      weekId: targetWeekId,
-      activeWeekId: weekWin.weekId,
-      msUntilReset: weekWin.msUntilReset,
-      weeklyChampion: category === "weekly" && entries.length > 0 ? entries[0] : null
+      timezone: LEADERBOARD_CONFIG.timezone
     },
     myRanking
   };
 }
 
 export async function fetchLeaderboardCategory(category = "global", options = {}) {
+  if (category !== "global") {
+    throw new Error(`Unsupported category "${category}". Only "global" is available.`);
+  }
+
   const pageSize = Math.min(LEADERBOARD_CONFIG.pageSize, Math.max(1, Number(options.limit || LEADERBOARD_CONFIG.pageSize)));
   const cursor = options.cursor || "";
-  const offset = Number(options.offset || 0);
-  const weekId = options.weekId || "";
   const uid = options.uid || auth?.currentUser?.uid || "";
-  const cacheKey = `${category}|${weekId}|${cursor}|${offset}|${pageSize}|${uid}`;
+  const cacheKey = `global|${cursor}|${pageSize}|${uid}`;
 
   if (!options.forceRefresh && responseCache.has(cacheKey)) {
     const cached = responseCache.get(cacheKey);
@@ -165,17 +163,14 @@ export async function fetchLeaderboardCategory(category = "global", options = {}
 
   const params = new URLSearchParams({ limit: String(pageSize) });
   if (cursor) params.set("cursor", cursor);
-  if (offset > 0) params.set("offset", String(offset));
-  if (weekId) params.set("weekId", weekId);
   if (uid && uid !== "guest") params.set("uid", uid);
 
   let payload;
   try {
-    payload = await fetchBackendJson(`/${encodeURIComponent(category)}?${params.toString()}`);
+    payload = await fetchBackendJson(`/global?${params.toString()}`);
   } catch (apiErr) {
-    // Attempt read-only Firestore fallback if API is unreachable
     try {
-      payload = await fallbackReadFirestoreLeaderboard(category, { pageSize, uid, weekId });
+      payload = await fallbackReadUsersLeaderboard({ pageSize, uid, cursor });
     } catch (_) {
       throw apiErr;
     }
@@ -188,43 +183,5 @@ export async function fetchLeaderboardCategory(category = "global", options = {}
 export async function fetchUserRank(category = "global", uid = null) {
   const targetUid = uid || auth?.currentUser?.uid;
   if (!targetUid || targetUid === "guest") return null;
-  return fetchBackendJson(`/user/${encodeURIComponent(targetUid)}/rank?category=${encodeURIComponent(category)}`);
-}
-
-// ============================================================================
-// DAILY LEADERBOARD API FUNCTIONS
-// ============================================================================
-
-export async function fetchDailySnapshot(periodId = null) {
-  const params = periodId ? `?periodId=${encodeURIComponent(periodId)}` : "";
-  return fetchBackendJson(`/daily/snapshot${params}`);
-}
-
-export async function fetchDailyChampion(periodId = null) {
-  const params = periodId ? `?periodId=${encodeURIComponent(periodId)}` : "";
-  return fetchBackendJson(`/daily/champion${params}`);
-}
-
-export async function fetchBiggestClimber(periodId = null) {
-  const params = periodId ? `?periodId=${encodeURIComponent(periodId)}` : "";
-  return fetchBackendJson(`/daily/biggest-climber${params}`);
-}
-
-export async function fetchDailyStats(periodId = null) {
-  const params = periodId ? `?periodId=${encodeURIComponent(periodId)}` : "";
-  return fetchBackendJson(`/daily/stats${params}`);
-}
-
-export async function fetchUserDailyHistory(uid, limit = 30) {
-  if (!uid || uid === "guest") return { success: true, history: [] };
-  return fetchBackendJson(`/user/${encodeURIComponent(uid)}/daily-history?limit=${limit}`);
-}
-
-export async function fetchUserLatestDailyRank(uid) {
-  if (!uid || uid === "guest") return { success: true, latest: null };
-  return fetchBackendJson(`/user/${encodeURIComponent(uid)}/latest-daily-rank`);
-}
-
-export async function fetchDailyPeriodInfo() {
-  return fetchBackendJson(`/daily/info`);
+  return fetchBackendJson(`/user/${encodeURIComponent(targetUid)}/rank?category=global`);
 }

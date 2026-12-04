@@ -2,10 +2,8 @@
  * LeaderboardPodium Component — Top 3 Podium Layout (1st Gold/Crown, 2nd Silver, 3rd Bronze)
  */
 
-import { extractCategoryDisplayScore } from "../utils/leaderboardCalculations.js";
 import { renderLeaderboardAvatar } from "./LeaderboardUserCard.js";
-import { getAllTimeLeadershipTier } from "../utils/leaderboardConstants.js";
-import { escapeHtml, renderRankMovement } from "./RankMovement.js";
+import { escapeHtml } from "./RankMovement.js";
 
 export function renderLeaderboardPodium(podiumEntries = [], { category = "global", currentUid = null } = {}) {
   if (!Array.isArray(podiumEntries) || podiumEntries.length === 0) {
@@ -16,7 +14,6 @@ export function renderLeaderboardPodium(podiumEntries = [], { category = "global
   const second = podiumEntries.find((e) => e.rank === 2) || null;
   const third = podiumEntries.find((e) => e.rank === 3) || null;
 
-  // Classic podium arrangement: 2nd Left | 1st Center (Gold/Elevated) | 3rd Right
   const slots = [
     second ? { entry: second, tier: "silver", medal: "2", label: "2nd Place" } : null,
     first ? { entry: first, tier: "gold", medal: "1", label: "1st Place" } : null,
@@ -27,11 +24,9 @@ export function renderLeaderboardPodium(podiumEntries = [], { category = "global
     <section class="lb-podium-section" aria-label="Top 3 Students Podium">
       <div class="lb-podium-grid">
         ${slots.map(({ entry, tier, medal, label }) => {
-          const score = extractCategoryDisplayScore(entry, category);
+          const totalXP = Number(entry.totalXP || 0);
           const isMe = Boolean(currentUid && entry.userId === currentUid);
           const isGold = tier === "gold";
-          const allTimeRank = category === "global" ? entry.rank : entry.allTimeRank;
-          const leadership = getAllTimeLeadershipTier(allTimeRank);
           return `
             <article class="lb-podium-card lb-tier-${tier} ${isMe ? "is-current-user" : ""}" aria-label="${label}: ${escapeHtml(entry.displayName)}">
               <div class="lb-podium-top">
@@ -43,7 +38,7 @@ export function renderLeaderboardPodium(podiumEntries = [], { category = "global
                   ` : ""}
                   #${medal}
                 </span>
-                ${isMe ? `<span class="lb-you-pill">You</span>` : renderRankMovement(entry.movement, { compact: true })}
+                ${isMe ? `<span class="lb-you-pill">You</span>` : ""}
               </div>
 
               <div class="lb-podium-avatar-wrap">
@@ -51,14 +46,12 @@ export function renderLeaderboardPodium(podiumEntries = [], { category = "global
               </div>
 
               <h3 class="lb-podium-name">${escapeHtml(entry.displayName)}</h3>
-              ${leadership ? `<div class="lb-podium-leadership"><span class="lb-leadership-pill tier-${leadership.tier}">${escapeHtml(leadership.label)}</span></div>` : ""}
               <div class="lb-podium-level">Level ${entry.level || 1} &bull; ${entry.badgesCount || 0} Badges</div>
 
               <div class="lb-podium-score-box">
-                <span class="lb-podium-score-val">${escapeHtml(score.primary)}</span>
-                <span class="lb-podium-score-unit">${escapeHtml(score.unit)}</span>
+                <span class="lb-podium-score-val">${totalXP.toLocaleString("en-IN")}</span>
+                <span class="lb-podium-score-unit">XP</span>
               </div>
-              ${score.secondary ? `<div class="lb-podium-score-sub">${escapeHtml(score.secondary)}</div>` : ""}
             </article>
           `;
         }).join("")}

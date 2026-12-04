@@ -49,8 +49,11 @@ function hasPemPrivateKeyShape(rawKey) {
 
 /**
  * Check whether required server-side Firebase Admin credentials are configured.
- * Validates presence of project_id, client_email, and private_key (PEM format
- * is validated lazily at initialization time via cert(), not here).
+ * Validates presence of project_id, client_email, and private_key, and checks
+ * that the private key has a recognizable PEM shape (BEGIN/END PRIVATE KEY).
+ * A key that is present but not valid PEM (e.g. a raw hex string) is treated
+ * as misconfigured so callers return 503 with a clear message rather than 500
+ * from a failed cert() initialization.
  */
 export function isFirebaseAdminConfigured() {
   if (mockOverrides) return true;
@@ -58,7 +61,9 @@ export function isFirebaseAdminConfigured() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
     try {
       const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
-      return Boolean(parsed.project_id && parsed.client_email && parsed.private_key);
+      if (!parsed.project_id || !parsed.client_email || !parsed.private_key) return false;
+      const formattedKey = formatPrivateKey(parsed.private_key);
+      return Boolean(formattedKey.includes("-----BEGIN") && formattedKey.includes("PRIVATE KEY-----"));
     } catch (_) {
       return false;
     }
@@ -68,7 +73,9 @@ export function isFirebaseAdminConfigured() {
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
-  return Boolean(projectId && clientEmail && privateKey);
+  if (!projectId || !clientEmail || !privateKey) return false;
+  const formattedKey = formatPrivateKey(privateKey);
+  return Boolean(formattedKey.includes("-----BEGIN") && formattedKey.includes("PRIVATE KEY-----"));
 }
 
 /**

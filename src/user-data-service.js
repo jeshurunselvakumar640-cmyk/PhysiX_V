@@ -148,14 +148,12 @@ export async function syncUserToFirestore(user, customData = {}) {
 
     if (!snap.exists()) {
       // Create initial document matching schema
-      const initialXp = typeof customData.totalXP === "number" ? Math.max(0, customData.totalXP) : 0;
-      const rankInfo = calculateRankFromXp(initialXp);
+      const rankInfo = calculateRankFromXp(0);
 
       const initialDoc = {
         name,
         email,
         photoURL,
-        totalXP: initialXp,
         level: rankInfo.level,
         streak: customData.streak || 1,
         highestStreak: Math.max(customData.highestStreak || 0, customData.streak || 1),
@@ -188,15 +186,8 @@ export async function syncUserToFirestore(user, customData = {}) {
       };
 
       // Authoritative XP rule:
-      // Existing Firestore XP is ALWAYS preserved as the single source of truth.
-      // A lower or stale local device XP MUST NEVER downgrade or overwrite Firestore.
-      const currentCloudXp = typeof current.totalXP === "number" ? current.totalXP : (typeof current.xp === "number" ? current.xp : 0);
-      const incomingXp = typeof customData.totalXP === "number" ? customData.totalXP : 0;
-      const targetXp = Math.max(currentCloudXp, incomingXp);
-
-      updates.totalXP = targetXp;
-      // Derived authoritative level strictly calculated from authoritative totalXP
-      updates.level = calculateRankFromXp(targetXp).level;
+      // totalXP is write-protected in Firestore rules — only server-verified
+      // XP events may modify it. syncUserToFirestore never touches totalXP.
 
       // Authoritative Streak preservation:
       // Existing Firestore streak and highestStreak MUST NEVER be blindly overwritten or downgraded by a stale write
@@ -517,51 +508,17 @@ export async function recordExperimentInFirestore(uid, experimentId, expData = {
 
 /**
  * Atomically award XP in Firestore users/{uid}.totalXP and sync calculated level.
- * Prevents race conditions and cross-device overwrites.
+ * 
+ * NOTE: This function is now a no-op for security. XP writes to users/{uid}.totalXP
+ * must go through the server-verified pathway (POST /api/leaderboard/sync/xp-event
+ * via processXpEvent) which validates against authoritative catalogs. Clients cannot
+ * directly modify totalXP (enforced by Firestore rules).
  */
 export async function awardUserXpInFirestore(uid, amount, reason = "") {
-  if (!uid || !db || uid === "guest" || !amount || Number(amount) <= 0) return null;
-  if (!isCloudOperationAllowed()) {
-    console.log("[Firestore] Offline mode: Skipping awardUserXpInFirestore");
-    return null;
-  }
-
-  try {
-    const userRef = doc(db, "users", uid);
-    const now = new Date().toISOString();
-    const numAmount = Math.max(0, Number(amount) || 0);
-
-    // Atomic increment on server
-    await setDoc(userRef, {
-      totalXP: increment(numAmount),
-      lastActiveDate: now,
-      updatedAt: now
-    }, { merge: true });
-
-    console.log(`%c[Firestore] ✓ Atomically added +${numAmount} XP to users/${uid} (${reason})`, "color: #10b981; font-weight: bold;");
-
-    // Read authoritative total and update level if threshold crossed
-    const userSnap = await getDoc(userRef);
-    if (userSnap.exists()) {
-      const uData = userSnap.data();
-      const currentTotalXp = uData.totalXP || 0;
-      const rankInfo = calculateRankFromXp(currentTotalXp);
-
-      if (uData.level !== rankInfo.level) {
-        await setDoc(userRef, { level: rankInfo.level, updatedAt: now }, { merge: true });
-      }
-
-      return {
-        totalXP: currentTotalXp,
-        level: rankInfo.level,
-        rankInfo
-      };
-    }
-    return null;
-  } catch (err) {
-    console.error("[Firestore] awardUserXpInFirestore error:", err);
-    return null;
-  }
+  // Disabled: direct client writes to totalXP are prohibited.
+  // Use syncLeaderboardXpEvent() -> /api/leaderboard/sync/xp-event instead.
+  console.warn("[Firestore] awardUserXpInFirestore is disabled. Use server-verified XP sync instead.");
+  return null;
 }
 
 /**
@@ -632,10 +589,6 @@ export async function recordQuizAttemptInFirestore(uid, attemptData) {
       lastActiveDate: now,
       updatedAt: now
     };
-
-    if (xpEarned > 0) {
-      quizUserUpdates.totalXP = increment(xpEarned);
-    }
 
     if (score > 0) {
       const userSnap = await getDoc(userRef);

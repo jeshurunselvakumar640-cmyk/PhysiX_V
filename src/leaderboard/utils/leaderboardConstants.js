@@ -1,5 +1,6 @@
 /**
  * PhysiX Leaderboard Engine — Category & Presentation Constants
+ * Single All-Time leaderboard using users/{uid}.totalXP as the ranking source.
  */
 
 export const LEADERBOARD_CATEGORIES = [
@@ -9,27 +10,6 @@ export const LEADERBOARD_CATEGORIES = [
     scoreLabel: "Total XP",
     scoreUnit: "XP",
     description: "All-time cumulative leadership rankings across PhysiX."
-  },
-  {
-    id: "weekly",
-    label: "Weekly",
-    scoreLabel: "Weekly XP",
-    scoreUnit: "XP",
-    description: "XP earned this week (Monday–Sunday, Asia/Kolkata). Weekly #1 earns +100 Bonus XP."
-  },
-  {
-    id: "experiments",
-    label: "Experiments",
-    scoreLabel: "Completed Labs",
-    scoreUnit: "Labs",
-    description: "Ranked by unique verified laboratory experiments completed."
-  },
-  {
-    id: "quiz",
-    label: "Quiz Masters",
-    scoreLabel: "Quiz Points",
-    scoreUnit: "Pts",
-    description: "Ranked by server-validated quiz performance and average accuracy."
   }
 ];
 
