@@ -3716,6 +3716,17 @@
                       <input type="number" id="prop-vy" step="0.5" value="0" class="sandbox-num-input shc-vel-num" />
                     </div>
                   </div>
+
+                  <!-- Object Color Picker -->
+                  <div class="shc-slider-line">
+                    <div class="shc-slider-label-col">
+                      <label for="prop-color">OBJECT COLOR</label>
+                      <span id="val-prop-color" class="shc-num-val">#00f0ff</span>
+                    </div>
+                    <div class="shc-fader-track-container">
+                      <input type="color" id="prop-color" value="#00f0ff" class="shc-color-picker" />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -3761,6 +3772,41 @@
                     <span class="btn-label">ZERO-G</span>
                   </button>
                 </div>
+              </div>
+
+              <!-- 4. 3D PERSPECTIVE CONTROLS -->
+              <div class="shc-box shc-box-perspective">
+                <div class="shc-box-header">
+                  <span class="shc-box-title">3D PERSPECTIVE</span>
+                  <span id="val-sandbox-perspective" class="shc-num-val">45°</span>
+                </div>
+                <div class="shc-fader-track-container shc-perspective-fader-wrap">
+                  <div class="shc-fader-scale-ticks ticks-top"></div>
+                  <input type="range" id="sandbox-perspective" min="0" max="90" step="5" value="45"
+                    class="shc-knurled-slider" />
+                  <div class="shc-fader-scale-ticks ticks-bottom"></div>
+                </div>
+                <div class="shc-buttons-row shc-perspective-row">
+                  <button type="button" class="shc-concave-btn shc-btn-concave sandbox-persp-btn active"
+                    data-angle="45">
+                    <span class="btn-recess"></span>
+                    <span class="btn-dish"></span>
+                    <span class="btn-label">ISO</span>
+                  </button>
+                  <button type="button" class="shc-concave-btn shc-btn-concave sandbox-persp-btn" data-angle="0">
+                    <span class="btn-recess"></span>
+                    <span class="btn-dish"></span>
+                    <span class="btn-label">TOP</span>
+                  </button>
+                  <button type="button" class="shc-concave-btn shc-btn-concave sandbox-persp-btn" data-angle="90">
+                    <span class="btn-recess"></span>
+                    <span class="btn-dish"></span>
+                    <span class="btn-label">SIDE</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
               </div>
 
             </div>

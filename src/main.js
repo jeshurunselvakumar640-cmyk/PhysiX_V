@@ -2731,7 +2731,7 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
   }
 }
 
-function addStudentXp(amount, reason) {
+function addStudentXp(amount, reason, { experimentId, challengeId } = {}) {
   const user = auth.currentUser;
   const numAmount = Math.max(0, Number(amount) || 0);
   if (numAmount <= 0) return;
@@ -2762,6 +2762,20 @@ function addStudentXp(amount, reason) {
     }).catch(err => {
       console.error("[Firestore] Failed to award XP in cloud:", err);
     });
+
+    // 3. Sync verified XP event to leaderboard engine (server-authoritative, idempotent)
+    const normalizedType = challengeId ? "challenge" : (experimentId ? "experiment" : "experiment");
+    const eventId = challengeId ? `ch_${challengeId}` : (experimentId ? `exp_${experimentId}` : null);
+    if (eventId) {
+      syncLeaderboardXpEvent({
+        eventId,
+        eventType: normalizedType,
+        ...(challengeId ? { challengeId } : {}),
+        ...(experimentId ? { experimentId } : {}),
+        xpDelta: numAmount,
+        reason
+      }).catch(() => { });
+    }
   } else {
     if (!canPerformCloudOperation()) {
       showChallengeGraffiti(reason || "Laboratory Challenge Completed", numAmount);

@@ -49,7 +49,8 @@ function hasPemPrivateKeyShape(rawKey) {
 
 /**
  * Check whether required server-side Firebase Admin credentials are configured.
- * Validates that FIREBASE_PRIVATE_KEY is in PEM format (not just a raw hex string).
+ * Validates presence of project_id, client_email, and private_key (PEM format
+ * is validated lazily at initialization time via cert(), not here).
  */
 export function isFirebaseAdminConfigured() {
   if (mockOverrides) return true;
@@ -67,10 +68,7 @@ export function isFirebaseAdminConfigured() {
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
-  if (!projectId || !clientEmail || !privateKey) return false;
-
-  const formattedKey = formatPrivateKey(privateKey);
-  return Boolean(formattedKey.includes("-----BEGIN") && formattedKey.includes("PRIVATE KEY-----"));
+  return Boolean(projectId && clientEmail && privateKey);
 }
 
 /**
@@ -145,17 +143,13 @@ export function getAdminApp() {
   }
 
   const formattedKey = formatPrivateKey(rawKey);
-  if (!formattedKey.includes("-----BEGIN") || !formattedKey.includes("PRIVATE KEY-----")) {
-    console.warn("[Firebase Admin] FIREBASE_PRIVATE_KEY is not in valid PEM format.");
-    return null;
-  }
 
   try {
     adminApp = initializeApp({
       credential: cert({
         projectId,
         clientEmail,
-        privateKey: formatPrivateKey(rawKey)
+        privateKey: formattedKey
       })
     });
     return adminApp;

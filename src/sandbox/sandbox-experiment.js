@@ -25,6 +25,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     worldWidthMeters: 20.0,
     worldHeightMeters: 11.66,
     activeDeckTab: "forces", // "forces" | "challenges"
+    perspectiveAngle: 45, // degrees: 0=top, 45=iso, 90=side
     challenges: {
       thrust: {
         id: "sb-ch-thrust",
@@ -158,6 +159,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     setupObjectControls();
     setupForceControls();
     setupGravityControls();
+    setupPerspectiveControls();
     setupPresetControls();
     setupGraphTabControls();
     setupDeckTabControls();
@@ -225,18 +227,6 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     world.clear();
     state.isRunning = false;
     state.continuousForceDir = null;
-
-    // Static Ground / Floor Platform
-    world.addObject(new PhysicsObject({
-      name: "Floor Platform",
-      type: "platform",
-      isStatic: true,
-      x: 10.0,
-      y: 0.3,
-      width: 19.2,
-      height: 0.6,
-      color: "#334155"
-    }));
 
     // Dynamic Ball (Cyan)
     const ball = world.addObject(new PhysicsObject({
@@ -590,6 +580,8 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     const inputSize = document.getElementById("prop-size");
     const inputVx = document.getElementById("prop-vx");
     const inputVy = document.getElementById("prop-vy");
+    const inputColor = document.getElementById("prop-color");
+    const valColor = document.getElementById("val-prop-color");
 
     inputMass?.addEventListener("input", (e) => {
       const obj = world.getObject(state.selectedObjectId);
@@ -649,6 +641,15 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
         obj.vy = parseFloat(e.target.value) || 0;
         obj.saveInitialState();
         updateUI();
+      }
+    });
+
+    inputColor?.addEventListener("input", (e) => {
+      const obj = world.getObject(state.selectedObjectId);
+      if (obj) {
+        obj.color = e.target.value;
+        if (valColor) valColor.textContent = e.target.value;
+        renderCanvas();
       }
     });
   }
@@ -795,6 +796,35 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
   }
 
   /**
+   * 3D Perspective Controls - Adjust viewing angle for visual depth
+   */
+  function setupPerspectiveControls() {
+    const inputPersp = document.getElementById("sandbox-perspective");
+    const valPersp = document.getElementById("val-sandbox-perspective");
+    const perspButtons = document.querySelectorAll(".sandbox-persp-btn");
+
+    inputPersp?.addEventListener("input", (e) => {
+      const angle = parseFloat(e.target.value) || 45;
+      state.perspectiveAngle = angle;
+      if (valPersp) valPersp.textContent = `${angle}°`;
+      perspButtons.forEach(b => b.classList.remove("active"));
+      renderCanvas();
+    });
+
+    perspButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        perspButtons.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const angle = parseFloat(btn.getAttribute("data-angle")) || 45;
+        state.perspectiveAngle = angle;
+        if (inputPersp) inputPersp.value = angle;
+        if (valPersp) valPersp.textContent = `${angle}°`;
+        renderCanvas();
+      });
+    });
+  }
+
+  /**
    * Preset Scenarios
    */
   function setupPresetControls() {
@@ -829,18 +859,6 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     world.clear();
     setGravity(9.81);
 
-    // Floor
-    world.addObject(new PhysicsObject({
-      name: "Ground Surface",
-      type: "platform",
-      isStatic: true,
-      x: 10.0,
-      y: 0.3,
-      width: 19.2,
-      height: 0.6,
-      color: "#334155"
-    }));
-
     // Ball dropped from high altitude (8.5m)
     const ball = world.addObject(new PhysicsObject({
       name: "Gravity Sphere",
@@ -866,18 +884,6 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     world.clear();
     setGravity(9.81);
 
-    // Floor
-    world.addObject(new PhysicsObject({
-      name: "Friction Floor",
-      type: "platform",
-      isStatic: true,
-      x: 10.0,
-      y: 0.3,
-      width: 19.2,
-      height: 0.6,
-      color: "#334155"
-    }));
-
     // Box with friction
     const box = world.addObject(new PhysicsObject({
       name: "Cargo Crate",
@@ -897,6 +903,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     state.continuousForceDir = "right";
     const sliderF = document.getElementById("input-force-magnitude");
     if (sliderF) sliderF.value = 35;
+
     const valF = document.getElementById("val-force-magnitude");
     if (valF) valF.textContent = "35 N";
     updateForceButtonsUI();
@@ -953,18 +960,6 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     world.clear();
     setGravity(9.81);
 
-    // Elevated Long Platform
-    world.addObject(new PhysicsObject({
-      name: "Test Track",
-      type: "platform",
-      isStatic: true,
-      x: 10.0,
-      y: 4.5,
-      width: 18.0,
-      height: 0.5,
-      color: "#334155"
-    }));
-
     // Box 1: Low Friction (Teflon / Ice)
     const boxLow = world.addObject(new PhysicsObject({
       name: "Low Friction Crate",
@@ -995,18 +990,6 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       friction: 0.65,
       restitution: 0.2,
       color: "#ffaa00"
-    }));
-
-    // Ground floor
-    world.addObject(new PhysicsObject({
-      name: "Ground Floor",
-      type: "platform",
-      isStatic: true,
-      x: 10.0,
-      y: 0.3,
-      width: 19.2,
-      height: 0.6,
-      color: "#334155"
     }));
 
     world.saveAllInitialStates();
@@ -1096,15 +1079,25 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     }
 
     // ========================================
-    // 2. RENDER OBJECTS (Realistic Physics Bodies)
+    // 2. Apply 3D Perspective Transform
+    // ========================================
+    const perspRad = (state.perspectiveAngle || 45) * Math.PI / 180;
+    const perspSkew = Math.tan(perspRad) * 0.15;
+    ctx.save();
+    ctx.transform(1, 0, perspSkew, 1, 0, 0);
+
+    // ========================================
+    // 3. RENDER OBJECTS (Realistic Physics Bodies)
     // ========================================
     for (let i = 0; i < world.objects.length; i++) {
       const obj = world.objects[i];
       renderObject(obj);
     }
 
+    ctx.restore();
+
     // ========================================
-    // 3. Render Active Simulation Banner Overlays
+    // 4. Render Active Simulation Banner Overlays
     // ========================================
     renderCanvasHUD(w, h);
   }
@@ -1610,6 +1603,8 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
 
       if (inputVx && document.activeElement !== inputVx) inputVx.value = obj.vx.toFixed(2);
       if (inputVy && document.activeElement !== inputVy) inputVy.value = obj.vy.toFixed(2);
+      if (inputColor) inputColor.value = obj.color || "#00f0ff";
+      if (valColor) valColor.textContent = obj.color || "#00f0ff";
     }
   }
 

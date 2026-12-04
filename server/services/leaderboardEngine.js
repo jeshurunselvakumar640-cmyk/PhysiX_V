@@ -99,7 +99,24 @@ export const AUTHORITATIVE_MILESTONE_REWARDS = Object.freeze({
   allExperiments: Object.freeze({ key: "allExperiments", eventId: "milestone_allExperiments", challengeId: "milestone.allExperiments", xp: 2000, requiredExperiments: 14 })
 });
 
-export const ALLOWED_XP_EVENT_TYPES = Object.freeze(["challenge", "milestone"]);
+export const AUTHORITATIVE_EXPERIMENT_XP = Object.freeze({
+  projectile: 225,
+  optical: 375,
+  "colour-sensor": 375,
+  "hall-effect": 375,
+  sandbox: 375,
+  diffraction: 750,
+  diode: 710,
+  "pof-attenuation": 800,
+  planck: 375,
+  "laser-divergence": 375,
+  "ultrasonic-sensor": 225,
+  "wedge-film": 300,
+  "newtons-rings": 300,
+  "rtd-sensor": 450
+});
+
+export const ALLOWED_XP_EVENT_TYPES = Object.freeze(["challenge", "milestone", "experiment"]);
 
 /**
  * Resolves a leaderboard XP event purely from server-authoritative catalogs and
@@ -138,30 +155,60 @@ export function resolveAuthoritativeXpEvent(payload = {}) {
   }
 
   // eventType === "milestone"
-  const rawEventId = String(payload.eventId || "").trim();
-  const rawKey = String(payload.milestoneKey || "").trim() ||
-    (rawEventId.startsWith("milestone_") ? rawEventId.slice("milestone_".length) : rawEventId);
+  if (eventType === "milestone") {
+    const rawEventId = String(payload.eventId || "").trim();
+    const rawKey = String(payload.milestoneKey || "").trim() ||
+      (rawEventId.startsWith("milestone_") ? rawEventId.slice("milestone_".length) : rawEventId);
 
-  if (!rawKey || !Object.prototype.hasOwnProperty.call(AUTHORITATIVE_MILESTONE_REWARDS, rawKey)) {
-    throw new Error(`Invalid milestone event "${rawEventId || rawKey}".`);
-  }
-
-  const spec = AUTHORITATIVE_MILESTONE_REWARDS[rawKey];
-  if (payload.xpDelta !== undefined && payload.xpDelta !== null) {
-    const clientDelta = Number(payload.xpDelta);
-    if (!Number.isFinite(clientDelta) || Math.floor(clientDelta) <= 0 || Math.floor(clientDelta) !== spec.xp) {
-      throw new Error(`Invalid xpDelta (${payload.xpDelta}) for milestone "${spec.eventId}".`);
+    if (!rawKey || !Object.prototype.hasOwnProperty.call(AUTHORITATIVE_MILESTONE_REWARDS, rawKey)) {
+      throw new Error(`Invalid milestone event "${rawEventId || rawKey}".`);
     }
+
+    const spec = AUTHORITATIVE_MILESTONE_REWARDS[rawKey];
+    if (payload.xpDelta !== undefined && payload.xpDelta !== null) {
+      const clientDelta = Number(payload.xpDelta);
+      if (!Number.isFinite(clientDelta) || Math.floor(clientDelta) <= 0 || Math.floor(clientDelta) !== spec.xp) {
+        throw new Error(`Invalid xpDelta (${payload.xpDelta}) for milestone "${spec.eventId}".`);
+      }
+    }
+
+    return {
+      eventType: "milestone",
+      milestoneKey: spec.key,
+      challengeId: spec.challengeId,
+      requiredExperiments: spec.requiredExperiments || 0,
+      eventId: spec.eventId,
+      xpDelta: spec.xp
+    };
   }
 
-  return {
-    eventType: "milestone",
-    milestoneKey: spec.key,
-    challengeId: spec.challengeId,
-    requiredExperiments: spec.requiredExperiments || 0,
-    eventId: spec.eventId,
-    xpDelta: spec.xp
-  };
+  // eventType === "experiment"
+  if (eventType === "experiment") {
+    const rawExperimentId = String(payload.experimentId || payload.eventId || "").trim();
+    const canonExperimentId = normalizeExperimentId(rawExperimentId);
+    if (!canonExperimentId) {
+      throw new Error(`Unrecognized experimentId: "${rawExperimentId || ""}".`);
+    }
+
+    const authoritativeXp = AUTHORITATIVE_EXPERIMENT_XP[canonExperimentId];
+    if (authoritativeXp === undefined) {
+      throw new Error(`No authoritative XP defined for experiment "${canonExperimentId}".`);
+    }
+
+    if (payload.xpDelta !== undefined && payload.xpDelta !== null) {
+      const clientDelta = Number(payload.xpDelta);
+      if (!Number.isFinite(clientDelta) || Math.floor(clientDelta) <= 0 || Math.floor(clientDelta) !== authoritativeXp) {
+        throw new Error(`Invalid xpDelta (${payload.xpDelta}) for experiment "${canonExperimentId}".`);
+      }
+    }
+
+    return {
+      eventType: "experiment",
+      experimentId: canonExperimentId,
+      eventId: sanitizeKeySegment(`exp_${canonExperimentId}`, 100),
+      xpDelta: authoritativeXp
+    };
+  }
 }
 
 export const CANONICAL_EXPERIMENT_MAP = {
@@ -466,6 +513,13 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
     }
   }
 
+  if (eventType === "experiment") {
+    // Strictly trust authoritative Firestore users/{uid}/experiments/{experimentId} completion record
+    if (!authUser.completedExperimentIds.includes(resolvedEvent.experimentId)) {
+      throw new Error(`Experiment "${resolvedEvent.experimentId}" is not marked completed in authoritative user records.`);
+    }
+  }
+
   const displayName = sanitizeDisplayName(payload.displayName || authUser.displayName, authUser.displayName);
   const photoURL = payload.photoURL !== undefined ? sanitizePhotoUrl(payload.photoURL) : authUser.photoURL;
 
@@ -486,7 +540,7 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
     const uData = userSnap.data() || {};
     const completedChallenges = Array.isArray(uData.completedChallenges) ? uData.completedChallenges : [];
 
-    // Validate challenge / milestone eligibility against trusted Firestore records
+    // Validate challenge / milestone / experiment eligibility against trusted Firestore records
     if (eventType === "challenge") {
       if (!completedChallenges.includes(resolvedEvent.challengeId)) {
         throw new Error(`Challenge "${resolvedEvent.challengeId}" is not completed in authoritative user records.`);
@@ -498,6 +552,11 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
       );
       if (!rewardRecorded) {
         throw new Error(`Milestone "${resolvedEvent.milestoneKey}" is not completed in authoritative user records.`);
+      }
+    } else if (eventType === "experiment") {
+      const completedExps = Array.isArray(uData.completedExperimentIds) ? uData.completedExperimentIds : [];
+      if (!completedExps.includes(resolvedEvent.experimentId)) {
+        throw new Error(`Experiment "${resolvedEvent.experimentId}" is not completed in authoritative user records.`);
       }
     }
 
@@ -538,6 +597,7 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
       xpDelta,
       weekId: weekInfo.weekId,
       seasonId: weekInfo.seasonId,
+      ...(eventType === "experiment" ? { experimentId: resolvedEvent.experimentId } : {}),
       reason: typeof payload.reason === "string" ? payload.reason.slice(0, 140) : "",
       processedAt: FieldValue.serverTimestamp(),
       processedAtMs: nowMs
