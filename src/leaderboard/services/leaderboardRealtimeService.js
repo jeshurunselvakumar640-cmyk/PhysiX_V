@@ -63,34 +63,24 @@ export function subscribeToLeaderboardCategory(category, options = {}, callbacks
         collection(db, collName),
         where("weekId", "==", targetWeekId),
         orderBy("weeklyXP", "desc"),
-        orderBy("xpReachedAt", "asc"),
-        orderBy("userId", "asc"),
         limit(50)
       );
     } else if (category === "experiments") {
       q = query(
         collection(db, collName),
         orderBy("experimentsCompleted", "desc"),
-        orderBy("totalXP", "desc"),
-        orderBy("completedAt", "asc"),
-        orderBy("userId", "asc"),
         limit(50)
       );
     } else if (category === "quiz") {
       q = query(
         collection(db, collName),
         orderBy("quizPoints", "desc"),
-        orderBy("avgScore", "desc"),
-        orderBy("updatedAt", "asc"),
-        orderBy("userId", "asc"),
         limit(50)
       );
     } else {
       q = query(
         collection(db, collName),
         orderBy("totalXP", "desc"),
-        orderBy("xpReachedAt", "asc"),
-        orderBy("userId", "asc"),
         limit(50)
       );
     }

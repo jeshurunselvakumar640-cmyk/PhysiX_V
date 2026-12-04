@@ -181,6 +181,7 @@ export function createLeaderboardPageController({
       onError: () => {
         state.isRealtimeConnected = false;
         state.isRealtimeConnecting = false;
+        state.activeRealtimeKey = null; // Allow re-subscription on next loadCategory call
         updateConnectionStatus(false);
       }
     });

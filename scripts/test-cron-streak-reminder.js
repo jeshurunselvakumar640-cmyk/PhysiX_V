@@ -77,26 +77,20 @@ describe("Stage 4: Server-Side Streak Reminder Cron Endpoint & Service (Targeted
       assert.equal(isFirebaseAdminConfigured(), true);
     });
 
-    test("getAdminApp throws sanitized error when required environment variables are missing", () => {
+    test("getAdminApp returns null when required environment variables are missing", () => {
       delete process.env.FIREBASE_CLIENT_EMAIL;
       delete process.env.FIREBASE_PRIVATE_KEY;
       delete process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 
-      assert.throws(
-        () => getAdminApp(),
-        (err) => err.message.includes("Firebase Admin credentials are not configured")
-      );
+      assert.equal(getAdminApp(), null);
     });
 
-    test("getAdminApp throws error when private key formatting is invalid without crashing on undefined properties", () => {
+    test("getAdminApp returns null when private key formatting is invalid without crashing", () => {
       process.env.FIREBASE_PROJECT_ID = "physix-d4860";
       process.env.FIREBASE_CLIENT_EMAIL = "test@physix-d4860.iam.gserviceaccount.com";
       process.env.FIREBASE_PRIVATE_KEY = "7c12dd8023a3833f513a8cebd2b50b089df8d9d8"; // invalid PEM key
 
-      assert.throws(
-        () => getAdminApp(),
-        (err) => err.message.includes("Firebase Admin initialization failed")
-      );
+      assert.equal(getAdminApp(), null);
     });
 
     test("getAdminApp initializes singleton app, reuses existing app, and provides modular Firestore/Messaging", () => {

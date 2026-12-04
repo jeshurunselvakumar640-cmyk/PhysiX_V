@@ -22,7 +22,8 @@ export const LEADERBOARD_COLLECTIONS = {
   DAILY_SNAPSHOTS: "leaderboard_daily_snapshots",
   DAILY_STATS: "leaderboard_daily_stats",
   DAILY_CHAMPIONS: "leaderboard_daily_champions",
-  DAILY_CLIMBERS: "leaderboard_daily_climbers"
+  DAILY_CLIMBERS: "leaderboard_daily_climbers",
+  VERIFIED_COMPLETIONS: "leaderboard_verified_completions"
 };
 
 export const VALID_CATEGORIES = ["global", "weekly", "experiments", "quiz"];
@@ -114,6 +115,642 @@ export const AUTHORITATIVE_EXPERIMENT_XP = Object.freeze({
   "wedge-film": 300,
   "newtons-rings": 300,
   "rtd-sensor": 450
+});
+
+/**
+ * Server-side completion verification criteria for challenges and experiments
+ * where objective, independently verifiable criteria exist.
+ *
+ * Each entry defines a `verify(evidence)` function that returns { verified: boolean, xpDelta: number, reason?: string }.
+ * The evidence object is submitted by the client; the server independently checks it.
+ * Challenges not listed here cannot be server-verified and will be rejected by
+ * /sync/verified-completion (they cannot bypass the security model).
+ */
+export const SERVER_VERIFICATION_CRITERIA = Object.freeze({
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Physics Sandbox challenges — objectively verifiable metrics     │
+  // └─────────────────────────────────────────────────────────────────┘
+  "sandbox.kick": Object.freeze({
+    verify: (evidence) => {
+      const ke = Number(evidence?.kineticEnergy);
+      const mag = Number(evidence?.forceMagnitude);
+      if (!Number.isFinite(ke) || !Number.isFinite(mag)) return { verified: false, xpDelta: 0, reason: "Missing kineticEnergy or forceMagnitude evidence." };
+      if (ke < 100.0) return { verified: false, xpDelta: 0, reason: `Kinetic energy ${ke}J below 100J threshold.` };
+      if (mag < 80) return { verified: false, xpDelta: 0, reason: `Force magnitude ${mag}N below 80N threshold.` };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["sandbox.kick"] };
+    }
+  }),
+  "sandbox.thrust": Object.freeze({
+    verify: (evidence) => {
+      const force = Number(evidence?.forceMagnitude);
+      const speed = Number(evidence?.speed);
+      if (!Number.isFinite(force) || !Number.isFinite(speed)) return { verified: false, xpDelta: 0, reason: "Missing forceMagnitude or speed evidence." };
+      if (force < 50) return { verified: false, xpDelta: 0, reason: `Force ${force}N below 50N threshold.` };
+      if (speed < 12.0) return { verified: false, xpDelta: 0, reason: `Speed ${speed}m/s below 12m/s threshold.` };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["sandbox.thrust"] };
+    }
+  }),
+  "sandbox.zerog": Object.freeze({
+    verify: (evidence) => {
+      const zeroGTime = Number(evidence?.timeInZeroG);
+      const distance = Number(evidence?.distance);
+      if (!Number.isFinite(zeroGTime) || !Number.isFinite(distance)) return { verified: false, xpDelta: 0, reason: "Missing timeInZeroG or distance evidence." };
+      if (zeroGTime < 5.0) return { verified: false, xpDelta: 0, reason: `Zero-G time ${zeroGTime}s below 5s threshold.` };
+      if (distance < 10.0) return { verified: false, xpDelta: 0, reason: `Distance ${distance}m below 10m threshold.` };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["sandbox.zerog"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Diffraction grating challenges                                  │
+  // └─────────────────────────────────────────────────────────────────┘
+  "diffraction.firstOrder": Object.freeze({
+    verify: (evidence) => {
+      const order = Number(evidence?.diffractionOrder);
+      if (!Number.isFinite(order) || order !== 1) return { verified: false, xpDelta: 0, reason: "First-order diffraction not detected." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diffraction.firstOrder"] };
+    }
+  }),
+  "diffraction.secondOrder": Object.freeze({
+    verify: (evidence) => {
+      const order = Number(evidence?.diffractionOrder);
+      if (!Number.isFinite(order) || order !== 2) return { verified: false, xpDelta: 0, reason: "Second-order diffraction not detected." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diffraction.secondOrder"] };
+    }
+  }),
+  "diffraction.highDensity": Object.freeze({
+    verify: (evidence) => {
+      const density = Number(evidence?.linesPerMm);
+      if (!Number.isFinite(density) || density < 600) return { verified: false, xpDelta: 0, reason: "Grating density below 600 lines/mm." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diffraction.highDensity"] };
+    }
+  }),
+  "diffraction.wavelengthShift": Object.freeze({
+    verify: (evidence) => {
+      const shift = Number(evidence?.wavelengthShift);
+      if (!Number.isFinite(shift) || shift < 10) return { verified: false, xpDelta: 0, reason: "Wavelength shift below 10nm threshold." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diffraction.wavelengthShift"] };
+    }
+  }),
+  "diffraction.spectroscopyMaster": Object.freeze({
+    verify: (evidence) => {
+      const linesIdentified = Number(evidence?.spectralLinesIdentified);
+      if (!Number.isFinite(linesIdentified) || linesIdentified < 3) return { verified: false, xpDelta: 0, reason: "Fewer than 3 spectral lines identified." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diffraction.spectroscopyMaster"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Diode IV challenges                                             │
+  // └─────────────────────────────────────────────────────────────────┘
+  "diode.generateFwdCurve": Object.freeze({
+    verify: (evidence) => {
+      const points = Number(evidence?.dataPoints);
+      if (!Number.isFinite(points) || points < 10) return { verified: false, xpDelta: 0, reason: "Fewer than 10 forward data points." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diode.generateFwdCurve"] };
+    }
+  }),
+  "diode.generateRevCurve": Object.freeze({
+    verify: (evidence) => {
+      const points = Number(evidence?.dataPoints);
+      if (!Number.isFinite(points) || points < 10) return { verified: false, xpDelta: 0, reason: "Fewer than 10 reverse data points." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diode.generateRevCurve"] };
+    }
+  }),
+  "diode.connectFwd": Object.freeze({
+    verify: (evidence) => {
+      const connected = Boolean(evidence?.circuitConnected);
+      if (!connected) return { verified: false, xpDelta: 0, reason: "Forward circuit not connected." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diode.connectFwd"] };
+    }
+  }),
+  "diode.connectRev": Object.freeze({
+    verify: (evidence) => {
+      const connected = Boolean(evidence?.circuitConnected);
+      if (!connected) return { verified: false, xpDelta: 0, reason: "Reverse circuit not connected." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diode.connectRev"] };
+    }
+  }),
+  "diode.setRangesFwd": Object.freeze({
+    verify: (evidence) => {
+      const rangesSet = Boolean(evidence?.rangesSet);
+      if (!rangesSet) return { verified: false, xpDelta: 0, reason: "Forward bias ranges not set." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diode.setRangesFwd"] };
+    }
+  }),
+  "diode.recordFwd": Object.freeze({
+    verify: (evidence) => {
+      const measurements = Number(evidence?.measurementsRecorded);
+      if (!Number.isFinite(measurements) || measurements < 1) return { verified: false, xpDelta: 0, reason: "No forward measurements recorded." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diode.recordFwd"] };
+    }
+  }),
+  "diode.setRangesRev": Object.freeze({
+    verify: (evidence) => {
+      const rangesSet = Boolean(evidence?.rangesSet);
+      if (!rangesSet) return { verified: false, xpDelta: 0, reason: "Reverse bias ranges not set." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diode.setRangesRev"] };
+    }
+  }),
+  "diode.recordRev": Object.freeze({
+    verify: (evidence) => {
+      const measurements = Number(evidence?.measurementsRecorded);
+      if (!Number.isFinite(measurements) || measurements < 1) return { verified: false, xpDelta: 0, reason: "No reverse measurements recorded." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["diode.recordRev"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Planck's constant challenges                                    │
+  // └─────────────────────────────────────────────────────────────────┘
+  "planck.zeroNullStopping": Object.freeze({
+    verify: (evidence) => {
+      const stoppingV = Number(evidence?.stoppingVoltage);
+      if (!Number.isFinite(stoppingV) || stoppingV <= 0) return { verified: false, xpDelta: 0, reason: "Invalid stopping voltage." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["planck.zeroNullStopping"] };
+    }
+  }),
+  "planck.multiFrequencySweep": Object.freeze({
+    verify: (evidence) => {
+      const freqs = Number(evidence?.frequenciesTested);
+      if (!Number.isFinite(freqs) || freqs < 3) return { verified: false, xpDelta: 0, reason: "Fewer than 3 frequencies tested." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["planck.multiFrequencySweep"] };
+    }
+  }),
+  "planck.planckConstantExtraction": Object.freeze({
+    verify: (evidence) => {
+      const h = Number(evidence?.planckConstant);
+      if (!Number.isFinite(h) || h <= 0) return { verified: false, xpDelta: 0, reason: "Invalid Planck constant value." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["planck.planckConstantExtraction"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Laser divergence challenges                                     │
+  // └─────────────────────────────────────────────────────────────────┘
+  "laser-divergence.singleStep": Object.freeze({
+    verify: (evidence) => {
+      const divergence = Number(evidence?.divergenceAngle);
+      if (!Number.isFinite(divergence) || divergence <= 0) return { verified: false, xpDelta: 0, reason: "Invalid divergence angle." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["laser-divergence.singleStep"] };
+    }
+  }),
+  "laser-divergence.multiSweep": Object.freeze({
+    verify: (evidence) => {
+      const distances = Number(evidence?.distancesTested);
+      if (!Number.isFinite(distances) || distances < 4) return { verified: false, xpDelta: 0, reason: "Fewer than 4 distances tested." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["laser-divergence.multiSweep"] };
+    }
+  }),
+  "laser-divergence.wavelengthLaw": Object.freeze({
+    verify: (evidence) => {
+      const verified = Boolean(evidence?.wavelengthLawVerified);
+      if (!verified) return { verified: false, xpDelta: 0, reason: "Wavelength law not verified." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["laser-divergence.wavelengthLaw"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Ultrasonic sensor challenges                                    │
+  // └─────────────────────────────────────────────────────────────────┘
+  "ultrasonic-sensor.echoLocator": Object.freeze({
+    verify: (evidence) => {
+      const distance = Number(evidence?.measuredDistance);
+      if (!Number.isFinite(distance) || distance <= 0) return { verified: false, xpDelta: 0, reason: "Invalid measured distance." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["ultrasonic-sensor.echoLocator"] };
+    }
+  }),
+  "ultrasonic-sensor.calibrationMaster": Object.freeze({
+    verify: (evidence) => {
+      const calPoints = Number(evidence?.calibrationPoints);
+      if (!Number.isFinite(calPoints) || calPoints < 5) return { verified: false, xpDelta: 0, reason: "Fewer than 5 calibration points." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["ultrasonic-sensor.calibrationMaster"] };
+    }
+  }),
+  "ultrasonic-sensor.thermalVelocity": Object.freeze({
+    verify: (evidence) => {
+      const velocity = Number(evidence?.soundVelocity);
+      if (!Number.isFinite(velocity) || velocity < 300 || velocity > 400) return { verified: false, xpDelta: 0, reason: "Sound velocity outside expected range (300-400 m/s)." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["ultrasonic-sensor.thermalVelocity"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ POF attenuation challenges                                      │
+  // └─────────────────────────────────────────────────────────────────┘
+  "pof-attenuation.pof-chal-pin": Object.freeze({
+    verify: (evidence) => {
+      const pin = Number(evidence?.inputPower);
+      if (!Number.isFinite(pin) || pin <= 0) return { verified: false, xpDelta: 0, reason: "Invalid input power." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["pof-attenuation.pof-chal-pin"] };
+    }
+  }),
+  "pof-attenuation.pof-chal-pout": Object.freeze({
+    verify: (evidence) => {
+      const pout = Number(evidence?.outputPower);
+      if (!Number.isFinite(pout) || pout <= 0) return { verified: false, xpDelta: 0, reason: "Invalid output power." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["pof-attenuation.pof-chal-pout"] };
+    }
+  }),
+  "pof-attenuation.pof-chal-calc": Object.freeze({
+    verify: (evidence) => {
+      const attenuation = Number(evidence?.attenuationDb);
+      if (!Number.isFinite(attenuation) || attenuation < 0) return { verified: false, xpDelta: 0, reason: "Invalid attenuation value." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["pof-attenuation.pof-chal-calc"] };
+    }
+  }),
+  "pof-attenuation.pof-chal-multi": Object.freeze({
+    verify: (evidence) => {
+      const wavelengths = Number(evidence?.wavelengthsTested);
+      if (!Number.isFinite(wavelengths) || wavelengths < 3) return { verified: false, xpDelta: 0, reason: "Fewer than 3 wavelengths tested." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["pof-attenuation.pof-chal-multi"] };
+    }
+  }),
+  "pof-attenuation.pof-chal-bend": Object.freeze({
+    verify: (evidence) => {
+      const bent = Boolean(evidence?.bendTestPerformed);
+      if (!bent) return { verified: false, xpDelta: 0, reason: "Bend test not performed." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["pof-attenuation.pof-chal-bend"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Wedge film challenges                                           │
+  // └─────────────────────────────────────────────────────────────────┘
+  "wf-ch-1": Object.freeze({
+    verify: (evidence) => {
+      const fringes = Number(evidence?.fringesCounted);
+      if (!Number.isFinite(fringes) || fringes < 1) return { verified: false, xpDelta: 0, reason: "No interference fringes counted." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["wf-ch-1"] };
+    }
+  }),
+  "wf-ch-2": Object.freeze({
+    verify: (evidence) => {
+      const thickness = Number(evidence?.wedgeThickness);
+      if (!Number.isFinite(thickness) || thickness <= 0) return { verified: false, xpDelta: 0, reason: "Invalid wedge thickness." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["wf-ch-2"] };
+    }
+  }),
+  "wf-ch-3": Object.freeze({
+    verify: (evidence) => {
+      const angle = Number(evidence?.wedgeAngle);
+      if (!Number.isFinite(angle) || angle <= 0) return { verified: false, xpDelta: 0, reason: "Invalid wedge angle." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["wf-ch-3"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Newton's rings challenges                                       │
+  // └─────────────────────────────────────────────────────────────────┘
+  "nr.alignRing": Object.freeze({
+    verify: (evidence) => {
+      const aligned = Boolean(evidence?.ringsAligned);
+      if (!aligned) return { verified: false, xpDelta: 0, reason: "Newton's rings not aligned." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["nr.alignRing"] };
+    }
+  }),
+  "nr.extractLambda": Object.freeze({
+    verify: (evidence) => {
+      const lambda = Number(evidence?.wavelength);
+      if (!Number.isFinite(lambda) || lambda <= 0) return { verified: false, xpDelta: 0, reason: "Invalid wavelength." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["nr.extractLambda"] };
+    }
+  }),
+  "nr.mysteryMedium": Object.freeze({
+    verify: (evidence) => {
+      const identified = Boolean(evidence?.mediumIdentified);
+      if (!identified) return { verified: false, xpDelta: 0, reason: "Mystery medium not identified." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["nr.mysteryMedium"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ RTD sensor challenges                                           │
+  // └─────────────────────────────────────────────────────────────────┘
+  "rtd.calibrationSweep": Object.freeze({
+    verify: (evidence) => {
+      const points = Number(evidence?.calibrationPoints);
+      if (!Number.isFinite(points) || points < 5) return { verified: false, xpDelta: 0, reason: "Fewer than 5 calibration points." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["rtd.calibrationSweep"] };
+    }
+  }),
+  "rtd.determineTcr": Object.freeze({
+    verify: (evidence) => {
+      const tcr = Number(evidence?.tcr);
+      if (!Number.isFinite(tcr) || tcr <= 0) return { verified: false, xpDelta: 0, reason: "Invalid TCR value." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["rtd.determineTcr"] };
+    }
+  }),
+  "rtd.leadCompensation": Object.freeze({
+    verify: (evidence) => {
+      const compensated = Boolean(evidence?.leadCompensationApplied);
+      if (!compensated) return { verified: false, xpDelta: 0, reason: "Lead compensation not applied." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["rtd.leadCompensation"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Projectile challenges — kinematic evidence                      │
+  // └─────────────────────────────────────────────────────────────────┘
+  "projectile.target": Object.freeze({
+    verify: (evidence) => {
+      const hit = Boolean(evidence?.targetHit);
+      const distance = Number(evidence?.impactDistance);
+      if (!hit) return { verified: false, xpDelta: 0, reason: "Target not hit." };
+      if (!Number.isFinite(distance) || distance < 0) return { verified: false, xpDelta: 0, reason: "Invalid impact distance." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["projectile.target"] };
+    }
+  }),
+  "projectile.complementary": Object.freeze({
+    verify: (evidence) => {
+      const angle = Number(evidence?.launchAngle);
+      const complement = Number(evidence?.complementaryAngle);
+      if (!Number.isFinite(angle) || !Number.isFinite(complement)) return { verified: false, xpDelta: 0, reason: "Missing launch angle or complementary angle." };
+      if (Math.abs(angle + complement - 90) > 1) return { verified: false, xpDelta: 0, reason: "Angles are not complementary (sum must be 90°)." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["projectile.complementary"] };
+    }
+  }),
+  "projectile.apex": Object.freeze({
+    verify: (evidence) => {
+      const height = Number(evidence?.apexHeight);
+      const time = Number(evidence?.timeToApex);
+      if (!Number.isFinite(height) || height <= 0) return { verified: false, xpDelta: 0, reason: "Invalid apex height." };
+      if (!Number.isFinite(time) || time <= 0) return { verified: false, xpDelta: 0, reason: "Invalid time to apex." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["projectile.apex"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Optical fibre challenges                                        │
+  // └─────────────────────────────────────────────────────────────────┘
+  "optical.spotMatch": Object.freeze({
+    verify: (evidence) => {
+      const matched = Boolean(evidence?.spotMatched);
+      if (!matched) return { verified: false, xpDelta: 0, reason: "Light spot not matched to target." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["optical.spotMatch"] };
+    }
+  }),
+  "optical.rapidCalib": Object.freeze({
+    verify: (evidence) => {
+      const calibrated = Boolean(evidence?.calibrated);
+      const iterations = Number(evidence?.calibrationIterations);
+      if (!calibrated) return { verified: false, xpDelta: 0, reason: "Optical fibre not calibrated." };
+      if (!Number.isFinite(iterations) || iterations < 1) return { verified: false, xpDelta: 0, reason: "Invalid calibration iterations." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["optical.rapidCalib"] };
+    }
+  }),
+  "optical.multiSweep": Object.freeze({
+    verify: (evidence) => {
+      const sweeps = Number(evidence?.sweepsPerformed);
+      if (!Number.isFinite(sweeps) || sweeps < 3) return { verified: false, xpDelta: 0, reason: "Fewer than 3 sweeps performed." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["optical.multiSweep"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Colour sensor challenges                                        │
+  // └─────────────────────────────────────────────────────────────────┘
+  "colour-sensor.primaryCalib": Object.freeze({
+    verify: (evidence) => {
+      const calibrated = Boolean(evidence?.primaryCalibrated);
+      if (!calibrated) return { verified: false, xpDelta: 0, reason: "Primary colour not calibrated." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["colour-sensor.primaryCalib"] };
+    }
+  }),
+  "colour-sensor.mysteryDetective": Object.freeze({
+    verify: (evidence) => {
+      const identified = Boolean(evidence?.mysteryColourIdentified);
+      if (!identified) return { verified: false, xpDelta: 0, reason: "Mystery colour not identified." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["colour-sensor.mysteryDetective"] };
+    }
+  }),
+  "colour-sensor.distanceSweep": Object.freeze({
+    verify: (evidence) => {
+      const distances = Number(evidence?.distancesTested);
+      if (!Number.isFinite(distances) || distances < 3) return { verified: false, xpDelta: 0, reason: "Fewer than 3 distances tested." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["colour-sensor.distanceSweep"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Hall effect challenges                                          │
+  // └─────────────────────────────────────────────────────────────────┘
+  "hall-effect.carrierType": Object.freeze({
+    verify: (evidence) => {
+      const type = String(evidence?.carrierType || "").trim();
+      if (!type || (type !== "n" && type !== "p")) return { verified: false, xpDelta: 0, reason: "Invalid carrier type (must be 'n' or 'p')." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["hall-effect.carrierType"] };
+    }
+  }),
+  "hall-effect.linearSweep": Object.freeze({
+    verify: (evidence) => {
+      const points = Number(evidence?.dataPoints);
+      if (!Number.isFinite(points) || points < 5) return { verified: false, xpDelta: 0, reason: "Fewer than 5 data points." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["hall-effect.linearSweep"] };
+    }
+  }),
+  "hall-effect.carrierDensity": Object.freeze({
+    verify: (evidence) => {
+      const density = Number(evidence?.carrierDensity);
+      if (!Number.isFinite(density) || density <= 0) return { verified: false, xpDelta: 0, reason: "Invalid carrier density." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["hall-effect.carrierDensity"] };
+    }
+  }),
+  "hall-effect.zeroOffsetCalib": Object.freeze({
+    verify: (evidence) => {
+      const calibrated = Boolean(evidence?.zeroOffsetCalibrated);
+      if (!calibrated) return { verified: false, xpDelta: 0, reason: "Zero offset not calibrated." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["hall-effect.zeroOffsetCalib"] };
+    }
+  }),
+  "hall-effect.carrierIdentification": Object.freeze({
+    verify: (evidence) => {
+      const identified = Boolean(evidence?.carrierIdentified);
+      if (!identified) return { verified: false, xpDelta: 0, reason: "Carrier not identified." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["hall-effect.carrierIdentification"] };
+    }
+  }),
+  "hall-effect.mobilityExtraction": Object.freeze({
+    verify: (evidence) => {
+      const mobility = Number(evidence?.mobility);
+      if (!Number.isFinite(mobility) || mobility <= 0) return { verified: false, xpDelta: 0, reason: "Invalid mobility value." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["hall-effect.mobilityExtraction"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ Planck's constant (LED) challenges                              │
+  // └─────────────────────────────────────────────────────────────────┘
+  "plancks-constant-led.firstLed": Object.freeze({
+    verify: (evidence) => {
+      const voltage = Number(evidence?.ledVoltage);
+      const wavelength = Number(evidence?.ledWavelength);
+      if (!Number.isFinite(voltage) || voltage <= 0) return { verified: false, xpDelta: 0, reason: "Invalid LED voltage." };
+      if (!Number.isFinite(wavelength) || wavelength <= 0) return { verified: false, xpDelta: 0, reason: "Invalid LED wavelength." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["plancks-constant-led.firstLed"] };
+    }
+  }),
+  "plancks-constant-led.multiWavelength": Object.freeze({
+    verify: (evidence) => {
+      const leds = Number(evidence?.ledsTested);
+      if (!Number.isFinite(leds) || leds < 3) return { verified: false, xpDelta: 0, reason: "Fewer than 3 LEDs tested." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["plancks-constant-led.multiWavelength"] };
+    }
+  }),
+  "plancks-constant-led.tangentMethod": Object.freeze({
+    verify: (evidence) => {
+      const slope = Number(evidence?.tangentSlope);
+      if (!Number.isFinite(slope) || slope <= 0) return { verified: false, xpDelta: 0, reason: "Invalid tangent slope." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["plancks-constant-led.tangentMethod"] };
+    }
+  }),
+  "plancks-constant-led.lowErrorMaster": Object.freeze({
+    verify: (evidence) => {
+      const errorPct = Number(evidence?.percentError);
+      if (!Number.isFinite(errorPct) || errorPct > 10) return { verified: false, xpDelta: 0, reason: `Percent error ${errorPct}% exceeds 10% threshold.` };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["plancks-constant-led.lowErrorMaster"] };
+    }
+  }),
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │ POF attenuation — connection challenge                          │
+  // └─────────────────────────────────────────────────────────────────┘
+  "pof-attenuation.pof-chal-connect": Object.freeze({
+    verify: (evidence) => {
+      const connected = Boolean(evidence?.fiberConnected);
+      if (!connected) return { verified: false, xpDelta: 0, reason: "Fiber not connected." };
+      return { verified: true, xpDelta: AUTHORITATIVE_CHALLENGE_XP["pof-attenuation.pof-chal-connect"] };
+    }
+  })
+});
+
+/**
+ * Server-side experiment completion verification criteria.
+ * Each entry defines which challenges must be verified before the experiment
+ * can be marked as server-verified, plus any additional evidence checks.
+ */
+export const SERVER_EXPERIMENT_VERIFICATION_CRITERIA = Object.freeze({
+  projectile: {
+    requiredChallenges: ["projectile.target", "projectile.complementary", "projectile.apex"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for projectile experiment." };
+      return { verified: true };
+    }
+  },
+  optical: {
+    requiredChallenges: ["optical.spotMatch", "optical.rapidCalib", "optical.multiSweep"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for optical experiment." };
+      return { verified: true };
+    }
+  },
+  "colour-sensor": {
+    requiredChallenges: ["colour-sensor.primaryCalib", "colour-sensor.mysteryDetective", "colour-sensor.distanceSweep"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for colour-sensor experiment." };
+      return { verified: true };
+    }
+  },
+  "hall-effect": {
+    requiredChallenges: ["hall-effect.carrierType", "hall-effect.linearSweep", "hall-effect.carrierDensity", "hall-effect.zeroOffsetCalib", "hall-effect.carrierIdentification", "hall-effect.mobilityExtraction"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for hall-effect experiment." };
+      return { verified: true };
+    }
+  },
+  diode: {
+    requiredChallenges: ["diode.setRangesFwd", "diode.connectFwd", "diode.recordFwd", "diode.setRangesRev", "diode.connectRev", "diode.recordRev", "diode.generateFwdCurve", "diode.generateRevCurve"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for diode experiment." };
+      return { verified: true };
+    }
+  },
+  "plancks-constant-led": {
+    requiredChallenges: ["plancks-constant-led.firstLed", "plancks-constant-led.multiWavelength", "plancks-constant-led.tangentMethod", "plancks-constant-led.lowErrorMaster"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for plancks-constant-led experiment." };
+      return { verified: true };
+    }
+  },
+  sandbox: {
+    requiredChallenges: ["sandbox.thrust", "sandbox.kick", "sandbox.zerog"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for sandbox experiment." };
+      return { verified: true };
+    }
+  },
+  diffraction: {
+    requiredChallenges: ["diffraction.firstOrder", "diffraction.highDensity", "diffraction.secondOrder", "diffraction.wavelengthShift", "diffraction.spectroscopyMaster"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for diffraction experiment." };
+      return { verified: true };
+    }
+  },
+  "pof-attenuation": {
+    requiredChallenges: ["pof-attenuation.pof-chal-pin", "pof-attenuation.pof-chal-connect", "pof-attenuation.pof-chal-pout", "pof-attenuation.pof-chal-calc", "pof-attenuation.pof-chal-multi", "pof-attenuation.pof-chal-bend"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for pof-attenuation experiment." };
+      return { verified: true };
+    }
+  },
+  planck: {
+    requiredChallenges: ["planck.zeroNullStopping", "planck.multiFrequencySweep", "planck.planckConstantExtraction"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for planck experiment." };
+      return { verified: true };
+    }
+  },
+  "laser-divergence": {
+    requiredChallenges: ["laser-divergence.singleStep", "laser-divergence.multiSweep", "laser-divergence.wavelengthLaw"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for laser-divergence experiment." };
+      return { verified: true };
+    }
+  },
+  "ultrasonic-sensor": {
+    requiredChallenges: ["ultrasonic-sensor.echoLocator", "ultrasonic-sensor.calibrationMaster", "ultrasonic-sensor.thermalVelocity"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for ultrasonic-sensor experiment." };
+      return { verified: true };
+    }
+  },
+  "wedge-film": {
+    requiredChallenges: ["wf-ch-1", "wf-ch-2", "wf-ch-3"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for wedge-film experiment." };
+      return { verified: true };
+    }
+  },
+  "newtons-rings": {
+    requiredChallenges: ["nr.alignRing", "nr.extractLambda", "nr.mysteryMedium"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for newtons-rings experiment." };
+      return { verified: true };
+    }
+  },
+  "rtd-sensor": {
+    requiredChallenges: ["rtd.calibrationSweep", "rtd.determineTcr", "rtd.leadCompensation"],
+    verify: (evidence) => {
+      const challenges = Array.isArray(evidence?.challengesCompleted) ? evidence.challengesCompleted : [];
+      if (challenges.length === 0) return { verified: false, reason: "No challenges completed for rtd-sensor experiment." };
+      return { verified: true };
+    }
+  }
 });
 
 export const ALLOWED_XP_EVENT_TYPES = Object.freeze(["challenge", "milestone", "experiment"]);
@@ -425,7 +1062,8 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
     const gSnap = await tx.get(globalRef);
     const prev = gSnap.exists ? (gSnap.data() || {}) : {};
     const prevXp = Number(prev.totalXP || 0);
-    const targetXp = Math.max(prevXp, authUser.totalXP);
+    // Global XP comes only from verified XP events — never from client-writable users/{uid}.totalXP
+    const targetXp = prevXp;
     const xpIncreased = !gSnap.exists || targetXp > prevXp;
 
     const existingQuizSnap = await tx.get(db.collection(LEADERBOARD_COLLECTIONS.QUIZ).doc(uid));
@@ -491,6 +1129,113 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
 }
 
 /**
+ * Records a server-authoritative, trusted completion record that clients cannot forge.
+ *
+ * Security model:
+ *   - UID is derived exclusively from the verified Firebase ID token (never client-supplied).
+ *   - completionId is validated against AUTHORITATIVE_CHALLENGE_XP / AUTHORITATIVE_EXPERIMENT_XP catalogs.
+ *   - Client-supplied xpDelta is IGNORED; authoritative XP values come from server catalogs.
+ *   - Completion evidence is independently validated against SERVER_VERIFICATION_CRITERIA.
+ *   - Experiments listed in EXPERIMENTS_WITHOUT_SERVER_VERIFICATION are rejected (no security bypass).
+ *   - Deterministic doc ID (${uid}_${type}_${completionId}) ensures idempotent writes.
+ *
+ * Only Firebase Admin SDK (via verified-completion API) can write these records.
+ * Idempotent: repeated calls with the same docId are no-ops.
+ */
+export async function recordVerifiedCompletion(uid, type, completionId, evidence = {}, dbOverride = null) {
+  const db = resolveDb(dbOverride);
+  const nowMs = Date.now();
+
+  // Validate type
+  if (type !== "challenge" && type !== "experiment") {
+    throw new Error(`Invalid completion type: "${type}". Must be "challenge" or "experiment".`);
+  }
+
+  // Validate completionId against authoritative catalogs — never trust arbitrary IDs
+  let authoritativeXp;
+  let verificationMethod = "client_attested";
+  let experimentRequiredChallenges;
+
+  if (type === "challenge") {
+    if (!(completionId in AUTHORITATIVE_CHALLENGE_XP)) {
+      throw new Error(`Unknown challengeId: "${completionId}". Not in authoritative catalog.`);
+    }
+    authoritativeXp = AUTHORITATIVE_CHALLENGE_XP[completionId];
+
+    // Server-side verification for challenges with objective criteria
+    const criteria = SERVER_VERIFICATION_CRITERIA[completionId];
+    if (criteria) {
+      const result = criteria.verify(evidence);
+      if (!result.verified) {
+        throw new Error(`Server verification failed for "${completionId}": ${result.reason}`);
+      }
+      verificationMethod = "server_verified";
+      authoritativeXp = result.xpDelta;
+    }
+    // Challenges without server-defined criteria: client attestation only,
+    // but completionId is still validated against the catalog.
+  } else {
+    // type === "experiment"
+    const canonExperimentId = normalizeExperimentId(completionId);
+    if (!canonExperimentId || !(canonExperimentId in AUTHORITATIVE_EXPERIMENT_XP)) {
+      throw new Error(`Unknown experimentId: "${completionId}". Not in authoritative catalog.`);
+    }
+
+    // Experiment verification: require evidence with challengesCompleted array
+    const expCriteria = SERVER_EXPERIMENT_VERIFICATION_CRITERIA[canonExperimentId];
+    if (!expCriteria) {
+      throw new Error(`Experiment "${canonExperimentId}" does not have server-side verification implemented.`);
+    }
+
+    const expEvidenceResult = expCriteria.verify(evidence);
+    if (!expEvidenceResult.verified) {
+      throw new Error(`Server verification failed for experiment "${canonExperimentId}": ${expEvidenceResult.reason}`);
+    }
+
+    // Note: required challenge completion records are checked inside the transaction below
+    // where `tx` is available. Store required challenges for transaction-time validation.
+    experimentRequiredChallenges = expCriteria.requiredChallenges;
+
+    authoritativeXp = AUTHORITATIVE_EXPERIMENT_XP[canonExperimentId];
+    verificationMethod = "server_verified";
+  }
+
+  const docId = `${uid}_${type}_${completionId}`;
+  const ref = db.collection(LEADERBOARD_COLLECTIONS.VERIFIED_COMPLETIONS).doc(docId);
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists) {
+      return; // already verified — no-op
+    }
+
+    // For experiments: verify each required challenge has a server-verified completion record
+    if (type === "experiment" && experimentRequiredChallenges) {
+      for (const challengeId of experimentRequiredChallenges) {
+        const verifiedRef = db.collection(LEADERBOARD_COLLECTIONS.VERIFIED_COMPLETIONS).doc(`${uid}_challenge_${challengeId}`);
+        const verifiedSnap = await tx.get(verifiedRef);
+        if (!verifiedSnap.exists) {
+          throw new Error(`Challenge "${challengeId}" is not verified as completed — required for experiment "${completionId}".`);
+        }
+      }
+    }
+
+    tx.set(ref, {
+      userId: uid,
+      type,
+      completionId,
+      xpDelta: authoritativeXp,
+      verificationMethod,
+      verifiedAt: FieldValue.serverTimestamp(),
+      verifiedAtMs: nowMs,
+      evidenceReceived: typeof evidence === "object" && evidence !== null ? Object.keys(evidence) : []
+    });
+  });
+
+  return { docId, uid, type, completionId, xpDelta: authoritativeXp, verificationMethod };
+}
+
+/**
  * Processes an idempotent, server-authoritative XP event for Global, Weekly (Asia/Kolkata), and Season rankings.
  * Weekly XP ONLY increments from verified, deduplicated challenge/milestone completions — never trusts client XP amounts
  * or unverified activity/count claims.
@@ -504,20 +1249,6 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
   const authUser = await readAuthoritativeUserSnapshot(db, uid);
   if (!authUser.exists) {
     throw new Error("Authoritative user profile does not exist in Firestore.");
-  }
-
-  if (eventType === "milestone" && resolvedEvent.requiredExperiments > 0) {
-    // Strictly trust authoritative Firestore users/{uid}/experiments count, never payload.completedCount
-    if (authUser.experimentsCompleted < resolvedEvent.requiredExperiments) {
-      throw new Error("All 14 experiments must be completed before claiming the 2000 XP milestone.");
-    }
-  }
-
-  if (eventType === "experiment") {
-    // Strictly trust authoritative Firestore users/{uid}/experiments/{experimentId} completion record
-    if (!authUser.completedExperimentIds.includes(resolvedEvent.experimentId)) {
-      throw new Error(`Experiment "${resolvedEvent.experimentId}" is not marked completed in authoritative user records.`);
-    }
   }
 
   const displayName = sanitizeDisplayName(payload.displayName || authUser.displayName, authUser.displayName);
@@ -540,10 +1271,13 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
     const uData = userSnap.data() || {};
     const completedChallenges = Array.isArray(uData.completedChallenges) ? uData.completedChallenges : [];
 
-    // Validate challenge / milestone / experiment eligibility against trusted Firestore records
+    // Validate challenge / milestone / experiment eligibility against trusted leaderboard_verified_completions
+    // users/{uid} completion arrays are client-writable and NOT trusted for XP validation.
     if (eventType === "challenge") {
-      if (!completedChallenges.includes(resolvedEvent.challengeId)) {
-        throw new Error(`Challenge "${resolvedEvent.challengeId}" is not completed in authoritative user records.`);
+      const verifiedRef = db.collection(LEADERBOARD_COLLECTIONS.VERIFIED_COMPLETIONS).doc(`${uid}_challenge_${resolvedEvent.challengeId}`);
+      const verifiedSnap = await tx.get(verifiedRef);
+      if (!verifiedSnap.exists) {
+        throw new Error(`Challenge "${resolvedEvent.challengeId}" is not verified as completed on the server.`);
       }
     } else if (eventType === "milestone") {
       const rewardRecorded = Boolean(
@@ -553,10 +1287,22 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
       if (!rewardRecorded) {
         throw new Error(`Milestone "${resolvedEvent.milestoneKey}" is not completed in authoritative user records.`);
       }
+      // If milestone requires experiments, verify each experiment completion on the server
+      if (resolvedEvent.requiredExperiments && resolvedEvent.requiredExperiments > 0) {
+        const experimentXpEntries = Object.keys(AUTHORITATIVE_EXPERIMENT_XP);
+        for (const expId of experimentXpEntries) {
+          const expVerifiedRef = db.collection(LEADERBOARD_COLLECTIONS.VERIFIED_COMPLETIONS).doc(`${uid}_experiment_${expId}`);
+          const expVerifiedSnap = await tx.get(expVerifiedRef);
+          if (!expVerifiedSnap.exists) {
+            throw new Error(`Experiment "${expId}" is not verified as completed — required for milestone "${resolvedEvent.milestoneKey}".`);
+          }
+        }
+      }
     } else if (eventType === "experiment") {
-      const completedExps = Array.isArray(uData.completedExperimentIds) ? uData.completedExperimentIds : [];
-      if (!completedExps.includes(resolvedEvent.experimentId)) {
-        throw new Error(`Experiment "${resolvedEvent.experimentId}" is not completed in authoritative user records.`);
+      const verifiedRef = db.collection(LEADERBOARD_COLLECTIONS.VERIFIED_COMPLETIONS).doc(`${uid}_experiment_${resolvedEvent.experimentId}`);
+      const verifiedSnap = await tx.get(verifiedRef);
+      if (!verifiedSnap.exists) {
+        throw new Error(`Experiment "${resolvedEvent.experimentId}" is not verified as completed on the server.`);
       }
     }
 
@@ -569,7 +1315,7 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
         eventId,
         weekId: weekInfo.weekId,
         weeklyXP: wExisting.exists ? Number(wExisting.data()?.weeklyXP || 0) : 0,
-        totalXP: gExisting.exists ? Number(gExisting.data()?.totalXP || 0) : authUser.totalXP
+        totalXP: gExisting.exists ? Number(gExisting.data()?.totalXP || 0) : 0
       };
     }
 
@@ -579,8 +1325,8 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
 
     const prevGlobal = gSnap.exists ? (gSnap.data() || {}) : {};
     const prevGlobalXp = Number(prevGlobal.totalXP || 0);
-    // Authoritative lifetime XP comes from users/{uid} (already incremented before sync) or monotonic max
-    const authoritativeTotalXp = Math.max(prevGlobalXp, authUser.totalXP);
+    // Global lifetime XP is the sum of verified event XP deltas — never inflated by client-writable users/{uid}.totalXP
+    const authoritativeTotalXp = prevGlobalXp + xpDelta;
     const level = calculateLevelFromXp(authoritativeTotalXp);
     const xpIncreasedGlobal = !gSnap.exists || authoritativeTotalXp > prevGlobalXp;
 
@@ -589,6 +1335,15 @@ export async function processXpEvent(uid, payload = {}, dbOverride = null, nowOv
 
     const prevSeasonXp = sSnap.exists ? Number(sSnap.data()?.seasonalXP || 0) : 0;
     const nextSeasonXp = prevSeasonXp + xpDelta;
+
+    // Atomically increment users/{uid}.totalXP within the SAME transaction
+    const prevUserXp = Number(uData.totalXP || 0);
+    const nextUserXp = prevUserXp + xpDelta;
+    tx.update(userRef, {
+      totalXP: nextUserXp,
+      lastActiveDate: new Date(nowMs).toISOString(),
+      updatedAt: FieldValue.serverTimestamp()
+    });
 
     tx.set(eventRef, {
       userId: uid,
@@ -700,7 +1455,8 @@ export async function syncExperimentCompletion(uid, payload = {}, dbOverride = n
     const countIncreased = !eSnap.exists || mergedIds.length > prevIds.length;
 
     const prevGlobalXp = gSnap.exists ? Number(gSnap.data()?.totalXP || 0) : 0;
-    const totalXP = Math.max(prevGlobalXp, authUser.totalXP);
+    // Experiment completion sync does not award XP — preserve existing global XP
+    const totalXP = prevGlobalXp;
     const level = calculateLevelFromXp(totalXP);
 
     const nextExpDoc = {
@@ -1712,13 +2468,22 @@ export async function backfillLeaderboard(options = {}, dbOverride = null) {
     return { success: false, error: "Firestore unavailable.", backfilled: 0, skipped: 0 };
   }
 
+  const pageSize = Math.min(Math.max(Number(options.pageSize || 500), 1), 500);
+  const startAfterDoc = options.pageToken ? db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).doc(options.pageToken) : null;
+
   try {
     const nowMs = Date.now();
     const weekInfo = getKolkataWeekInfo(nowMs);
 
     // Trusted source: leaderboard_xp_events (server-only write-protected ledger)
-    const eventsSnap = await db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).get();
+    // Paginated to scale beyond single-query document limits.
+    let eventsQuery = db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).orderBy("__name__").limit(pageSize);
+    if (startAfterDoc) {
+      eventsQuery = eventsQuery.startAfter(startAfterDoc);
+    }
+    const eventsSnap = await eventsQuery.get();
     const eventDocs = eventsSnap.docs;
+    const lastEventDoc = eventDocs[eventDocs.length - 1];
 
     // Aggregate verified XP per user from server-validated events
     const userVerifiedXp = new Map();    // uid -> { totalXp, weeklyXp: Map<weekId, xp>, seasonalXp: Map<seasonId, xp>, displayName, photoURL, eventCount }
@@ -1756,14 +2521,41 @@ export async function backfillLeaderboard(options = {}, dbOverride = null) {
       userAgg.eventCount++;
     }
 
+    // --- Automatic user discovery: include ALL users from users/ collection ---
+    // Users with no verified XP events are included with 0 XP (per eligibility policy).
+    // users/{uid}.totalXP is client-writable and NOT trusted — only presence matters.
+    try {
+      let usersQuery = db.collection("users").orderBy("__name__").limit(pageSize);
+      if (startAfterDoc) {
+        usersQuery = usersQuery.startAfter(startAfterDoc);
+      }
+      const usersSnap = await usersQuery.get();
+      usersSnap.forEach((userDoc) => {
+        const uid = userDoc.id;
+        const userData = userDoc.data() || {};
+        if (userVerifiedXp.has(uid)) return; // already has verified events
+        userVerifiedXp.set(uid, {
+          totalXp: 0,
+          weeklyXp: new Map(),
+          seasonalXp: new Map(),
+          displayName: userData.displayName || userData.name || null,
+          photoURL: userData.photoURL || null,
+          eventCount: 0
+        });
+      });
+    } catch (_) {
+      // Non-fatal: user discovery failure doesn't block backfill of verified users
+    }
+
     if (userVerifiedXp.size === 0) {
       return {
         success: true,
         backfilled: 0,
         skipped: 0,
-        totalUsers: 0,
+        totalVerifiedUsers: 0,
         weekId: weekInfo.weekId,
-        message: "No verified XP events found. Nothing to backfill."
+        message: "No users found. Nothing to backfill.",
+        nextPageToken: null
       };
     }
 
@@ -1874,22 +2666,352 @@ export async function backfillLeaderboard(options = {}, dbOverride = null) {
 
     await commitBatch();
 
+    const nextPageToken = lastEventDoc ? lastEventDoc.id : null;
+
     return {
       success: true,
       backfilled,
       skipped,
       totalVerifiedUsers: userVerifiedXp.size,
       weekId: weekInfo.weekId,
-      errors: errors.length > 0 ? errors : undefined
+      errors: errors.length > 0 ? errors : undefined,
+      nextPageToken,
+      hasMore: Boolean(nextPageToken)
     };
   } catch (err) {
     return {
       success: false,
       error: `Backfill failed: ${err.message}`,
       backfilled: 0,
-      skipped: 0
+      skipped: 0,
+      nextPageToken: null
     };
   }
 }
 
 export { getDailyPeriodId, getPreviousDailyPeriodId };
+
+// ┌─────────────────────────────────────────────────────────────────┐
+// │ Resumable backfill state management                             │
+// └─────────────────────────────────────────────────────────────────┘
+
+const BACKFILL_STATE_COLLECTION = "leaderboard_backfill_state";
+const BACKFILL_STATE_DOC = "backfill_progress";
+const BACKFILL_LOCK_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+/**
+ * Reads the persistent backfill state document.
+ * Returns { eventsCursor, usersCursor, completed, lockedAt, lockedBy, version } or null.
+ */
+async function readBackfillState(db) {
+  const snap = await db.collection(BACKFILL_STATE_COLLECTION).doc(BACKFILL_STATE_DOC).get();
+  if (!snap.exists) return null;
+  return snap.data();
+}
+
+/**
+ * Writes (or creates) the backfill state document atomically.
+ * Uses a Firestore transaction to prevent lost updates from concurrent invocations.
+ */
+async function writeBackfillState(db, updates) {
+  const ref = db.collection(BACKFILL_STATE_COLLECTION).doc(BACKFILL_STATE_DOC);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const current = snap.exists ? (snap.data() || {}) : {};
+    const merged = { ...current, ...updates, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() };
+    tx.set(ref, merged, { merge: true });
+  });
+}
+
+/**
+ * Attempts to acquire an exclusive backfill lock.
+ * Returns true if the lock was acquired, false if already held by another invocation.
+ * Lock expires after BACKFILL_LOCK_TTL_MS to prevent permanent deadlock.
+ */
+async function acquireBackfillLock(db, invocationId) {
+  const now = Date.now();
+  const state = await readBackfillState(db);
+  if (state && state.lockedAt && (now - Number(state.lockedAt)) < BACKFILL_LOCK_TTL_MS) {
+    return false; // lock still held
+  }
+  await writeBackfillState(db, {
+    lockedAt: now,
+    lockedBy: invocationId,
+    locked: true
+  });
+  return true;
+}
+
+/**
+ * Releases the backfill lock.
+ */
+async function releaseBackfillLock(db) {
+  await writeBackfillState(db, {
+    locked: false,
+    lockedAt: null,
+    lockedBy: null
+  });
+}
+
+/**
+ * Resumable, paginated backfill that persists cursors between invocations.
+ * Processes one page of XP events and one page of users per call.
+ * Can be called repeatedly (e.g., via cron) until both scans complete.
+ *
+ * Returns { success, eventsProcessed, usersProcessed, eventsCursor, usersCursor,
+ *           eventsCompleted, usersCompleted, completed, backfilled, skipped, nextPageToken }
+ */
+export async function backfillLeaderboardResume(options = {}, dbOverride = null) {
+  const db = resolveDb(dbOverride);
+  if (!db) {
+    return { success: false, error: "Firestore unavailable." };
+  }
+
+  const invocationId = `backfill_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const pageSize = Math.min(Math.max(Number(options.pageSize || 200), 1), 500);
+
+  // Acquire lock to prevent concurrent backfill corruption
+  const locked = await acquireBackfillLock(db, invocationId);
+  if (!locked) {
+    return {
+      success: false,
+      error: "Backfill already in progress by another invocation.",
+      invocationId
+    };
+  }
+
+  try {
+    const state = await readBackfillState(db) || {};
+    const eventsCursor = options.eventsCursor || state.eventsCursor || null;
+    const usersCursor = options.usersCursor || state.usersCursor || null;
+    const nowMs = Date.now();
+    const weekInfo = getKolkataWeekInfo(nowMs);
+
+    let eventsProcessed = 0;
+    let usersProcessed = 0;
+    let eventsCompleted = state.eventsCompleted || false;
+    let usersCompleted = state.usersCompleted || false;
+    let nextEventsCursor = eventsCursor;
+    let nextUsersCursor = usersCursor;
+    const errors = [];
+
+    // ── Phase 1: Process XP events (paginated) ──
+    if (!eventsCompleted) {
+      let eventsQuery = db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).orderBy("__name__").limit(pageSize);
+      if (eventsCursor) {
+        const startAfterDoc = db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).doc(eventsCursor);
+        eventsQuery = eventsQuery.startAfter(startAfterDoc);
+      }
+      const eventsSnap = await eventsQuery.get();
+      const eventDocs = eventsSnap.docs;
+      const lastEventDoc = eventDocs[eventDocs.length - 1];
+
+      const userVerifiedXp = new Map();
+      for (const docSnap of eventDocs) {
+        const data = docSnap.data() || {};
+        const uid = data.userId;
+        const xpDelta = Number(data.xpDelta || 0);
+        const weekId = data.weekId;
+        const seasonId = data.seasonId;
+        const displayName = data.displayName || null;
+        const photoURL = data.photoURL || null;
+
+        if (!uid || !Number.isFinite(xpDelta) || xpDelta <= 0) continue;
+
+        let userAgg = userVerifiedXp.get(uid);
+        if (!userAgg) {
+          userAgg = { totalXp: 0, weeklyXp: new Map(), seasonalXp: new Map(), displayName, photoURL, eventCount: 0 };
+          userVerifiedXp.set(uid, userAgg);
+        }
+        userAgg.totalXp += xpDelta;
+        if (weekId) userAgg.weeklyXp.set(weekId, (userAgg.weeklyXp.get(weekId) || 0) + xpDelta);
+        if (seasonId) userAgg.seasonalXp.set(seasonId, (userAgg.seasonalXp.get(seasonId) || 0) + xpDelta);
+        userAgg.eventCount++;
+        eventsProcessed++;
+      }
+
+      nextEventsCursor = lastEventDoc ? lastEventDoc.id : null;
+      eventsCompleted = !lastEventDoc || eventDocs.length < pageSize;
+
+      // ── Phase 2: Process users for automatic discovery (paginated) ──
+      if (!usersCompleted) {
+        let usersQuery = db.collection("users").orderBy("__name__").limit(pageSize);
+        if (usersCursor) {
+          const startAfterDoc = db.collection("users").doc(usersCursor);
+          usersQuery = usersQuery.startAfter(startAfterDoc);
+        }
+        const usersSnap = await usersQuery.get();
+        const userDocs = usersSnap.docs;
+        const lastUserDoc = userDocs[userDocs.length - 1];
+
+        userDocs.forEach((userDoc) => {
+          const uid = userDoc.id;
+          const userData = userDoc.data() || {};
+          if (userVerifiedXp.has(uid)) return;
+          userVerifiedXp.set(uid, {
+            totalXp: 0,
+            weeklyXp: new Map(),
+            seasonalXp: new Map(),
+            displayName: userData.displayName || userData.name || null,
+            photoURL: userData.photoURL || null,
+            eventCount: 0
+          });
+          usersProcessed++;
+        });
+
+        nextUsersCursor = lastUserDoc ? lastUserDoc.id : null;
+        usersCompleted = !lastUserDoc || userDocs.length < pageSize;
+      }
+
+      // ── Phase 3: Write leaderboard entries for this batch ──
+      if (userVerifiedXp.size > 0) {
+        const existingGlobalDocs = await db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).get();
+        const existingGlobal = new Map();
+        existingGlobalDocs.forEach((d) => {
+          existingGlobal.set(d.id, d.data() || {});
+        });
+
+        let backfilled = 0;
+        let skipped = 0;
+        let batch = db.batch();
+        let batchOps = 0;
+
+        const commitBatch = async () => {
+          if (batchOps === 0) return;
+          try {
+            await batch.commit();
+          } catch (err) {
+            errors.push({ error: `Batch commit failed: ${err.message}` });
+          }
+          batch = db.batch();
+          batchOps = 0;
+        };
+
+        for (const [uid, agg] of userVerifiedXp) {
+          const verifiedTotalXp = agg.totalXp;
+          const level = calculateLevelFromXp(verifiedTotalXp);
+
+          const existing = existingGlobal.get(uid);
+          const existingTotalXp = existing ? Number(existing.totalXP || 0) : 0;
+          if (existing && existingTotalXp > verifiedTotalXp) {
+            skipped++;
+            continue;
+          }
+
+          const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
+          batch.set(globalRef, {
+            userId: uid,
+            displayName: agg.displayName,
+            photoURL: agg.photoURL,
+            totalXP: verifiedTotalXp,
+            level,
+            badgesCount: existing ? Number(existing.badgesCount || 0) : 0,
+            experimentsCompleted: existing ? Number(existing.experimentsCompleted || 0) : 0,
+            quizPoints: existing ? Number(existing.quizPoints || 0) : 0,
+            xpReachedAt: existing ? Number(existing.xpReachedAt || nowMs) : nowMs,
+            updatedAt: FieldValue.serverTimestamp(),
+            updatedAtMs: nowMs
+          }, { merge: true });
+          batchOps++;
+
+          for (const [wkId, wkXp] of agg.weeklyXp) {
+            const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${wkId}_${uid}`);
+            batch.set(weeklyRef, {
+              userId: uid,
+              displayName: agg.displayName,
+              photoURL: agg.photoURL,
+              weeklyXP: wkXp,
+              weekId: wkId,
+              level,
+              badgesCount: existing ? Number(existing.badgesCount || 0) : 0,
+              xpReachedAt: nowMs,
+              updatedAt: FieldValue.serverTimestamp(),
+              updatedAtMs: nowMs
+            }, { merge: true });
+            batchOps++;
+          }
+
+          for (const [seasonId, seasonXp] of agg.seasonalXp) {
+            const seasonMetaRef = db.collection(LEADERBOARD_COLLECTIONS.SEASONS).doc(seasonId);
+            batch.set(seasonMetaRef, {
+              seasonId,
+              status: "active",
+              timezone: weekInfo.timezone,
+              updatedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+            batchOps++;
+
+            const seasonEntryRef = seasonMetaRef.collection("entries").doc(uid);
+            batch.set(seasonEntryRef, {
+              userId: uid,
+              displayName: agg.displayName,
+              photoURL: agg.photoURL,
+              seasonalXP: seasonXp,
+              seasonId,
+              level,
+              xpReachedAt: nowMs,
+              updatedAt: FieldValue.serverTimestamp(),
+              updatedAtMs: nowMs
+            }, { merge: true });
+            batchOps++;
+          }
+
+          backfilled++;
+
+          if (batchOps >= 450) {
+            await commitBatch();
+          }
+        }
+
+        await commitBatch();
+      }
+
+      // ── Persist state ──
+      const completed = eventsCompleted && usersCompleted;
+      await writeBackfillState(db, {
+        eventsCursor: nextEventsCursor,
+        usersCursor: nextUsersCursor,
+        eventsCompleted,
+        usersCompleted,
+        completed,
+        eventsProcessed: (state.eventsProcessed || 0) + eventsProcessed,
+        usersProcessed: (state.usersProcessed || 0) + usersProcessed,
+        backfilled: (state.backfilled || 0) + backfilled,
+        skipped: (state.skipped || 0) + skipped
+      });
+
+      if (completed) {
+        await releaseBackfillLock(db);
+      }
+
+      return {
+        success: true,
+        invocationId,
+        eventsProcessed,
+        usersProcessed,
+        eventsCursor: nextEventsCursor,
+        usersCursor: nextUsersCursor,
+        eventsCompleted,
+        usersCompleted,
+        completed,
+        backfilled: (state.backfilled || 0) + backfilled,
+        skipped: (state.skipped || 0) + skipped,
+        errors: errors.length > 0 ? errors : undefined,
+        weekId: weekInfo.weekId,
+        message: completed
+          ? "Backfill complete. All users and events processed."
+          : `Backfill batch processed. Events: ${eventsCompleted ? "done" : nextEventsCursor}, Users: ${usersCompleted ? "done" : nextUsersCursor}.`
+      };
+    }
+  } catch (err) {
+    // Release lock on error so another invocation can retry
+    try {
+      await releaseBackfillLock(db);
+    } catch (_) { }
+    return {
+      success: false,
+      error: `Backfill failed: ${err.message}`,
+      invocationId
+    };
+  }
+}

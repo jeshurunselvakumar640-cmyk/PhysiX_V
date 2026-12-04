@@ -328,7 +328,6 @@ export async function recordChallengeCompletionInFirestore(uid, challengeId, xpA
     const now = new Date().toISOString();
     const updates = {
       completedChallenges: updatedChallenges,
-      totalXP: newTotalXp,
       level: rankInfo.level,
       badges: updatedBadges,
       lastActiveDate: now,
@@ -441,6 +440,11 @@ export async function unlockBadgeInFirestore(uid, badgeId) {
 /**
  * Record experiment open or activity in users/{uid}/experiments/{experimentId}
  * and atomically increment the parent user's experimentsPerformed count.
+ *
+ * Security: Client-submitted xpEarned / completed are NOT trusted for XP awards.
+ * XP is only awarded through the server-verified pathway
+ * (recordVerifiedCompletion → processXpEvent). This function only tracks
+ * activity metadata (attempts, last performed, best score).
  */
 export async function recordExperimentActivity(uid, experimentId, expData = {}) {
   if (!uid || !db || uid === "guest") return null;
@@ -456,26 +460,23 @@ export async function recordExperimentActivity(uid, experimentId, expData = {}) 
 
     console.log(`[Firestore] Before Firestore write: Incrementing activity count for ${experimentId}`);
 
-    // Atomic increments in subcollection document
+    // Atomic increments in subcollection document — no client-trusted XP fields
     await setDoc(expDocRef, {
       experimentName: expData.experimentName || getExperimentNameById(experimentId),
       attempts: increment(1),
       completed: Boolean(expData.completed || false),
       lastPerformed: now,
       ...(expData.bestScore !== undefined ? { bestScore: expData.bestScore } : {}),
-      ...(expData.score !== undefined ? { bestScore: expData.score } : {}),
-      ...(expData.xpEarned ? { xpEarned: increment(expData.xpEarned) } : {})
+      ...(expData.score !== undefined ? { bestScore: expData.score } : {})
     }, { merge: true });
 
-    // Atomic increment on parent user document
+    // Atomic increment on parent user document — NO totalXP increment here.
+    // XP is only awarded through the verified server-side transaction (processXpEvent).
     const parentUpdates = {
       experimentsPerformed: increment(1),
       lastActiveDate: now,
       updatedAt: now
     };
-    if (expData.xpEarned && Number(expData.xpEarned) > 0) {
-      parentUpdates.totalXP = increment(Number(expData.xpEarned));
-    }
     await setDoc(userRef, parentUpdates, { merge: true });
 
     console.log(`%c[Firestore] ✓ Firestore write successful: Recorded activity for users/${uid}/experiments/${experimentId}`, "color: #06b6d4; font-weight: bold;");
@@ -490,15 +491,8 @@ export async function recordExperimentActivity(uid, experimentId, expData = {}) 
     const totalExperiments = userData.experimentsPerformed || 0;
     const currentBadges = Array.isArray(userData.badges) ? userData.badges : [];
     const expAttempts = expDocData.attempts || 1;
-    const currentTotalXp = userData.totalXP || 0;
-    const rankInfo = calculateRankFromXp(currentTotalXp);
 
-    // Keep level aligned with authoritative totalXP
-    if (userData.level !== rankInfo.level) {
-      await setDoc(userRef, { level: rankInfo.level }, { merge: true });
-    }
-
-    console.log(`[Firestore] Firestore read result: Total experimentsPerformed: ${totalExperiments}, ${experimentId} attempts: ${expAttempts}, totalXP: ${currentTotalXp}`);
+    console.log(`[Firestore] Firestore read result: Total experimentsPerformed: ${totalExperiments}, ${experimentId} attempts: ${expAttempts}`);
     console.log(`[Firestore] Current activity count:`, totalExperiments);
     console.log(`[Firestore] Existing unlocked badges:`, currentBadges);
 
@@ -506,8 +500,6 @@ export async function recordExperimentActivity(uid, experimentId, expData = {}) 
       attempts: expAttempts,
       experimentsPerformed: totalExperiments,
       badges: currentBadges,
-      totalXP: currentTotalXp,
-      level: rankInfo.level,
       completed: expDocData.completed
     };
   } catch (err) {

@@ -2513,7 +2513,19 @@ export async function completeChallengeAuthoritatively({ challengeId, xp, badgeI
         if (res && Array.isArray(res.completedChallenges)) {
           activeAuthoritativeCompletedChallenges = res.completedChallenges;
         }
+        // Record server-trusted completion record before XP sync — clients cannot forge these
         if (numXp > 0 && res && !res.alreadyCompleted && !res.offline) {
+          try {
+            await fetch("/api/leaderboard/sync/verified-completion", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                type: "challenge",
+                completionId: challengeId,
+                xpDelta: numXp
+              })
+            }).catch(() => { });
+          } catch (_) { }
           syncLeaderboardXpEvent({
             eventId: `ch_${challengeId}`,
             eventType: "challenge",
@@ -2731,20 +2743,232 @@ function hydrateAllExperimentChallenges(completedChallengeIds) {
   }
 }
 
+// ============================================================================
+// OFFLINE XP QUEUE — Durable IndexedDB (localStorage fallback) queue for XP awards
+// made while offline. Survives page reloads and browser restarts.
+// ============================================================================
+const OFFLINE_XP_QUEUE_DB_NAME = "physix_xp_offline_db";
+const OFFLINE_XP_QUEUE_STORE_NAME = "queue";
+let offlineDb = null;
+let offlineFlushLock = false;
+
+async function getOfflineDb() {
+  if (offlineDb) return offlineDb;
+  if (typeof indexedDB === "undefined") return null;
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(OFFLINE_XP_QUEUE_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore(OFFLINE_XP_QUEUE_STORE_NAME, { keyPath: "id" });
+    };
+    req.onsuccess = () => { offlineDb = req.result; resolve(offlineDb); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function getOfflineXpQueueKey(uid) {
+  return `xp_queue_${uid}`;
+}
+
+async function getOfflineXpQueue(uid) {
+  if (!uid) return [];
+  // Try IndexedDB first
+  try {
+    const db = await getOfflineDb();
+    if (db) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(OFFLINE_XP_QUEUE_STORE_NAME, "readonly");
+        const store = tx.objectStore(OFFLINE_XP_QUEUE_STORE_NAME);
+        const req = store.get(getOfflineXpQueueKey(uid));
+        req.onsuccess = () => resolve(req.result ? req.result.entries : []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+  } catch (_) { }
+  // Fallback to localStorage
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(`physix_xp_offline_queue_${uid}`);
+      return raw ? JSON.parse(raw) : [];
+    }
+  } catch (_) { }
+  return [];
+}
+
+async function saveOfflineXpQueue(uid, queue) {
+  if (!uid) return;
+  // Try IndexedDB first
+  try {
+    const db = await getOfflineDb();
+    if (db) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(OFFLINE_XP_QUEUE_STORE_NAME, "readwrite");
+        const store = tx.objectStore(OFFLINE_XP_QUEUE_STORE_NAME);
+        const entry = { id: getOfflineXpQueueKey(uid), uid, entries: queue, updatedAt: Date.now() };
+        const req = store.put(entry);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+  } catch (_) { }
+  // Fallback to localStorage
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (!queue || queue.length === 0) {
+        localStorage.removeItem(`physix_xp_offline_queue_${uid}`);
+      } else {
+        localStorage.setItem(`physix_xp_offline_queue_${uid}`, JSON.stringify(queue));
+      }
+    }
+  } catch (_) { }
+}
+
+function enqueueOfflineXp(uid, entry) {
+  if (!uid) return;
+  // Synchronous localStorage enqueue for immediate durability (IndexedDB async save happens below)
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(`physix_xp_offline_queue_${uid}`);
+      const queue = raw ? JSON.parse(raw) : [];
+      if (!queue.some(q => q.id === entry.id)) {
+        queue.push(entry);
+        localStorage.setItem(`physix_xp_offline_queue_${uid}`, JSON.stringify(queue));
+      }
+    }
+  } catch (_) { }
+  // Async IndexedDB save
+  (async () => {
+    try {
+      const queue = await getOfflineXpQueue(uid);
+      if (!queue.some(q => q.id === entry.id)) {
+        queue.push({ ...entry, retryCount: 0, lastError: null });
+        await saveOfflineXpQueue(uid, queue);
+      }
+    } catch (_) { }
+  })();
+}
+
+async function flushOfflineXpQueue(uid) {
+  if (offlineFlushLock) return;
+  offlineFlushLock = true;
+  try {
+    const queue = await getOfflineXpQueue(uid);
+    if (queue.length === 0) return;
+
+    const remaining = [];
+    const now = Date.now();
+
+    for (const entry of queue) {
+      try {
+        // Exponential backoff based on retry count (capped at 60s)
+        if (entry.retryCount > 0) {
+          const backoffMs = Math.min(1000 * Math.pow(2, entry.retryCount - 1), 60000);
+          await new Promise((r) => setTimeout(r, backoffMs));
+        }
+
+        // 1. Sync verified leaderboard event FIRST (idempotent via server ledger)
+        const eventId = entry.challengeId ? `ch_${entry.challengeId}` : (entry.experimentId ? `exp_${entry.experimentId}` : null);
+        const eventType = entry.challengeId ? "challenge" : (entry.experimentId ? "experiment" : null);
+        let leaderboardResult = null;
+
+        if (eventId && eventType) {
+          leaderboardResult = await syncLeaderboardXpEvent({
+            eventId,
+            eventType,
+            ...(entry.challengeId ? { challengeId: entry.challengeId } : {}),
+            ...(entry.experimentId ? { experimentId: entry.experimentId } : {}),
+            xpDelta: entry.xpDelta,
+            reason: entry.reason
+          });
+        }
+
+        // 2. Remove entry only after confirmed server success or confirmed duplicate
+        if (leaderboardResult) {
+          if (leaderboardResult.duplicate) {
+            // Already processed — remove from queue
+            if (typeof leaderboardResult.totalXP === "number") {
+              setAuthoritativeUserXp(uid, leaderboardResult.totalXP);
+            }
+            continue; // do not push to remaining
+          }
+          if (typeof leaderboardResult.totalXP === "number") {
+            setAuthoritativeUserXp(uid, leaderboardResult.totalXP);
+          }
+          continue; // success — do not push to remaining
+        }
+
+        // 3. Sync failed — retain entry with incremented retry metadata.
+        // Never permanently discard: entry stays in queue for future recovery.
+        remaining.push({
+          ...entry,
+          retryCount: (entry.retryCount || 0) + 1,
+          lastError: "sync_failed",
+          lastAttemptAt: now
+        });
+      } catch (_) {
+        remaining.push({
+          ...entry,
+          retryCount: (entry.retryCount || 0) + 1,
+          lastError: "exception",
+          lastAttemptAt: now
+        });
+      }
+    }
+
+    await saveOfflineXpQueue(uid, remaining);
+    loadUserProfile();
+    renderChallenges();
+  } finally {
+    offlineFlushLock = false;
+  }
+}
+
+// Auto-flush offline XP queue when browser reconnects
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("online", () => {
+    const user = auth?.currentUser;
+    if (user && isUserAuthenticated()) {
+      flushOfflineXpQueue(user.uid).catch(() => { });
+    }
+  });
+  // Also flush periodically while online (e.g., every 30 seconds)
+  setInterval(() => {
+    const user = auth?.currentUser;
+    if (user && isUserAuthenticated() && typeof navigator !== "undefined" && navigator.onLine) {
+      flushOfflineXpQueue(user.uid).catch(() => { });
+    }
+  }, 30000);
+}
+
+// ============================================================================
+
 function addStudentXp(amount, reason, { experimentId, challengeId } = {}) {
   const user = auth.currentUser;
   const numAmount = Math.max(0, Number(amount) || 0);
   if (numAmount <= 0) return;
 
   // Idempotency: if this challenge was already completed via the authoritative pathway, skip duplicate award
-  if (challengeId && activeAuthoritativeCompletedChallenges.includes(challengeId)) {
+  if (challengeId && (activeAuthoritativeCompletedChallenges.includes(challengeId) || inFlightChallenges.has(challengeId))) {
     return;
   }
 
   if (user && isUserAuthenticated()) {
     if (!canPerformCloudOperation()) {
-      // In offline mode: ONLY in-memory visual update for this session!
-      // Do NOT persist to localStorage or call Firestore / Express.
+      // In offline mode: durably queue the award for later synchronization
+      // Do NOT persist to Firestore / Express until reconnected.
+      const eventId = challengeId ? `ch_${challengeId}` : (experimentId ? `exp_${experimentId}` : null);
+      const eventType = challengeId ? "challenge" : (experimentId ? "experiment" : null);
+      if (eventId) {
+        enqueueOfflineXp(user.uid, {
+          id: eventId,
+          type: eventType,
+          xpDelta: numAmount,
+          reason,
+          challengeId,
+          experimentId,
+          timestamp: Date.now()
+        });
+      }
+      // Optimistic in-memory visual update for this session only
       activeAuthoritativeXp = (activeAuthoritativeXp !== null ? activeAuthoritativeXp : getAuthoritativeUserXp(user.uid)) + numAmount;
       loadUserProfile();
       showChallengeGraffiti(reason || "Laboratory Challenge Completed", numAmount);
@@ -2753,40 +2977,47 @@ function addStudentXp(amount, reason, { experimentId, challengeId } = {}) {
       return;
     }
 
+    // Flush any pending offline awards before processing new award
+    void flushOfflineXpQueue(user.uid);
+
     // 1. Optimistically update local authoritative XP so the UI responds immediately
     const prevXp = getAuthoritativeUserXp(user.uid);
     const optimisticXp = prevXp + numAmount;
     setAuthoritativeUserXp(user.uid, optimisticXp);
 
-    // 2. Persist atomically to Firestore users/{uid}.totalXP via increment()
-    // 3. Sync verified XP event to leaderboard engine ONLY after profile award succeeds (consistency)
-    awardUserXpInFirestore(user.uid, numAmount, reason).then(res => {
-      if (res && typeof res.totalXP === "number") {
-        setAuthoritativeUserXp(user.uid, res.totalXP);
-        loadUserProfile();
-
-        // Sync leaderboard event after profile award succeeds
-        const eventId = challengeId ? `ch_${challengeId}` : (experimentId ? `exp_${experimentId}` : null);
-        const eventType = challengeId ? "challenge" : (experimentId ? "experiment" : null);
-        if (eventId && eventType) {
-          syncLeaderboardXpEvent({
-            eventId,
-            eventType,
-            ...(challengeId ? { challengeId } : {}),
-            ...(experimentId ? { experimentId } : {}),
-            xpDelta: numAmount,
-            reason
-          }).catch(() => { });
-
-          // Mark challenge as completed in-memory so subsequent calls skip
-          if (challengeId) {
-            activeAuthoritativeCompletedChallenges = Array.from(new Set([...activeAuthoritativeCompletedChallenges, challengeId]));
-          }
+    // 2. Sync verified XP event to leaderboard engine — processXpEvent atomically
+    //    increments users/{uid}.totalXP + global + weekly + seasonal in one transaction.
+    const eventId = challengeId ? `ch_${challengeId}` : (experimentId ? `exp_${experimentId}` : null);
+    const eventType = challengeId ? "challenge" : (experimentId ? "experiment" : null);
+    if (eventId && eventType) {
+      syncLeaderboardXpEvent({
+        eventId,
+        eventType,
+        ...(challengeId ? { challengeId } : {}),
+        ...(experimentId ? { experimentId } : {}),
+        xpDelta: numAmount,
+        reason
+      }).then(res => {
+        if (res && typeof res.totalXP === "number") {
+          setAuthoritativeUserXp(user.uid, res.totalXP);
+          loadUserProfile();
         }
-      }
-    }).catch(err => {
-      console.error("[Firestore] Failed to award XP in cloud:", err);
-    });
+        if (!res || res.duplicate) {
+          // Duplicate or already-processed: use existing authoritative XP
+          setAuthoritativeUserXp(user.uid, prevXp);
+          loadUserProfile();
+        }
+        // Mark challenge as completed in-memory so subsequent calls skip
+        if (challengeId && !res?.duplicate) {
+          activeAuthoritativeCompletedChallenges = Array.from(new Set([...activeAuthoritativeCompletedChallenges, challengeId]));
+        }
+      }).catch(err => {
+        console.error("[Leaderboard] Failed to sync XP event:", err);
+        // Revert optimistic update on failure
+        setAuthoritativeUserXp(user.uid, prevXp);
+        loadUserProfile();
+      });
+    }
   } else {
     if (!canPerformCloudOperation()) {
       showChallengeGraffiti(reason || "Laboratory Challenge Completed", numAmount);
@@ -6177,7 +6408,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!hallEffectExperimentInstance) {
       hallEffectExperimentInstance = createHallEffectExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "hall-effect", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6233,7 +6464,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!opticalExperimentInstance) {
       opticalExperimentInstance = createOpticalFibreExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "optical", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6377,7 +6608,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!ultrasonicExperimentInstance) {
       ultrasonicExperimentInstance = createUltrasonicSensorExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "ultrasonic-sensor", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6406,7 +6637,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!wedgeExperimentInstance) {
       wedgeExperimentInstance = createWedgeFilmExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "wedge-film", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6435,7 +6666,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!newtonsRingsExperimentInstance) {
       newtonsRingsExperimentInstance = createNewtonsRingsExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "newtons-rings", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,
@@ -6464,7 +6695,7 @@ function switchExperiment(expId, updateUrl = true) {
 
     if (!rtdSensorExperimentInstance) {
       rtdSensorExperimentInstance = createRtdSensorExperiment({
-        onXpAwarded: (amount, reason) => addStudentXp(amount, reason),
+        onXpAwarded: (amount, reason, _experimentId, challengeId) => addStudentXp(amount, reason, {experimentId: "rtd-sensor", challengeId}),
         onExperimentRecorded: (id, data) => handleExperimentRecordedToCloud(id, data),
         showToast,
         getActiveUserId,

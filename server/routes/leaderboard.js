@@ -18,6 +18,7 @@ import {
   processXpEvent,
   syncExperimentCompletion,
   syncQuizSubmission,
+  recordVerifiedCompletion,
   getSeasonsOverview,
   fetchDailySnapshot,
   fetchDailyChampion,
@@ -27,7 +28,8 @@ import {
   fetchUserLatestDailyRank,
   getDailyPeriodInfo,
   claimWeeklyChampionReward,
-  backfillLeaderboard
+  backfillLeaderboard,
+  backfillLeaderboardResume
 } from "../services/leaderboardEngine.js";
 
 const router = Router();
@@ -194,6 +196,7 @@ router.get("/:category", optionalFirebaseAuth, async (req, res) => {
 
 // POST /api/leaderboard/sync/profile - Sync displayName/photoURL & authoritative users/{uid} totals
 router.post("/sync/profile", requireFirebaseAuth, async (req, res) => {
+  if (!ensureAdminAvailable(res)) return;
   try {
     const uid = req.authUser.uid;
     const result = await syncProfileAndGlobal(uid, {
@@ -202,12 +205,14 @@ router.post("/sync/profile", requireFirebaseAuth, async (req, res) => {
     });
     res.json({ success: true, ...result });
   } catch (err) {
+    console.error("[Leaderboard API] POST /sync/profile error:", err.message);
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
 // POST /api/leaderboard/sync/xp-event - Idempotent server-authoritative XP event for Global + Weekly + Season
 router.post("/sync/xp-event", requireFirebaseAuth, async (req, res) => {
+  if (!ensureAdminAvailable(res)) return;
   try {
     const uid = req.authUser.uid;
     const result = await processXpEvent(uid, {
@@ -222,12 +227,36 @@ router.post("/sync/xp-event", requireFirebaseAuth, async (req, res) => {
     });
     res.json({ success: true, ...result });
   } catch (err) {
+    console.error("[Leaderboard API] POST /sync/xp-event error:", err.message);
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/leaderboard/sync/verified-completion - Record a server-trusted completion record
+// that clients cannot forge. Used as the authoritative source for processXpEvent validation.
+router.post("/sync/verified-completion", requireFirebaseAuth, async (req, res) => {
+  if (!ensureAdminAvailable(res)) return;
+  try {
+    const uid = req.authUser.uid;
+    const { type, completionId, evidence } = req.body || {};
+    if (!type || !completionId) {
+      return res.status(400).json({ success: false, error: "type and completionId are required." });
+    }
+    if (type !== "challenge" && type !== "experiment") {
+      return res.status(400).json({ success: false, error: "type must be 'challenge' or 'experiment'." });
+    }
+    // Client-supplied xpDelta is never trusted — authoritative XP comes exclusively from server catalogs.
+    const result = await recordVerifiedCompletion(uid, type, completionId, evidence || {});
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error("[Leaderboard API] POST /sync/verified-completion error:", err.message);
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
 // POST /api/leaderboard/sync/experiment - Sync unique verified experiment completion
 router.post("/sync/experiment", requireFirebaseAuth, async (req, res) => {
+  if (!ensureAdminAvailable(res)) return;
   try {
     const uid = req.authUser.uid;
     const result = await syncExperimentCompletion(uid, {
@@ -237,12 +266,14 @@ router.post("/sync/experiment", requireFirebaseAuth, async (req, res) => {
     });
     res.json({ success: true, ...result });
   } catch (err) {
+    console.error("[Leaderboard API] POST /sync/experiment error:", err.message);
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
 // POST /api/leaderboard/sync/quiz - Validate and sync quiz score & quiz points
 router.post("/sync/quiz", requireFirebaseAuth, async (req, res) => {
+  if (!ensureAdminAvailable(res)) return;
   try {
     const uid = req.authUser.uid;
     const result = await syncQuizSubmission(uid, {
@@ -252,35 +283,45 @@ router.post("/sync/quiz", requireFirebaseAuth, async (req, res) => {
     });
     res.json({ success: true, ...result });
   } catch (err) {
+    console.error("[Leaderboard API] POST /sync/quiz error:", err.message);
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
 // POST /api/leaderboard/claim-weekly-champion - Idempotent +100 XP reward for previous week #1
 router.post("/claim-weekly-champion", requireFirebaseAuth, async (req, res) => {
+  if (!ensureAdminAvailable(res)) return;
   try {
     const uid = req.authUser.uid;
     const result = await claimWeeklyChampionReward(uid);
     res.json({ success: true, ...result });
   } catch (err) {
+    console.error("[Leaderboard API] POST /claim-weekly-champion error:", err.message);
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
-// POST /api/leaderboard/backfill - One-time server-side backfill of leaderboard_global
-// from existing users/{uid} data. Protected by cron auth. Idempotent — safe to run multiple times.
+// POST /api/leaderboard/backfill - Resumable, paginated backfill of leaderboard_global
+// from verified XP events and users collection. Protected by cron auth.
+// Call repeatedly until `completed` is true. Each call processes one page of events
+// and one page of users, persisting cursors between invocations.
 router.post("/backfill", cronAuthMiddleware, async (req, res) => {
   if (!isFirebaseAdminConfigured()) {
     return res.status(503).json({
       success: false,
-      error: "Firebase Admin is not configured on the server."
+      error: "Firebase Admin is not configured on the server. Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY (valid PEM) or FIREBASE_SERVICE_ACCOUNT_KEY."
     });
   }
   try {
-    const result = await backfillLeaderboard();
+    const { eventsCursor, usersCursor, pageSize } = req.body || {};
+    const result = await backfillLeaderboardResume({ eventsCursor, usersCursor, pageSize });
+    if (!result.success) {
+      return res.status(500).json({ success: false, error: result.error });
+    }
     res.json({ success: true, ...result });
   } catch (err) {
     console.error("[Leaderboard API] POST /backfill error:", err.message);
+    console.error("[Leaderboard API] POST /backfill stack:", err.stack);
     res.status(500).json({ success: false, error: err.message });
   }
 });

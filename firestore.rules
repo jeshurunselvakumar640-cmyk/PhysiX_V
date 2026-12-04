@@ -58,6 +58,13 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Server-only verified completion records (authoritative source for XP validation)
+    // Clients cannot write these — only Firebase Admin SDK via verified-completion API
+    match /leaderboard_verified_completions/{docId} {
+      allow read: if true;
+      allow create, update, delete: if false;
+    }
+
     // Server-only idempotency and XP transaction ledger
     match /leaderboard_xp_events/{eventId} {
       allow read, write: if false;
