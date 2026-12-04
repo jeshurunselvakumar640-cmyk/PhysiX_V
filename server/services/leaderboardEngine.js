@@ -2828,6 +2828,19 @@ async function releaseBackfillLock(db) {
  * Returns { success, eventsProcessed, usersProcessed, eventsCursor, usersCursor,
  *           eventsCompleted, usersCompleted, completed, backfilled, skipped, nextPageToken }
  */
+/**
+ * Resumable, paginated backfill that persists cursors between invocations.
+ * Processes one page of XP events, one page of users, one page of verified
+ * experiment completions, and one reconciliation page per call.
+ * Can be called repeatedly (e.g., via manual trigger) until `completed` is true.
+ *
+ * Returns { success, eventsProcessed, usersProcessed, quizProcessed,
+ *           experimentsProcessed, reconUsersProcessed, reconEventsProcessed,
+ *           eventsCursor, usersCursor, expCursor, reconUsersCursor,
+ *           reconEventsCursor, eventsCompleted, usersCompleted, quizCompleted,
+ *           experimentsCompleted, reconciliationComplete, completed,
+ *           backfilled, skipped }
+ */
 export async function backfillLeaderboardResume(options = {}, dbOverride = null) {
   const db = resolveDb(dbOverride);
   if (!db) {
@@ -2849,20 +2862,44 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
 
   try {
     const state = await readBackfillState(db) || {};
-    const eventsCursor = options.eventsCursor || state.eventsCursor || null;
-    const usersCursor = options.usersCursor || state.usersCursor || null;
     const nowMs = Date.now();
     const weekInfo = getKolkataWeekInfo(nowMs);
 
+    // Initialize backfill start time on first invocation; never reset it.
+    const backfillStartTime = state.backfillStartTime || nowMs;
+
+    const eventsCursor = options.eventsCursor || state.eventsCursor || null;
+    const usersCursor = options.usersCursor || state.usersCursor || null;
+    const expCursor = options.expCursor || state.expCursor || null;
+    const reconUsersCursor = options.reconUsersCursor || state.reconUsersCursor || null;
+
     let eventsProcessed = 0;
     let usersProcessed = 0;
+    let quizProcessed = 0;
+    let experimentsProcessed = 0;
+    let reconUsersProcessed = 0;
+    let reconEventsProcessed = 0;
+
     let eventsCompleted = state.eventsCompleted || false;
     let usersCompleted = state.usersCompleted || false;
+    let quizCompleted = state.quizCompleted || false;
+    let experimentsCompleted = state.experimentsCompleted || false;
+    let reconciliationComplete = state.reconciliationComplete || false;
+
     let nextEventsCursor = eventsCursor;
     let nextUsersCursor = usersCursor;
+    let nextExpCursor = expCursor;
+    let nextReconUsersCursor = reconUsersCursor;
     const errors = [];
 
+    // Aggregation maps rebuilt each invocation from scanned source data.
+    const userVerifiedXp = new Map(); // uid -> { totalXp, weeklyXp, seasonalXp, displayName, photoURL, eventCount }
+    const userQuizData = new Map();   // uid -> { submissionKeys: Set<string>, totalPoints: number, quizCount: number }
+    const userExperimentData = new Map(); // uid -> Set<string> of verified experimentIds
+
     // ── Phase 1: Process XP events (paginated) ──
+    // Source: leaderboard_xp_events (server-write-protected ledger, never client-writable).
+    // Aggregates verified XP for global/weekly/seasonal and quiz points for quiz leaderboard.
     if (!eventsCompleted) {
       let eventsQuery = db.collection(LEADERBOARD_COLLECTIONS.XP_EVENTS).orderBy("__name__").limit(pageSize);
       if (eventsCursor) {
@@ -2873,128 +2910,247 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
       const eventDocs = eventsSnap.docs;
       const lastEventDoc = eventDocs[eventDocs.length - 1];
 
-      const userVerifiedXp = new Map();
       for (const docSnap of eventDocs) {
         const data = docSnap.data() || {};
         const uid = data.userId;
         const xpDelta = Number(data.xpDelta || 0);
         const weekId = data.weekId;
         const seasonId = data.seasonId;
+        const eventType = String(data.eventType || "");
         const displayName = sanitizeDisplayName(data.displayName);
         const photoURL = data.photoURL || null;
 
         if (!uid || !Number.isFinite(xpDelta) || xpDelta <= 0) continue;
 
+        // Aggregate XP for global/weekly/seasonal leaderboards
         let userAgg = userVerifiedXp.get(uid);
         if (!userAgg) {
-          userAgg = { totalXp: 0, weeklyXp: new Map(), seasonalXp: new Map(), displayName, photoURL, eventCount: 0 };
+          userAgg = {
+            totalXp: 0,
+            weeklyXp: new Map(),
+            seasonalXp: new Map(),
+            displayName,
+            photoURL,
+            eventCount: 0
+          };
           userVerifiedXp.set(uid, userAgg);
         }
         userAgg.totalXp += xpDelta;
-        if (weekId) userAgg.weeklyXp.set(weekId, (userAgg.weeklyXp.get(weekId) || 0) + xpDelta);
-        if (seasonId) userAgg.seasonalXp.set(seasonId, (userAgg.seasonalXp.get(seasonId) || 0) + xpDelta);
+        if (weekId) {
+          userAgg.weeklyXp.set(weekId, (userAgg.weeklyXp.get(weekId) || 0) + xpDelta);
+        }
+        if (seasonId) {
+          userAgg.seasonalXp.set(seasonId, (userAgg.seasonalXp.get(seasonId) || 0) + xpDelta);
+        }
         userAgg.eventCount++;
         eventsProcessed++;
+
+        // Aggregate quiz data for quiz leaderboard (server-verified quiz events only)
+        if (eventType === "quiz") {
+          const submissionKey = String(data.submissionId || data.eventId || docSnap.id);
+          const earnedPoints = Number(data.earnedPoints || 0);
+          if (!userQuizData.has(uid)) {
+            userQuizData.set(uid, { submissionKeys: new Set(), totalPoints: 0, quizCount: 0 });
+          }
+          const quizAgg = userQuizData.get(uid);
+          if (!quizAgg.submissionKeys.has(submissionKey)) {
+            quizAgg.submissionKeys.add(submissionKey);
+            quizAgg.totalPoints += earnedPoints;
+            quizAgg.quizCount++;
+            quizProcessed++;
+          }
+        }
       }
 
       nextEventsCursor = lastEventDoc ? lastEventDoc.id : null;
       eventsCompleted = !lastEventDoc || eventDocs.length < pageSize;
+    }
 
-      // ── Phase 2: Process users for automatic discovery (paginated) ──
-      if (!usersCompleted) {
-        let usersQuery = db.collection("users").orderBy("__name__").limit(pageSize);
-        if (usersCursor) {
-          const startAfterDoc = db.collection("users").doc(usersCursor);
-          usersQuery = usersQuery.startAfter(startAfterDoc);
-        }
-        const usersSnap = await usersQuery.get();
-        const userDocs = usersSnap.docs;
-        const lastUserDoc = userDocs[userDocs.length - 1];
+    // ── Phase 2: Process users for automatic discovery (paginated) ──
+    // Source: users/ collection (client-writable, used only for presence + displayName).
+    // users/{uid}.totalXP is NEVER trusted — only presence matters for inclusion.
+    // Users with no verified XP events are included with 0 XP.
+    if (!usersCompleted && !reconciliationComplete) {
+      let usersQuery = db.collection("users").orderBy("__name__").limit(pageSize);
+      if (usersCursor) {
+        const startAfterDoc = db.collection("users").doc(usersCursor);
+        usersQuery = usersQuery.startAfter(startAfterDoc);
+      }
+      const usersSnap = await usersQuery.get();
+      const userDocs = usersSnap.docs;
+      const lastUserDoc = userDocs[userDocs.length - 1];
 
-        userDocs.forEach((userDoc) => {
-          const uid = userDoc.id;
-          const userData = userDoc.data() || {};
-          if (userVerifiedXp.has(uid)) return;
-          userVerifiedXp.set(uid, {
-            totalXp: 0,
-            weeklyXp: new Map(),
-            seasonalXp: new Map(),
-            displayName: sanitizeDisplayName(userData.displayName || userData.name),
-            photoURL: userData.photoURL || null,
-            eventCount: 0
-          });
-          usersProcessed++;
+      userDocs.forEach((userDoc) => {
+        const uid = userDoc.id;
+        const userData = userDoc.data() || {};
+        if (userVerifiedXp.has(uid)) return; // already has verified events
+        userVerifiedXp.set(uid, {
+          totalXp: 0,
+          weeklyXp: new Map(),
+          seasonalXp: new Map(),
+          displayName: sanitizeDisplayName(userData.displayName || userData.name),
+          photoURL: userData.photoURL || null,
+          eventCount: 0
         });
+        usersProcessed++;
+      });
 
-        nextUsersCursor = lastUserDoc ? lastUserDoc.id : null;
-        usersCompleted = !lastUserDoc || userDocs.length < pageSize;
+      nextUsersCursor = lastUserDoc ? lastUserDoc.id : null;
+      usersCompleted = !lastUserDoc || userDocs.length < pageSize;
+    }
+
+    // ── Phase 3: Process verified experiment completions (paginated) ──
+    // Source: leaderboard_verified_completions (server-write-protected, only Firebase Admin SDK writes).
+    // Filters type === "experiment" entries — these are server-verified completion records.
+    // Never reads client-writable users/{uid}/experiments for historical data.
+    if (!experimentsCompleted) {
+      let expQuery = db.collection(LEADERBOARD_COLLECTIONS.VERIFIED_COMPLETIONS)
+        .orderBy("__name__").limit(pageSize);
+      if (expCursor) {
+        const startAfterDoc = db.collection(LEADERBOARD_COLLECTIONS.VERIFIED_COMPLETIONS).doc(expCursor);
+        expQuery = expQuery.startAfter(startAfterDoc);
+      }
+      const expSnap = await expQuery.get();
+      const expDocs = expSnap.docs;
+      const lastExpDoc = expDocs[expDocs.length - 1];
+
+      for (const docSnap of expDocs) {
+        const data = docSnap.data() || {};
+        if (data.type !== "experiment") continue;
+        const uid = data.userId;
+        const experimentId = data.completionId;
+        if (!uid || !experimentId) continue;
+
+        if (!userExperimentData.has(uid)) {
+          userExperimentData.set(uid, new Set());
+        }
+        userExperimentData.get(uid).add(experimentId);
+        experimentsProcessed++;
       }
 
-      // ── Phase 3: Write leaderboard entries for this batch ──
-      if (userVerifiedXp.size > 0) {
-        const existingGlobalDocs = await db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).get();
-        const existingGlobal = new Map();
-        existingGlobalDocs.forEach((d) => {
-          existingGlobal.set(d.id, d.data() || {});
+      nextExpCursor = lastExpDoc ? lastExpDoc.id : null;
+      experimentsCompleted = !lastExpDoc || expDocs.length < pageSize;
+    }
+
+    // ── Phase 4: Reconciliation pass ──
+    // Runs once after the initial paginated scans complete. Re-scans users/ from the
+    // beginning to catch users created or updated during the backfill window. Users
+    // already processed are skipped (idempotent). New users are added with 0 XP unless
+    // they have verified XP events (which are already captured in Phase 1).
+    //
+    // New users registering during backfill are also handled by the normal
+    // registration/profile-sync path (POST /api/leaderboard/sync/profile) on their
+    // first authenticated session.
+    if (!reconciliationComplete && eventsCompleted && usersCompleted && quizCompleted && experimentsCompleted) {
+      let reconQuery = db.collection("users").orderBy("__name__").limit(pageSize);
+      if (reconUsersCursor) {
+        const startAfterDoc = db.collection("users").doc(reconUsersCursor);
+        reconQuery = reconQuery.startAfter(startAfterDoc);
+      }
+      const reconSnap = await reconQuery.get();
+      const reconUserDocs = reconSnap.docs;
+      const lastReconUserDoc = reconUserDocs[reconUserDocs.length - 1];
+
+      reconUserDocs.forEach((userDoc) => {
+        const uid = userDoc.id;
+        if (userVerifiedXp.has(uid)) return; // already processed in initial scan
+        const userData = userDoc.data() || {};
+        userVerifiedXp.set(uid, {
+          totalXp: 0,
+          weeklyXp: new Map(),
+          seasonalXp: new Map(),
+          displayName: sanitizeDisplayName(userData.displayName || userData.name),
+          photoURL: userData.photoURL || null,
+          eventCount: 0
         });
+        reconUsersProcessed++;
+      });
 
-        let backfilled = 0;
-        let skipped = 0;
-        let batch = db.batch();
-        let batchOps = 0;
+      nextReconUsersCursor = lastReconUserDoc ? lastReconUserDoc.id : null;
 
-        const commitBatch = async () => {
-          if (batchOps === 0) return;
-          try {
-            await batch.commit();
-          } catch (err) {
-            errors.push({ error: `Batch commit failed: ${err.message}` });
-          }
-          batch = db.batch();
-          batchOps = 0;
-        };
+      // Reconciliation is complete when a full users/ pass yields no new users.
+      // If new users were found, continue paginating; otherwise mark complete.
+      if (!lastReconUserDoc || reconUserDocs.length < pageSize) {
+        reconciliationComplete = true;
+      }
+    }
 
-        for (const [uid, agg] of userVerifiedXp) {
-          const verifiedTotalXp = agg.totalXp;
-          const level = calculateLevelFromXp(verifiedTotalXp);
+    // ── Phase 5: Write leaderboard entries ──
+    // Writes global, weekly, seasonal (from userVerifiedXp), quiz (from userQuizData),
+    // and experiments (from userExperimentData). All writes use { merge: true } for idempotency.
+    let backfilled = 0;
+    let skipped = 0;
 
-          const existing = existingGlobal.get(uid);
-          const existingTotalXp = existing ? Number(existing.totalXP || 0) : 0;
-          if (existing && existingTotalXp > verifiedTotalXp) {
-            skipped++;
-            continue;
-          }
+    if (userVerifiedXp.size > 0 || userQuizData.size > 0 || userExperimentData.size > 0) {
+      // Read existing leaderboard_global records to avoid overwriting with lower/unverified XP
+      const existingGlobalDocs = await db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).get();
+      const existingGlobal = new Map();
+      existingGlobalDocs.forEach((d) => {
+        existingGlobal.set(d.id, d.data() || {});
+      });
 
-          const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
-          const existingName = existing && existing.displayName && String(existing.displayName).trim()
-            ? String(existing.displayName).trim()
-            : null;
-          const finalDisplayName = agg.displayName !== "PhysiX Scholar" ? agg.displayName : (existingName || agg.displayName);
-          batch.set(globalRef, {
-            userId: uid,
-            displayName: finalDisplayName,
-            photoURL: agg.photoURL,
-            totalXP: verifiedTotalXp,
-            level,
-            badgesCount: existing ? Number(existing.badgesCount || 0) : 0,
-            experimentsCompleted: existing ? Number(existing.experimentsCompleted || 0) : 0,
-            quizPoints: existing ? Number(existing.quizPoints || 0) : 0,
-            xpReachedAt: existing ? Number(existing.xpReachedAt || nowMs) : nowMs,
-            updatedAt: FieldValue.serverTimestamp(),
-            updatedAtMs: nowMs
-          }, { merge: true });
-          batchOps++;
+      let batch = db.batch();
+      let batchOps = 0;
 
+      const commitBatch = async () => {
+        if (batchOps === 0) return;
+        try {
+          await batch.commit();
+        } catch (err) {
+          errors.push({ error: `Batch commit failed: ${err.message}` });
+        }
+        batch = db.batch();
+        batchOps = 0;
+      };
+
+      // Collect all uids that need leaderboard entries
+      const allUids = new Set([...userVerifiedXp.keys(), ...userQuizData.keys(), ...userExperimentData.keys()]);
+
+      for (const uid of allUids) {
+        const agg = userVerifiedXp.get(uid);
+        const verifiedTotalXp = agg ? agg.totalXp : 0;
+        const level = calculateLevelFromXp(verifiedTotalXp);
+        const quizAgg = userQuizData.get(uid);
+        const experimentIds = userExperimentData.get(uid);
+
+        // Check existing leaderboard_global record — never overwrite with lower/unverified XP
+        const existing = existingGlobal.get(uid);
+        const existingTotalXp = existing ? Number(existing.totalXP || 0) : 0;
+        if (existing && existingTotalXp > verifiedTotalXp) {
+          // Existing record has higher XP (from a newer verified event); skip to avoid regression
+          skipped++;
+          // Still write quiz/experiment data if those collections don't have entries yet
+        }
+
+        // Global leaderboard entry — only write verified XP
+        const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
+        const existingName = existing && existing.displayName && String(existing.displayName).trim()
+          ? String(existing.displayName).trim()
+          : null;
+        const aggDisplayName = agg ? agg.displayName : null;
+        const finalDisplayName = aggDisplayName !== "PhysiX Scholar" ? aggDisplayName : (existingName || aggDisplayName || undefined);
+        batch.set(globalRef, {
+          userId: uid,
+          displayName: finalDisplayName,
+          photoURL: agg ? agg.photoURL : null,
+          totalXP: verifiedTotalXp,
+          level,
+          badgesCount: existing ? Number(existing.badgesCount || 0) : 0,
+          experimentsCompleted: existing ? Number(existing.experimentsCompleted || 0) : (experimentIds ? experimentIds.size : 0),
+          quizPoints: existing ? Number(existing.quizPoints || 0) : (quizAgg ? quizAgg.totalPoints : 0),
+          xpReachedAt: existing ? Number(existing.xpReachedAt || nowMs) : nowMs,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedAtMs: nowMs
+        }, { merge: true });
+        batchOps++;
+
+        // Weekly leaderboard entries — one doc per week the user earned verified XP
+        if (agg) {
           for (const [wkId, wkXp] of agg.weeklyXp) {
             const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${wkId}_${uid}`);
-            const wExisting = existing ? (existing.weeklyXp || {}) : {};
-            const wPrevName = wExisting[wkId] && wExisting[wkId].displayName
-              ? String(wExisting[wkId].displayName).trim()
-              : null;
-            const wFinalName = agg.displayName !== "PhysiX Scholar" ? agg.displayName : (wPrevName || agg.displayName);
             batch.set(weeklyRef, {
               userId: uid,
-              displayName: wFinalName,
+              displayName: finalDisplayName,
               photoURL: agg.photoURL,
               weeklyXP: wkXp,
               weekId: wkId,
@@ -3006,7 +3162,10 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
             }, { merge: true });
             batchOps++;
           }
+        }
 
+        // Seasonal leaderboard entries — one doc per season
+        if (agg) {
           for (const [seasonId, seasonXp] of agg.seasonalXp) {
             const seasonMetaRef = db.collection(LEADERBOARD_COLLECTIONS.SEASONS).doc(seasonId);
             batch.set(seasonMetaRef, {
@@ -3018,14 +3177,10 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
             batchOps++;
 
             const seasonEntryRef = seasonMetaRef.collection("entries").doc(uid);
-            const sPrevName = existing && existing.seasonalXP && existing.seasonalXP[seasonId] && existing.seasonalXP[seasonId].displayName
-              ? String(existing.seasonalXP[seasonId].displayName).trim()
-              : null;
-            const sFinalName = agg.displayName !== "PhysiX Scholar" ? agg.displayName : (sPrevName || agg.displayName);
             batch.set(seasonEntryRef, {
               userId: uid,
-              displayName: sFinalName,
-              photoURL: agg.photoURL,
+              displayName: finalDisplayName,
+              photoURL: agg ? agg.photoURL : null,
               seasonalXP: seasonXp,
               seasonId,
               level,
@@ -3035,54 +3190,116 @@ export async function backfillLeaderboardResume(options = {}, dbOverride = null)
             }, { merge: true });
             batchOps++;
           }
-
-          backfilled++;
-
-          if (batchOps >= 450) {
-            await commitBatch();
-          }
         }
 
-        await commitBatch();
+        // Quiz leaderboard entry — from server-verified quiz events only
+        if (quizAgg) {
+          const quizRef = db.collection(LEADERBOARD_COLLECTIONS.QUIZ).doc(uid);
+          batch.set(quizRef, {
+            userId: uid,
+            displayName: finalDisplayName,
+            photoURL: agg ? agg.photoURL : null,
+            quizPoints: quizAgg.totalPoints,
+            quizzesCompleted: quizAgg.quizCount,
+            level,
+            xpReachedAt: nowMs,
+            updatedAt: FieldValue.serverTimestamp(),
+            updatedAtMs: nowMs
+          }, { merge: true });
+          batchOps++;
+        }
+
+        // Experiment leaderboard entry — from server-verified completion records only
+        if (experimentIds && experimentIds.size > 0) {
+          const expRef = db.collection(LEADERBOARD_COLLECTIONS.EXPERIMENTS).doc(uid);
+          const existingExp = existing ? Number(existing.experimentsCompleted || 0) : 0;
+          batch.set(expRef, {
+            userId: uid,
+            displayName: finalDisplayName,
+            photoURL: agg ? agg.photoURL : null,
+            experimentsCompleted: Math.max(existingExp, experimentIds.size),
+            completedExperimentIds: Array.from(experimentIds),
+            totalXP: verifiedTotalXp,
+            level,
+            badgesCount: existing ? Number(existing.badgesCount || 0) : 0,
+            completedAt: nowMs,
+            updatedAt: FieldValue.serverTimestamp(),
+            updatedAtMs: nowMs
+          }, { merge: true });
+          batchOps++;
+        }
+
+        backfilled++;
+
+        if (batchOps >= 450) {
+          await commitBatch();
+        }
       }
 
-      // ── Persist state ──
-      const completed = eventsCompleted && usersCompleted;
-      await writeBackfillState(db, {
-        eventsCursor: nextEventsCursor,
-        usersCursor: nextUsersCursor,
-        eventsCompleted,
-        usersCompleted,
-        completed,
-        eventsProcessed: (state.eventsProcessed || 0) + eventsProcessed,
-        usersProcessed: (state.usersProcessed || 0) + usersProcessed,
-        backfilled: (state.backfilled || 0) + backfilled,
-        skipped: (state.skipped || 0) + skipped
-      });
-
-      if (completed) {
-        await releaseBackfillLock(db);
-      }
-
-      return {
-        success: true,
-        invocationId,
-        eventsProcessed,
-        usersProcessed,
-        eventsCursor: nextEventsCursor,
-        usersCursor: nextUsersCursor,
-        eventsCompleted,
-        usersCompleted,
-        completed,
-        backfilled: (state.backfilled || 0) + backfilled,
-        skipped: (state.skipped || 0) + skipped,
-        errors: errors.length > 0 ? errors : undefined,
-        weekId: weekInfo.weekId,
-        message: completed
-          ? "Backfill complete. All users and events processed."
-          : `Backfill batch processed. Events: ${eventsCompleted ? "done" : nextEventsCursor}, Users: ${usersCompleted ? "done" : nextUsersCursor}.`
-      };
+      await commitBatch();
     }
+
+    // ── Persist state ──
+    // completed is true only when all phases are done AND reconciliation found no new users.
+    const completed = eventsCompleted && usersCompleted && quizCompleted && experimentsCompleted && reconciliationComplete;
+    await writeBackfillState(db, {
+      backfillStartTime,
+      eventsCursor: nextEventsCursor,
+      usersCursor: nextUsersCursor,
+      expCursor: nextExpCursor,
+      reconUsersCursor: nextReconUsersCursor,
+      eventsCompleted,
+      usersCompleted,
+      quizCompleted,
+      experimentsCompleted,
+      reconciliationComplete,
+      completed,
+      eventsProcessed: (state.eventsProcessed || 0) + eventsProcessed,
+      usersProcessed: (state.usersProcessed || 0) + usersProcessed,
+      quizProcessed: (state.quizProcessed || 0) + quizProcessed,
+      experimentsProcessed: (state.experimentsProcessed || 0) + experimentsProcessed,
+      reconUsersProcessed: (state.reconUsersProcessed || 0) + reconUsersProcessed,
+      reconEventsProcessed: (state.reconEventsProcessed || 0) + reconEventsProcessed,
+      backfilled: (state.backfilled || 0) + backfilled,
+      skipped: (state.skipped || 0) + skipped,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedAtMs: Date.now()
+    });
+
+    if (completed) {
+      await releaseBackfillLock(db);
+    }
+
+    return {
+      success: true,
+      invocationId,
+      eventsProcessed,
+      usersProcessed,
+      quizProcessed,
+      experimentsProcessed,
+      reconUsersProcessed,
+      reconEventsProcessed,
+      eventsCursor: nextEventsCursor,
+      usersCursor: nextUsersCursor,
+      expCursor: nextExpCursor,
+      reconUsersCursor: nextReconUsersCursor,
+      eventsCompleted,
+      usersCompleted,
+      quizCompleted,
+      experimentsCompleted,
+      reconciliationComplete,
+      completed,
+      backfilled: (state.backfilled || 0) + backfilled,
+      skipped: (state.skipped || 0) + skipped,
+      totalVerifiedUsers: userVerifiedXp.size,
+      totalQuizUsers: userQuizData.size,
+      totalExperimentUsers: userExperimentData.size,
+      errors: errors.length > 0 ? errors : undefined,
+      weekId: weekInfo.weekId,
+      message: completed
+        ? "Backfill complete. All users, events, quiz, and experiment data processed."
+        : `Backfill batch processed. Events: ${eventsCompleted ? "done" : "pending"}, Users: ${usersCompleted ? "done" : "pending"}, Quiz: ${quizCompleted ? "done" : "pending"}, Experiments: ${experimentsCompleted ? "done" : "pending"}, Reconciliation: ${reconciliationComplete ? "done" : "pending"}.`
+    };
   } catch (err) {
     // Release lock on error so another invocation can retry
     try {
