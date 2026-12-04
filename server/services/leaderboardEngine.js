@@ -1070,10 +1070,10 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
   const globalRef = db.collection(LEADERBOARD_COLLECTIONS.GLOBAL).doc(uid);
 
   const globalEntry = await db.runTransaction(async (tx) => {
+    // ── Phase 1: READS (all reads before any writes) ──
     const gSnap = await tx.get(globalRef);
     const prev = gSnap.exists ? (gSnap.data() || {}) : {};
     const prevXp = Number(prev.totalXP || 0);
-    // Global XP comes only from verified XP events — never from client-writable users/{uid}.totalXP
     const targetXp = prevXp;
     const xpIncreased = !gSnap.exists || targetXp > prevXp;
 
@@ -1082,6 +1082,15 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
       ? Math.max(0, Number(existingQuizSnap.data()?.quizPoints || 0))
       : authUser.quizPoints;
 
+    const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${weekInfo.weekId}_${uid}`);
+    const wSnap = await tx.get(weeklyRef);
+    const wPrev = wSnap.exists ? (wSnap.data() || {}) : {};
+
+    const expRef = db.collection(LEADERBOARD_COLLECTIONS.EXPERIMENTS).doc(uid);
+    const eSnap = await tx.get(expRef);
+    const ePrev = eSnap.exists ? (eSnap.data() || {}) : {};
+
+    // ── Phase 2: WRITES (after all reads) ──
     // Preserve existing valid display name; do not overwrite with empty/undefined.
     const existingGlobalDisplayName = prev.displayName && String(prev.displayName).trim()
       ? String(prev.displayName).trim()
@@ -1104,11 +1113,8 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
 
     tx.set(globalRef, nextGlobal, { merge: true });
 
-    // Propagate updated displayName/photoURL to current week, experiments, and quiz docs if they exist
-    const weeklyRef = db.collection(LEADERBOARD_COLLECTIONS.WEEKLY).doc(`${weekInfo.weekId}_${uid}`);
-    const wSnap = await tx.get(weeklyRef);
+    // Propagate updated displayName/photoURL to weekly doc if it exists
     if (wSnap.exists) {
-      const wPrev = wSnap.data() || {};
       const wExistingName = wPrev.displayName && String(wPrev.displayName).trim()
         ? String(wPrev.displayName).trim()
         : null;
@@ -1120,10 +1126,8 @@ export async function syncProfileAndGlobal(uid, profileHint = {}, dbOverride = n
       }, { merge: true });
     }
 
-    const expRef = db.collection(LEADERBOARD_COLLECTIONS.EXPERIMENTS).doc(uid);
-    const eSnap = await tx.get(expRef);
+    // Propagate to experiments doc
     if (eSnap.exists) {
-      const ePrev = eSnap.data() || {};
       const eExistingName = ePrev.displayName && String(ePrev.displayName).trim()
         ? String(ePrev.displayName).trim()
         : null;
