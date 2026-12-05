@@ -1432,6 +1432,11 @@ export function createOpticalFibreExperiment(callbacks = {}) {
   }
 
   function clearObservations() {
+    if (
+      document.body.classList.contains("sim-mode-active") &&
+      !window.confirm("Clear all recorded Optical Fibre observations? This cannot be undone.")
+    ) return;
+
     state.observations = [];
     saveObservationsToStorage();
     renderObservationsDom();

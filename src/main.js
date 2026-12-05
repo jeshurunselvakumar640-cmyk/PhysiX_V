@@ -360,6 +360,11 @@ const hudTime = document.getElementById("hud-time");
 const hudHeight = document.getElementById("hud-height");
 const hudDistance = document.getElementById("hud-distance");
 const hudSpeed = document.getElementById("hud-speed");
+const projectileAdvancedContent = document.querySelector("#exp-projectile-section .projectile-advanced-content");
+const projectileControlsCard = document.querySelector("#exp-projectile-section .controls-card");
+const telemetryHud = document.querySelector("#exp-projectile-section .telemetry-hud");
+if (projectileAdvancedContent && targetBanner) projectileAdvancedContent.appendChild(targetBanner);
+if (projectileControlsCard && telemetryHud) projectileControlsCard.appendChild(telemetryHud);
 
 // Results Display & Kinematic Analytics
 const maxHeightDisplay = document.getElementById("max-height");
@@ -560,7 +565,6 @@ const btnVerifySignout = document.getElementById("btn-verify-signout");
 // OBSERVATIONS & CHALLENGES DOM ELEMENTS
 // ==========================================
 const btnRecordObservation = document.getElementById("record-observation");
-const btnRecordObsTable = document.getElementById("btn-record-obs-table");
 const btnClearObservations = document.getElementById("btn-clear-observations");
 const obsCountBadge = document.getElementById("obs-count-badge");
 const obsEmptyState = document.getElementById("obs-empty-state");
@@ -3206,6 +3210,153 @@ function checkFlightChallenges(flightData) {
 // ==========================================
 // OBSERVATIONS LOGBOOK STATE & METHODS
 // ==========================================
+const PROJECTILE_NOTES_STORAGE_KEY = "physix_projectile_notes";
+const OPTICAL_NOTES_STORAGE_KEY = "physix_optical_notes";
+const COLOUR_SENSOR_NOTES_STORAGE_KEY = "physix_colour_sensor_notes";
+const NEWTONS_RINGS_NOTES_STORAGE_KEY = "physix_newtons_rings_notes";
+const WEDGE_FILM_NOTES_STORAGE_KEY = "physix_wedge_film_notes";
+
+function getStoredProjectileNotes() {
+  try {
+    const saved = localStorage.getItem(PROJECTILE_NOTES_STORAGE_KEY);
+    if (!saved) return [];
+    const notes = JSON.parse(saved);
+    if (Array.isArray(notes)) return notes;
+    console.warn("Projectile notes storage is not a list.");
+  } catch (error) {
+    console.warn("Error reading local Projectile Motion notes:", error);
+  }
+  return [];
+}
+
+function saveStoredProjectileNotes(notes) {
+  try {
+    localStorage.setItem(PROJECTILE_NOTES_STORAGE_KEY, JSON.stringify(notes));
+    return true;
+  } catch (error) {
+    console.error("Error saving local Projectile Motion notes:", error);
+    showToast("Could not save your note on this device.");
+    return false;
+  }
+}
+
+function getStoredOpticalNotes() {
+  try {
+    const saved = localStorage.getItem(OPTICAL_NOTES_STORAGE_KEY);
+    if (!saved) return [];
+    const notes = JSON.parse(saved);
+    if (Array.isArray(notes)) return notes;
+    console.warn("Optical Fibre notes storage is not a list.");
+  } catch (error) {
+    console.warn("Error reading local Optical Fibre notes:", error);
+  }
+  return [];
+}
+
+function saveStoredOpticalNotes(notes) {
+  try {
+    localStorage.setItem(OPTICAL_NOTES_STORAGE_KEY, JSON.stringify(notes));
+    return true;
+  } catch (error) {
+    console.error("Error saving local Optical Fibre notes:", error);
+    showToast("Could not save your note on this device.");
+    return false;
+  }
+}
+
+function getStoredColourSensorNotes() {
+  try {
+    const saved = localStorage.getItem(COLOUR_SENSOR_NOTES_STORAGE_KEY);
+    if (!saved) return [];
+    const notes = JSON.parse(saved);
+    if (Array.isArray(notes)) return notes;
+    console.warn("Colour Sensor notes storage is not a list.");
+  } catch (error) {
+    console.warn("Error reading local Colour Sensor notes:", error);
+  }
+  return [];
+}
+
+function saveStoredColourSensorNotes(notes) {
+  try {
+    localStorage.setItem(COLOUR_SENSOR_NOTES_STORAGE_KEY, JSON.stringify(notes));
+    return true;
+  } catch (error) {
+    console.error("Error saving local Colour Sensor notes:", error);
+    showToast("Could not save your note on this device.");
+    return false;
+  }
+}
+
+function getStoredNewtonsRingsNotes() {
+  try {
+    const saved = localStorage.getItem(NEWTONS_RINGS_NOTES_STORAGE_KEY);
+    if (!saved) return [];
+    const notes = JSON.parse(saved);
+    if (Array.isArray(notes)) return notes;
+    console.warn("Newton's Rings notes storage is not a list.");
+  } catch (error) {
+    console.warn("Error reading local Newton's Rings notes:", error);
+  }
+  return [];
+}
+
+function saveStoredNewtonsRingsNotes(notes) {
+  try {
+    localStorage.setItem(NEWTONS_RINGS_NOTES_STORAGE_KEY, JSON.stringify(notes));
+    return true;
+  } catch (error) {
+    console.error("Error saving local Newton's Rings notes:", error);
+    showToast("Could not save your note on this device.");
+    return false;
+  }
+}
+
+function getStoredWedgeFilmNotes() {
+  try {
+    const saved = localStorage.getItem(WEDGE_FILM_NOTES_STORAGE_KEY);
+    if (!saved) return [];
+    const notes = JSON.parse(saved);
+    if (Array.isArray(notes)) return notes;
+    console.warn("Wedge-Shaped Film notes storage is not a list.");
+  } catch (error) {
+    console.warn("Error reading local Wedge-Shaped Film notes:", error);
+  }
+  return [];
+}
+
+function saveStoredWedgeFilmNotes(notes) {
+  try {
+    localStorage.setItem(WEDGE_FILM_NOTES_STORAGE_KEY, JSON.stringify(notes));
+    return true;
+  } catch (error) {
+    console.error("Error saving local Wedge-Shaped Film notes:", error);
+    showToast("Could not save your note on this device.");
+    return false;
+  }
+}
+
+function isLocalNotesExperiment(expId) {
+  return expId === "projectile" || expId === "optical" || expId === "colour-sensor" || expId === "newtons-rings" ||
+    (expId === "wedge-film" && detectMobileDevice());
+}
+
+function getStoredLocalNotes(expId) {
+  if (expId === "optical") return getStoredOpticalNotes();
+  if (expId === "colour-sensor") return getStoredColourSensorNotes();
+  if (expId === "newtons-rings") return getStoredNewtonsRingsNotes();
+  if (expId === "wedge-film") return getStoredWedgeFilmNotes();
+  return getStoredProjectileNotes();
+}
+
+function saveStoredLocalNotes(expId, notes) {
+  if (expId === "optical") return saveStoredOpticalNotes(notes);
+  if (expId === "colour-sensor") return saveStoredColourSensorNotes(notes);
+  if (expId === "newtons-rings") return saveStoredNewtonsRingsNotes(notes);
+  if (expId === "wedge-film") return saveStoredWedgeFilmNotes(notes);
+  return saveStoredProjectileNotes(notes);
+}
+
 function getStoredObservations() {
   try {
     const saved = localStorage.getItem("physix_observations");
@@ -3373,6 +3524,7 @@ function recordCurrentObservation() {
 }
 
 function clearAllObservations() {
+  if (!window.confirm("Clear all recorded Projectile Motion observations? This cannot be undone.")) return;
   saveStoredObservations([]);
   api.clearObservations(getActiveUserId()).catch(() => { });
   renderObservationsTable();
@@ -5378,7 +5530,6 @@ btnRandomizeTarget?.addEventListener("click", () => {
 launchButton.addEventListener("click", launchProjectile);
 resetButton.addEventListener("click", resetSimulation);
 btnRecordObservation?.addEventListener("click", recordCurrentObservation);
-btnRecordObsTable?.addEventListener("click", recordCurrentObservation);
 btnClearObservations?.addEventListener("click", clearAllObservations);
 document.getElementById("btn-export-proj-csv")?.addEventListener("click", exportProjectileCsv);
 document.getElementById("btn-export-proj-pdf")?.addEventListener("click", exportProjectilePdf);
@@ -6890,11 +7041,6 @@ function initExplorerModalCards() {
   });
 }
 initExplorerModalCards();
-
-// Observations Event Listeners (Exp 1)
-btnRecordObservation?.addEventListener("click", recordCurrentObservation);
-btnRecordObsTable?.addEventListener("click", recordCurrentObservation);
-btnClearObservations?.addEventListener("click", clearAllObservations);
 
 // Category filter pills in Explore Labs Hub
 const catPills = document.querySelectorAll("#explorer-modal .cat-pill");
@@ -8559,7 +8705,7 @@ function injectNotesUI(expId, expSection) {
   const render = () => renderNotesList(expId, setEditor);
 
   addBtn?.addEventListener("click", () => {
-    if (!auth?.currentUser?.uid) {
+    if (!isLocalNotesExperiment(expId) && !auth?.currentUser?.uid) {
       showToast("Sign in to create and view experiment notes.");
       openLoginModal("Sign in to create and view experiment notes.");
       return;
@@ -8580,7 +8726,7 @@ function injectNotesUI(expId, expSection) {
     }
 
     const uid = auth?.currentUser?.uid;
-    if (!uid) {
+    if (!isLocalNotesExperiment(expId) && !uid) {
       showToast("Sign in to save experiment notes.");
       openLoginModal("Sign in to save experiment notes.");
       return;
@@ -8589,10 +8735,28 @@ function injectNotesUI(expId, expSection) {
     const wasEditing = Boolean(editingNoteId);
     saveBtn.disabled = true;
     try {
-      if (editingNoteId) {
-        await updateExperimentNote(uid, expId, editingNoteId, { title, content });
+      if (isLocalNotesExperiment(expId)) {
+        const notes = getStoredLocalNotes(expId);
+        const updatedAt = new Date().toISOString();
+        if (editingNoteId) {
+          const note = notes.find(item => item.id === editingNoteId);
+          if (!note) {
+            showToast("This local note is no longer available.");
+            return;
+          }
+          note.title = title;
+          note.content = content;
+          note.updatedAt = updatedAt;
+        } else {
+          notes.unshift({ id: String(Date.now()), title, content, updatedAt });
+        }
+        if (!saveStoredLocalNotes(expId, notes)) return;
       } else {
-        await createExperimentNote(uid, expId, { title, content });
+        if (editingNoteId) {
+          await updateExperimentNote(uid, expId, editingNoteId, { title, content });
+        } else {
+          await createExperimentNote(uid, expId, { title, content });
+        }
       }
       clearEditor();
       await render();
@@ -8610,6 +8774,11 @@ function injectNotesUI(expId, expSection) {
 }
 
 async function renderNotesList(expId, onEdit) {
+  if (isLocalNotesExperiment(expId)) {
+    renderLocalExperimentNotesList(expId, onEdit);
+    return;
+  }
+
   const uid = auth?.currentUser?.uid;
   const listEl = document.getElementById(`edu-notes-list-${expId}`);
   const emptyEl = document.getElementById(`edu-notes-empty-${expId}`);
@@ -8669,6 +8838,15 @@ async function renderNotesList(expId, onEdit) {
 
     deleteBtn?.addEventListener("click", async () => {
       if (!confirm("Delete this note?")) return;
+      if (expId === "projectile") {
+        const notes = getStoredProjectileNotes().filter(item => item.id !== note.id);
+        if (saveStoredProjectileNotes(notes)) {
+          renderProjectileNotesList(onEdit);
+          showToast("Note deleted.");
+        }
+        return;
+      }
+
       const currentUid = auth?.currentUser?.uid;
       if (!currentUid) {
         showToast("Sign in to delete experiment notes.");
@@ -8685,6 +8863,51 @@ async function renderNotesList(expId, onEdit) {
       }
     });
 
+    listEl.appendChild(card);
+  });
+}
+
+function renderLocalExperimentNotesList(expId, onEdit) {
+  const listEl = document.getElementById(`edu-notes-list-${expId}`);
+  const emptyEl = document.getElementById(`edu-notes-empty-${expId}`);
+  if (!listEl || !emptyEl) return;
+
+  const notes = getStoredLocalNotes(expId);
+  listEl.innerHTML = "";
+  if (notes.length === 0) {
+    emptyEl.textContent = "No notes saved on this device yet. Select Add Note to create one.";
+    emptyEl.classList.remove("hidden");
+    listEl.classList.add("hidden");
+    return;
+  }
+
+  emptyEl.classList.add("hidden");
+  listEl.classList.remove("hidden");
+  notes.forEach(note => {
+    const card = document.createElement("div");
+    card.className = "edu-note-card";
+    const updated = note.updatedAt ? new Date(note.updatedAt).toLocaleDateString() : "";
+    card.innerHTML = `
+      <div class="edu-note-card-header">
+        <h4 class="edu-note-title">${escapeHtml(note.title || "Untitled")}</h4>
+        <span class="edu-note-meta">${escapeHtml(updated)}</span>
+      </div>
+      <p class="edu-note-content">${escapeHtml(note.content || "")}</p>
+      <div class="edu-note-actions">
+        <button type="button" class="edu-note-btn edit">Edit</button>
+        <button type="button" class="edu-note-btn delete">Delete</button>
+      </div>
+    `;
+
+    card.querySelector(".edit")?.addEventListener("click", () => onEdit(note));
+    card.querySelector(".delete")?.addEventListener("click", () => {
+      if (!confirm("Delete this local note?")) return;
+      const remainingNotes = getStoredLocalNotes(expId).filter(item => item.id !== note.id);
+      if (saveStoredLocalNotes(expId, remainingNotes)) {
+        renderLocalExperimentNotesList(expId, onEdit);
+        showToast("Note deleted.");
+      }
+    });
     listEl.appendChild(card);
   });
 }

@@ -16914,6 +16914,290 @@ body.on-standalone-page .ai-context-strip {
   }
 }
 
+/* Projectile Motion: keep the simulation and its supporting content in the left column. */
+#exp-projectile-section:not(.hidden) {
+  width: min(1560px, calc(100% - 48px));
+  margin: 24px auto 40px;
+  display: grid !important;
+  grid-template-columns: minmax(0, 2.35fr) minmax(320px, 1fr);
+  grid-template-areas:
+    "simulation controls"
+    "outputs controls"
+    "workstation controls"
+    "notes controls";
+  align-items: start;
+  gap: 20px 24px;
+}
+
+#exp-projectile-section .dashboard {
+  display: contents !important;
+}
+
+#exp-projectile-section .simulation-card {
+  grid-area: simulation;
+  align-self: start;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+#exp-projectile-section .simulation-top-bar {
+  display: none;
+}
+
+#exp-projectile-section #simulation {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 5 / 3;
+  overflow: hidden;
+}
+
+#exp-projectile-section #simulation canvas {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+#exp-projectile-section .controls-card {
+  grid-area: controls;
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 18px;
+  gap: 16px;
+}
+
+#exp-projectile-section .controls-header {
+  gap: 10px;
+}
+
+#exp-projectile-section .controls-header > span {
+  white-space: nowrap;
+}
+
+#exp-projectile-section .control-group {
+  gap: 7px;
+}
+
+#exp-projectile-section .height-presets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#exp-projectile-section .projectile-advanced-controls {
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 12px;
+  background: rgba(12, 18, 32, 0.45);
+}
+
+#exp-projectile-section .projectile-advanced-controls > summary {
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+#exp-projectile-section .projectile-advanced-content {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+#exp-projectile-section .projectile-advanced-content .toggles-group {
+  padding: 10px;
+  gap: 12px;
+}
+
+#exp-projectile-section .target-banner {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+}
+
+#exp-projectile-section .target-banner.hidden {
+  display: none;
+}
+
+#exp-projectile-section .btn-respawn-target {
+  margin: 0 !important;
+  padding: 5px 8px !important;
+  font-size: 11px !important;
+}
+
+#exp-projectile-section .buttons {
+  margin-top: 0;
+  gap: 8px;
+}
+
+#exp-projectile-section .buttons button {
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+#exp-projectile-section .buttons .launch-btn,
+#exp-projectile-section .buttons .record-btn {
+  font-size: 14px;
+}
+
+#exp-projectile-section .controls-card .telemetry-hud {
+  position: static;
+  inset: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px;
+  box-shadow: none;
+}
+
+#exp-projectile-section .controls-card .hud-item,
+#exp-projectile-section .controls-card .hud-item:last-child {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+#exp-projectile-section .results-container {
+  grid-area: outputs;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  gap: 12px;
+}
+
+#exp-projectile-section .projectile-section-heading {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+#exp-projectile-section .results-card {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#exp-projectile-section .result-box {
+  min-width: 0;
+  padding: 14px;
+  gap: 12px;
+  border-radius: 12px;
+}
+
+#exp-projectile-section .result-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+#exp-projectile-section .result-meta {
+  min-width: 0;
+}
+
+#exp-projectile-section .result-label,
+#exp-projectile-section .result-val {
+  overflow-wrap: anywhere;
+}
+
+#exp-projectile-section .lab-workstation-container {
+  grid-area: workstation;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  gap: 16px;
+}
+
+#exp-projectile-section .workstation-card {
+  min-width: 0;
+  padding: 18px;
+  gap: 16px;
+}
+
+#exp-projectile-section .obs-actions-group {
+  gap: 6px;
+}
+
+#exp-projectile-section .obs-actions-group .btn-obs-action {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+#exp-projectile-section .obs-table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+#exp-projectile-section .obs-table {
+  min-width: 880px;
+}
+
+#exp-projectile-section #edu-notes-projectile {
+  grid-area: notes;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 1050px) {
+  #exp-projectile-section:not(.hidden) {
+    width: calc(100% - 32px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "simulation"
+      "controls"
+      "outputs"
+      "workstation"
+      "notes";
+    gap: 16px;
+  }
+
+  #exp-projectile-section .controls-card {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  #exp-projectile-section .results-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  #exp-projectile-section:not(.hidden) {
+    width: calc(100% - 24px);
+    margin-top: 16px;
+  }
+
+  #exp-projectile-section .results-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #exp-projectile-section .workstation-card {
+    padding: 14px;
+  }
+
+  #exp-projectile-section .workstation-header {
+    align-items: flex-start;
+  }
+}
+
 /* ==========================================================================
    Experiment Canvas Visibility — Fix cropped/hidden visualizations
    ========================================================================== */

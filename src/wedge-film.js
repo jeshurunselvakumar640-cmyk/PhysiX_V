@@ -75,6 +75,7 @@ export function createWedgeFilmExperiment(callbacks = {}) {
   let intensityCtx = null;
   let graphCanvas = null;
   let graphCtx = null;
+  let graphResizeObserver = null;
 
   let isInitialized = false;
   let eventsBound = false;
@@ -85,6 +86,16 @@ export function createWedgeFilmExperiment(callbacks = {}) {
   const SETUP_H = 260;
   const PLOT_W = 560;
   const PLOT_H = 260;
+
+  function getPlotSize(canvas) {
+    if (document.body.classList.contains("sim-mode-active")) {
+      const availableWidth = Math.round(canvas.getBoundingClientRect().width);
+      if (availableWidth > 0) {
+        return { width: availableWidth, height: Math.round(availableWidth * PLOT_H / PLOT_W) };
+      }
+    }
+    return { width: PLOT_W, height: PLOT_H };
+  }
 
   function prepareDpi(canvas, ctx, w, h) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -537,11 +548,10 @@ export function createWedgeFilmExperiment(callbacks = {}) {
   // =========================================================
   function renderIntensityCanvas() {
     if (!intensityCanvas || !intensityCtx) return;
-    prepareDpi(intensityCanvas, intensityCtx, PLOT_W, PLOT_H);
+    const { width: w, height: h } = getPlotSize(intensityCanvas);
+    prepareDpi(intensityCanvas, intensityCtx, w, h);
 
     const ctx = intensityCtx;
-    const w = PLOT_W;
-    const h = PLOT_H;
     const padL = 52;
     const padR = 20;
     const padT = 22;
@@ -640,11 +650,10 @@ export function createWedgeFilmExperiment(callbacks = {}) {
   // =========================================================
   function renderGraphCanvas() {
     if (!graphCanvas || !graphCtx) return;
-    prepareDpi(graphCanvas, graphCtx, PLOT_W, PLOT_H);
+    const { width: w, height: h } = getPlotSize(graphCanvas);
+    prepareDpi(graphCanvas, graphCtx, w, h);
 
     const ctx = graphCtx;
-    const w = PLOT_W;
-    const h = PLOT_H;
     const padL = 54;
     const padR = 20;
     const padT = 26;
@@ -1590,6 +1599,16 @@ export function createWedgeFilmExperiment(callbacks = {}) {
     bindEvents();
     checkChallenges();
     renderAll();
+    if (!graphResizeObserver && typeof ResizeObserver !== "undefined" && intensityCanvas && graphCanvas) {
+      graphResizeObserver = new ResizeObserver(() => {
+        if (document.body.classList.contains("sim-mode-active")) {
+          renderIntensityCanvas();
+          renderGraphCanvas();
+        }
+      });
+      graphResizeObserver.observe(intensityCanvas.parentElement);
+      graphResizeObserver.observe(graphCanvas.parentElement);
+    }
   }
 
   function hydrateChallenges(completedList) {

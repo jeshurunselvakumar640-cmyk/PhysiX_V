@@ -1047,6 +1047,13 @@ export function createColourSensorExperiment(callbacks = {}) {
     if (rEl) rEl.textContent = `${recon.r ?? 0}`;
     if (gEl) gEl.textContent = `${recon.g ?? 0}`;
     if (bEl) bEl.textContent = `${recon.b ?? 0}`;
+    const cEl = document.getElementById("cs-val-c");
+    const clearReference = Number(state.whiteRef100Hz?.clear);
+    const clearScaleFactor = Number(sim.scaleFactor);
+    const calibratedClear = operable && clearReference > 0 && clearScaleFactor > 0
+      ? Math.round(Math.max(0, Math.min(1, (state.measuredChannels.clear.hz / clearScaleFactor) / clearReference)) * 255)
+      : 0;
+    if (cEl) cEl.textContent = `${calibratedClear}`;
 
     const hudColor = document.getElementById("cs-hud-color");
     if (hudColor) hudColor.textContent = (recon.hex || "#000000").toUpperCase();

@@ -1605,6 +1605,9 @@
           </div>
         </div>
 
+        <details class="projectile-advanced-controls">
+          <summary>Advanced Controls</summary>
+          <div class="projectile-advanced-content">
         <!-- 4. Planetary Gravity (g) -->
         <div class="control-group">
           <div class="control-header">
@@ -1673,6 +1676,8 @@
             </span>
           </label>
         </div>
+          </div>
+        </details>
 
         <!-- 6. Action Buttons -->
         <div class="buttons">
@@ -1718,6 +1723,7 @@
        KINEMATIC ANALYTICS & RESULTS CARDS
   ===================================== -->
     <section class="results-container">
+      <h2 class="projectile-section-heading">Outputs</h2>
       <div class="results-card">
         <div class="result-box card-height">
           <div class="result-icon icon-height">
@@ -1727,7 +1733,7 @@
             </svg>
           </div>
           <div class="result-meta">
-            <span class="result-label">Peak Maximum Height</span>
+            <span class="result-label">Maximum Height</span>
             <span id="max-height" class="result-val">0.00 m</span>
             <span class="result-sub">H = h₀ + (v₀² sin²θ)/(2g)</span>
           </div>
@@ -1742,7 +1748,7 @@
             </svg>
           </div>
           <div class="result-meta">
-            <span class="result-label">Total Ground Range</span>
+            <span class="result-label">Range</span>
             <span id="range" class="result-val">0.00 m</span>
             <span class="result-sub">R = v₀ cosθ × T_flight</span>
           </div>
@@ -1759,7 +1765,7 @@
             </svg>
           </div>
           <div class="result-meta">
-            <span class="result-label">Total Time of Flight</span>
+            <span class="result-label">Time of Flight</span>
             <span id="flight-time" class="result-val">0.00 s</span>
             <span class="result-sub">T = (v₀y + √(v₀y² + 2gh₀))/g</span>
           </div>
@@ -1774,7 +1780,7 @@
             </svg>
           </div>
           <div class="result-meta">
-            <span class="result-label">Impact Landing Velocity</span>
+            <span class="result-label">Impact Velocity</span>
             <span id="impact-velocity" class="result-val">0.00 m/s</span>
             <span class="result-sub">v_f = √(v₀² + 2gh₀)</span>
           </div>
@@ -1899,25 +1905,16 @@
             </div>
           </div>
           <div class="obs-actions-group">
-            <button type="button" id="btn-record-obs-table" class="btn-obs-action btn-obs-record"
-              title="Record Current Run">
-              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                <polyline points="17 21 17 13 7 13 7 21"></polyline>
-              </svg>
-              Record Observation
-            </button>
             <button type="button" id="btn-export-proj-csv" class="btn-obs-action btn-obs-export"
-              title="Export Observations as CSV">
+              title="Export Observations as CSV" aria-label="Export observations as CSV">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <path d="M12 3v12"></path>
                 <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
               </svg>
-              Export CSV
             </button>
             <button type="button" id="btn-export-proj-pdf" class="btn-obs-action btn-obs-export-pdf"
-              title="Export Official PhysiX Lab Report (PDF)">
+              title="Export observations as PDF" aria-label="Export observations as PDF">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
@@ -1925,15 +1922,13 @@
                 <line x1="16" y1="17" x2="8" y2="17"></line>
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
-              Export PDF
             </button>
             <button type="button" id="btn-clear-observations" class="btn-obs-action btn-obs-clear"
-              title="Clear All Recorded Observations">
+              title="Clear all recorded observations" aria-label="Clear all recorded observations">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
               </svg>
-              Clear Observations
             </button>
             <span class="obs-count-pill" id="obs-count-badge">0 Observations</span>
           </div>
@@ -2274,7 +2269,7 @@
         <div id="of-validation-banner" class="of-validation-banner hidden" role="alert"></div>
 
         <!-- 1. CORE REFRACTIVE INDEX (n1) -->
-        <div class="control-group of-param-group">
+        <div id="of-control-n1" class="control-group of-param-group">
           <div class="control-header">
             <label class="control-name" for="of-input-n1">Core Refractive Index (n₁)</label>
             <div class="of-num-wrap">
@@ -2286,7 +2281,7 @@
         </div>
 
         <!-- 2. CLADDING REFRACTIVE INDEX (n2) -->
-        <div class="control-group of-param-group">
+        <div id="of-control-n2" class="control-group of-param-group">
           <div class="control-header">
             <label class="control-name" for="of-input-n2">Cladding Refractive Index (n₂)</label>
             <div class="of-num-wrap">
@@ -2298,7 +2293,7 @@
         </div>
 
         <!-- 3. EXTERNAL MEDIUM REFRACTIVE INDEX (n0) -->
-        <div class="control-group of-param-group">
+        <div id="of-control-n0" class="control-group of-param-group">
           <div class="control-header">
             <label class="control-name" for="of-input-n0">External Medium Index (n₀)</label>
             <div class="of-num-wrap">
@@ -2314,7 +2309,7 @@
         </div>
 
         <!-- 4. INCIDENT ANGLE (theta_i) -->
-        <div class="control-group of-param-group">
+        <div id="of-control-theta-i" class="control-group of-param-group">
           <div class="control-header">
             <label class="control-name" for="of-input-theta-i">Incident Angle (θᵢ)</label>
             <div class="of-num-wrap">
@@ -2327,7 +2322,7 @@
         </div>
 
         <!-- 5. SCREEN DISTANCE L CONTROLS -->
-        <div class="control-group of-dist-control-group of-param-group">
+        <div id="of-control-distance" class="control-group of-dist-control-group of-param-group">
           <div class="control-header">
             <label class="control-name" for="of-input-distance">Screen Distance (L)</label>
             <div class="of-num-wrap">
@@ -2608,16 +2603,16 @@
           </div>
           <div class="obs-actions-group">
             <button type="button" id="of-btn-export-csv" class="btn-obs-action btn-obs-export"
-              title="Export Readings as CSV">
+              title="Export Readings as CSV" aria-label="Export observations as CSV">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="7 10 12 15 17 10"></polyline>
                 <line x1="12" y1="15" x2="12" y2="3"></line>
               </svg>
-              Export CSV
+              <span>Export CSV</span>
             </button>
             <button type="button" id="of-btn-export-pdf" class="btn-obs-action btn-obs-export-pdf"
-              title="Export Official PhysiX Lab Report (PDF)">
+              title="Export Official PhysiX Lab Report (PDF)" aria-label="Export observations as PDF">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
@@ -2625,15 +2620,15 @@
                 <line x1="16" y1="17" x2="8" y2="17"></line>
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
-              Export PDF
+              <span>Export PDF</span>
             </button>
             <button type="button" id="of-btn-clear-obs" class="btn-obs-action btn-obs-clear"
-              title="Clear All Recorded Observations">
+              title="Clear All Recorded Observations" aria-label="Clear all recorded observations">
               <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
               </svg>
-              Clear Observations
+              <span>Clear Observations</span>
             </button>
             <span class="obs-count-pill" id="of-obs-count-badge">0 Readings</span>
           </div>
@@ -2870,7 +2865,7 @@
                 <span id="cs-state-power" class="tile-sub">OFF</span>
               </button>
 
-              <div class="cs-vcc-seg" role="group" aria-label="Supply Voltage">
+              <div id="cs-mobile-vcc" class="cs-vcc-seg" role="group" aria-label="Supply Voltage">
                 <button type="button" id="cs-btn-vcc-33" class="cs-vcc-btn" data-vcc="3.3" title="3.3V Logic Supply">3.3V</button>
                 <button type="button" id="cs-btn-vcc-50" class="cs-vcc-btn active" data-vcc="5" title="5.0V Logic Supply">5V</button>
               </div>
@@ -2891,7 +2886,7 @@
               <button type="button" id="cs-btn-toggle-mystery" class="cs-preset-btn" title="Toggle Mystery Specimen Mode">Mystery Sample</button>
             </div>
 
-            <div class="cs-swatches-grid" role="group" aria-label="Object Colour">
+            <div id="cs-mobile-swatches" class="cs-swatches-grid" role="group" aria-label="Object Colour">
               <button type="button" class="cs-swatch-chip active" data-swatch="red"><span class="swatch-dot" style="background:#ef4444;"></span><span>Red</span></button>
               <button type="button" class="cs-swatch-chip" data-swatch="green"><span class="swatch-dot" style="background:#10b981;"></span><span>Green</span></button>
               <button type="button" class="cs-swatch-chip" data-swatch="blue"><span class="swatch-dot" style="background:#3b82f6;"></span><span>Blue</span></button>
@@ -2902,7 +2897,7 @@
               <button type="button" class="cs-swatch-chip" data-swatch="magenta"><span class="swatch-dot" style="background:#d946ef;"></span><span>Magenta</span></button>
             </div>
 
-            <div class="cs-custom-row">
+            <div id="cs-mobile-custom-color" class="cs-custom-row">
               <span><strong>Custom Colour:</strong> Pick any RGB surface</span>
               <div style="display:flex; align-items:center; gap:8px;">
                 <input type="color" id="cs-custom-color-input" value="#f59e0b" title="Custom Object Colour" style="width:32px; height:26px; padding:0; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;" />
@@ -2910,40 +2905,44 @@
               </div>
             </div>
 
-            <div class="cs-slider-block">
-              <div class="cs-slider-header">
-                <span>Object Distance (d)</span>
-                <strong id="cs-distance-val">2.0 cm</strong>
+            <div id="cs-mobile-slider-pair">
+              <div id="cs-mobile-distance" class="cs-slider-block">
+                <div class="cs-slider-header">
+                  <span>Object Distance (d)</span>
+                  <span class="cs-mobile-distance-label" style="display:none;">Screen Distance</span>
+                  <strong id="cs-distance-val">2.0 cm</strong>
+                </div>
+                <div class="cs-slider-row">
+                  <button type="button" id="cs-btn-dec-dist" class="cs-btn-step" title="Decrease by 0.5 cm">-0.5</button>
+                  <input type="range" id="cs-slider-distance" min="1.0" max="10.0" step="0.1" value="2.0" />
+                  <button type="button" id="cs-btn-inc-dist" class="cs-btn-step" title="Increase by 0.5 cm">+0.5</button>
+                </div>
+                <div class="cs-presets-bar">
+                  <button type="button" class="cs-preset-btn" data-dist="1.0">1 cm</button>
+                  <button type="button" class="cs-preset-btn" data-dist="2.0">2 cm</button>
+                  <button type="button" class="cs-preset-btn" data-dist="4.0">4 cm</button>
+                  <button type="button" class="cs-preset-btn" data-dist="6.0">6 cm</button>
+                  <button type="button" class="cs-preset-btn" data-dist="8.0">8 cm</button>
+                  <button type="button" class="cs-preset-btn" data-dist="10.0">10 cm</button>
+                </div>
               </div>
-              <div class="cs-slider-row">
-                <button type="button" id="cs-btn-dec-dist" class="cs-btn-step" title="Decrease by 0.5 cm">-0.5</button>
-                <input type="range" id="cs-slider-distance" min="1.0" max="10.0" step="0.1" value="2.0" />
-                <button type="button" id="cs-btn-inc-dist" class="cs-btn-step" title="Increase by 0.5 cm">+0.5</button>
-              </div>
-              <div class="cs-presets-bar">
-                <button type="button" class="cs-preset-btn" data-dist="1.0">1 cm</button>
-                <button type="button" class="cs-preset-btn" data-dist="2.0">2 cm</button>
-                <button type="button" class="cs-preset-btn" data-dist="4.0">4 cm</button>
-                <button type="button" class="cs-preset-btn" data-dist="6.0">6 cm</button>
-                <button type="button" class="cs-preset-btn" data-dist="8.0">8 cm</button>
-                <button type="button" class="cs-preset-btn" data-dist="10.0">10 cm</button>
-              </div>
-            </div>
 
-            <div class="cs-slider-block">
-              <div class="cs-slider-header">
-                <span>Ambient Illumination</span>
-                <strong id="cs-ambient-val">10%</strong>
-              </div>
-              <div class="cs-slider-row">
-                <input type="range" id="cs-slider-ambient" min="0" max="100" step="1" value="10" />
+              <div id="cs-mobile-ambient" class="cs-slider-block">
+                <div class="cs-slider-header">
+                  <span>Ambient Illumination</span>
+                  <span class="cs-mobile-ambient-label" style="display:none;">Ambience</span>
+                  <strong id="cs-ambient-val">10%</strong>
+                </div>
+                <div class="cs-slider-row">
+                  <input type="range" id="cs-slider-ambient" min="0" max="100" step="1" value="10" />
+                </div>
               </div>
             </div>
             <p class="cs-ctrl-note">Increasing distance reduces reflected LED irradiance (~1/d²). Ambient illumination adds background room light reflected off the surface.</p>
           </div>
 
           <!-- C. PHOTODIODE FILTER SELECTION -->
-          <div class="cs-ctrl-section">
+          <div id="cs-mobile-filter-controls" class="cs-ctrl-section">
             <div class="cs-ctrl-section-title">
               <span>C. Photodiode Filter Selection (S2, S3)</span>
               <span id="cs-s23-pin-state" class="cs-pin-badge">S2=HIGH, S3=LOW</span>
@@ -2958,7 +2957,7 @@
           </div>
 
           <!-- D. FREQUENCY SCALING -->
-          <div class="cs-ctrl-section">
+          <div id="cs-mobile-scaling-controls" class="cs-ctrl-section">
             <div class="cs-ctrl-section-title">
               <span>D. Frequency Scaling (S0, S1)</span>
               <span id="cs-s01-pin-state" class="cs-pin-badge">S0=HIGH, S1=LOW</span>
@@ -2979,6 +2978,7 @@
     <section class="cs-measurement-section" aria-label="Live Measurement Dashboard and RGB Colour Interpretation">
       <div class="cs-section-toolbar">
         <div>
+          <div class="cs-mobile-output-heading" style="display:none;">SENSOR OUTPUTS</div>
           <h2>Live Photodiode Measurements &amp; RGB Colour Identification</h2>
           <p>The TCS3200 outputs one selected channel at a time. Run <strong>SCAN RGB</strong> to multiplex R → G → B → Clear sequentially.</p>
         </div>
@@ -3053,9 +3053,11 @@
           </div>
 
           <div class="cs-rgb-triplets">
+            <span class="cs-mobile-calibrated-label" style="display:none;">Calibrated values (0–255)</span>
             <span class="cs-rgb-pill" style="border-left:4px solid #ef4444;">R: <strong id="cs-val-r">0</strong></span>
             <span class="cs-rgb-pill" style="border-left:4px solid #10b981;">G: <strong id="cs-val-g">0</strong></span>
             <span class="cs-rgb-pill" style="border-left:4px solid #3b82f6;">B: <strong id="cs-val-b">0</strong></span>
+            <span class="cs-rgb-pill cs-mobile-clear-calibrated" style="display:none;">C: <strong id="cs-val-c">0</strong></span>
             <span class="cs-rgb-pill">HEX: <strong id="cs-hud-color">#000000</strong></span>
           </div>
 
@@ -3124,10 +3126,25 @@
         </div>
         <div class="cs-toolbar-btns">
           <button type="button" id="cs-btn-record" class="cs-hdr-btn btn-primary" title="Add Current Simulator Reading to Table">ADD OBSERVATION</button>
-          <button type="button" id="cs-btn-export-csv" class="cs-hdr-btn" title="Export Observations to CSV">Export CSV</button>
-          <button type="button" id="cs-btn-export-pdf" class="cs-hdr-btn" title="Export Lab Report PDF">Export PDF</button>
+          <button type="button" id="cs-btn-export-csv" class="cs-hdr-btn" title="Export Observations to CSV" aria-label="Export observations as CSV">
+            <svg class="cs-mobile-action-icon" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Export CSV</span>
+          </button>
+          <button type="button" id="cs-btn-export-pdf" class="cs-hdr-btn" title="Export Lab Report PDF" aria-label="Export observations as PDF">
+            <svg class="cs-mobile-action-icon" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            <span>Export PDF</span>
+          </button>
           <button type="button" id="cs-btn-view-results" class="cs-hdr-btn" title="Open Summary Report Modal">Lab Report</button>
-          <button type="button" id="cs-btn-clear-obs" class="cs-hdr-btn" title="Clear All Observations">Clear All</button>
+          <button type="button" id="cs-btn-clear-obs" class="cs-hdr-btn" title="Clear All Observations" aria-label="Clear all observations">
+            <svg class="cs-mobile-action-icon" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Clear All</span>
+          </button>
           <span class="obs-count-pill" id="cs-obs-count-badge">0 Readings</span>
         </div>
       </div>
@@ -6744,7 +6761,7 @@
             <div class="wf-optics-subcard" id="wf-viewer-card">
               <div class="wf-subcard-title">
                 <span>Live Interference Viewer (Straight Parallel Fringes)</span>
-                <div class="wf-viewer-toolbar">
+                <div class="wf-viewer-toolbar" id="wf-mobile-viewer-tools">
                   <button type="button" class="wf-control-btn" id="wf-btn-zoom-out" title="Zoom Out">Zoom −</button>
                   <button type="button" class="wf-control-btn" id="wf-btn-zoom-in" title="Zoom In">Zoom +</button>
                   <button type="button" class="wf-control-btn" id="wf-btn-zoom-reset" title="Reset Zoom (1x)">1× Reset</button>
@@ -6767,7 +6784,7 @@
             </div>
 
             <!-- Side-View Experimental Apparatus Diagram -->
-            <div class="wf-optics-subcard">
+            <div class="wf-optics-subcard" id="wf-side-view-card">
               <div class="wf-subcard-title">
                 <span>Side-View Optical Apparatus (Wedge Angle Visually Enlarged)</span>
                 <span class="wf-pill" id="wf-mode-badge" style="padding:2px 8px; font-size:11px;">Reflected Mode</span>
@@ -6783,12 +6800,14 @@
 
           <!-- Travelling Microscope Carriage & Stepper Controls -->
           <div class="wf-stepper-bar">
-            <div class="wf-field-header">
-              <label for="wf-slider-pos" style="font-size:12.5px; font-weight:700;">Travelling Microscope Position ($x$ from Contact Point)</label>
-              <strong id="wf-val-pos" style="font-family:'JetBrains Mono',monospace; color:#6d28d9;">0.295 mm</strong>
+            <div id="wf-mobile-microscope-control" style="display:contents;">
+              <div class="wf-field-header">
+                <label for="wf-slider-pos" style="font-size:12.5px; font-weight:700;">Travelling Microscope Position ($x$ from Contact Point)</label>
+                <strong id="wf-val-pos" style="font-family:'JetBrains Mono',monospace; color:#6d28d9;">0.295 mm</strong>
+              </div>
+              <input type="range" id="wf-slider-pos" class="wf-slider" min="0" max="50" step="0.005" value="0.2945" />
             </div>
-            <input type="range" id="wf-slider-pos" class="wf-slider" min="0" max="50" step="0.005" value="0.2945" />
-            <div class="wf-btn-cluster">
+            <div class="wf-btn-cluster" id="wf-mobile-microscope-actions">
               <button type="button" class="wf-control-btn" id="wf-btn-step-back-coarse" title="-1.0 mm">-1.0 mm</button>
               <button type="button" class="wf-control-btn" id="wf-btn-step-med-back" title="-0.1 mm">-0.1 mm</button>
               <button type="button" class="wf-control-btn" id="wf-btn-step-back-fine" title="-0.01 mm">-0.01 mm</button>
@@ -6811,7 +6830,7 @@
           <div id="wf-validation-error" class="wf-validation-box hidden" role="alert"></div>
 
           <!-- A. Light Source & Wavelength -->
-          <div class="wf-field-group">
+          <div class="wf-field-group" id="wf-source-group">
             <div class="wf-field-header">
               <span class="wf-sec-tag">A. Wavelength ($\lambda$)</span>
               <strong id="wf-val-wavelength" style="font-family:'JetBrains Mono',monospace;">589.0 nm</strong>
@@ -6831,43 +6850,49 @@
           </div>
 
           <!-- B. Coupled Wedge Geometry: theta = d / L -->
-          <div class="wf-field-group">
+          <div class="wf-field-group" id="wf-geometry-group">
             <div class="wf-field-header">
               <span class="wf-sec-tag">B. Wedge Geometry ($\theta = d/L$)</span>
               <span class="wf-pill" id="wf-coupling-badge" style="padding:2px 8px; font-size:11px;">Driver: Spacer d &rarr; updates &theta;</span>
             </div>
 
-            <div class="wf-field-header">
-              <label for="wf-slider-diameter" style="font-size:12px; font-weight:700;">Spacer Thickness $d$ (mm)</label>
-              <strong id="wf-val-diameter" style="font-family:'JetBrains Mono',monospace;">0.050 mm (50 µm)</strong>
-            </div>
-            <div class="wf-input-row">
-              <input type="range" id="wf-slider-diameter" class="wf-slider" min="0.001" max="0.500" step="0.001" value="0.050" />
-              <input type="number" id="wf-input-diameter" class="wf-num-input" min="0.001" max="0.500" step="0.001" value="0.050" aria-label="Spacer thickness mm" />
-            </div>
-
-            <div class="wf-field-header" style="margin-top:4px;">
-              <label for="wf-slider-angle" style="font-size:12px; font-weight:700;">Wedge Angle $\theta$ (rad)</label>
-              <strong id="wf-val-angle" style="font-family:'JetBrains Mono',monospace;">0.00100 rad</strong>
-            </div>
-            <div class="wf-input-row">
-              <input type="range" id="wf-slider-angle" class="wf-slider" min="0.0001" max="0.01" step="0.00005" value="0.001" />
-              <input type="number" id="wf-input-angle" class="wf-num-input" min="0.0001" max="0.01" step="0.0001" value="0.0010" aria-label="Wedge angle radians" />
+            <div id="wf-mobile-spacer-control" style="display:contents;">
+              <div class="wf-field-header">
+                <label for="wf-slider-diameter" style="font-size:12px; font-weight:700;">Spacer Thickness $d$ (mm)</label>
+                <strong id="wf-val-diameter" style="font-family:'JetBrains Mono',monospace;">0.050 mm (50 µm)</strong>
+              </div>
+              <div class="wf-input-row">
+                <input type="range" id="wf-slider-diameter" class="wf-slider" min="0.001" max="0.500" step="0.001" value="0.050" />
+                <input type="number" id="wf-input-diameter" class="wf-num-input" min="0.001" max="0.500" step="0.001" value="0.050" aria-label="Spacer thickness mm" />
+              </div>
             </div>
 
-            <div class="wf-field-header" style="margin-top:4px;">
-              <label for="wf-slider-length" style="font-size:12px; font-weight:700;">Plate Length $L$ (mm)</label>
-              <strong id="wf-val-length" style="font-family:'JetBrains Mono',monospace;">50.0 mm</strong>
+            <div id="wf-mobile-angle-control" style="display:contents;">
+              <div class="wf-field-header" style="margin-top:4px;">
+                <label for="wf-slider-angle" style="font-size:12px; font-weight:700;">Wedge Angle $\theta$ (rad)</label>
+                <strong id="wf-val-angle" style="font-family:'JetBrains Mono',monospace;">0.00100 rad</strong>
+              </div>
+              <div class="wf-input-row">
+                <input type="range" id="wf-slider-angle" class="wf-slider" min="0.0001" max="0.01" step="0.00005" value="0.001" />
+                <input type="number" id="wf-input-angle" class="wf-num-input" min="0.0001" max="0.01" step="0.0001" value="0.0010" aria-label="Wedge angle radians" />
+              </div>
             </div>
-            <div class="wf-input-row">
-              <input type="range" id="wf-slider-length" class="wf-slider" min="10" max="100" step="1" value="50" />
-              <input type="number" id="wf-input-length" class="wf-num-input" min="10" max="100" step="0.5" value="50" aria-label="Plate length mm" />
+
+            <div id="wf-mobile-length-control" style="display:contents;">
+              <div class="wf-field-header" style="margin-top:4px;">
+                <label for="wf-slider-length" style="font-size:12px; font-weight:700;">Plate Length $L$ (mm)</label>
+                <strong id="wf-val-length" style="font-family:'JetBrains Mono',monospace;">50.0 mm</strong>
+              </div>
+              <div class="wf-input-row">
+                <input type="range" id="wf-slider-length" class="wf-slider" min="10" max="100" step="1" value="50" />
+                <input type="number" id="wf-input-length" class="wf-num-input" min="10" max="100" step="0.5" value="50" aria-label="Plate length mm" />
+              </div>
             </div>
             <p class="wf-helper-note">Changing $d$ updates $\theta = d/L$; changing $\theta$ updates $d = L\theta$. Values stay strictly coupled.</p>
           </div>
 
           <!-- C. Film Medium & Incident Angle -->
-          <div class="wf-field-group">
+          <div class="wf-field-group" id="wf-medium-incidence-group">
             <div class="wf-field-header">
               <span class="wf-sec-tag">C. Film Medium ($\mu$) &amp; Incidence ($i$)</span>
               <strong id="wf-val-mu" style="font-family:'JetBrains Mono',monospace;">μ = 1.000</strong>
@@ -6892,7 +6917,7 @@
           </div>
 
           <!-- D. Fringe Order & Observation Mode -->
-          <div class="wf-field-group">
+          <div class="wf-field-group" id="wf-fringe-mode-group">
             <div class="wf-field-header">
               <span class="wf-sec-tag">D. Fringe Selection &amp; Mode</span>
               <span id="wf-eq-badge" style="font-family:'JetBrains Mono',monospace; font-size:11px; color:#6d28d9;">x_dark(m) = mβ</span>
@@ -6918,7 +6943,7 @@
       </div>
 
       <!-- 10-CARD CALCULATION DASHBOARD -->
-      <section class="wf-results-grid" aria-label="Live Calculation Dashboard">
+      <section class="wf-results-grid" id="wf-results-grid" aria-label="Live Calculation Dashboard">
         <div class="wf-kpi-card"><span>1. Wavelength ($\lambda$)</span><strong id="wf-res-wl">589.0 nm</strong><small>Monochromatic Source</small></div>
         <div class="wf-kpi-card"><span>2. Wedge Angle ($\theta$)</span><strong id="wf-res-angle">0.00100 rad</strong><small id="wf-hud-angle">206.3″</small></div>
         <div class="wf-kpi-card"><span>3. Refractive Index ($\mu$)</span><strong id="wf-res-mu">1.000</strong><small id="wf-res-cosr">cos(r) = 1.0000</small></div>
@@ -6932,7 +6957,7 @@
       </section>
 
       <!-- TWO LIVE GRAPHS -->
-      <div class="wf-two-col">
+      <div class="wf-two-col" id="wf-graphs-grid">
         <section class="wf-panel">
           <div class="wf-panel-heading">
             <h2>Graph 1: Intensity vs Position</h2>
@@ -6956,8 +6981,8 @@
       </div>
 
       <!-- MICROSCOPE MEASUREMENT METHODS (A & B) + SPACER THICKNESS CALCULATOR -->
-      <div class="wf-two-col">
-        <section class="wf-panel">
+      <div class="wf-two-col" id="wf-tools-grid">
+        <section class="wf-panel" id="wf-measurement-methods">
           <div class="wf-panel-heading">
             <h2>Microscope Fringe Measurement Methods</h2>
             <span class="wf-pill">LC = 0.01 mm</span>
@@ -6971,7 +6996,7 @@
           <div id="wf-method-b-output" class="wf-calc-result-box"><strong>Method B (Multiple Fringes):</strong> $\beta = (x_{m+N} - x_m)/N$</div>
         </section>
 
-        <section class="wf-panel">
+        <section class="wf-panel" id="wf-spacer-calculator">
           <div class="wf-panel-heading">
             <h2>Determine Unknown Spacer Thickness</h2>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -6994,7 +7019,7 @@
       </div>
 
       <!-- OBSERVATION LOGBOOK -->
-      <section class="wf-panel" aria-label="Observation Logbook">
+      <section class="wf-panel" id="wf-observations-card" aria-label="Observation Logbook">
         <div class="wf-panel-heading">
           <div>
             <h2>Observation Logbook</h2>
@@ -7002,9 +7027,21 @@
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
             <button type="button" class="wf-btn btn-primary" id="wf-btn-record">Add Observation</button>
-            <button type="button" class="wf-btn" id="wf-btn-export-csv">Export CSV</button>
-            <button type="button" class="wf-btn" id="wf-btn-export-pdf">Export PDF Report</button>
-            <button type="button" class="wf-btn btn-danger" id="wf-btn-clear">Clear All</button>
+            <button type="button" class="wf-btn wf-mobile-obs-icon" id="wf-btn-export-csv" title="Export observations as CSV" aria-label="Export observations as CSV">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg><span>Export CSV</span>
+            </button>
+            <button type="button" class="wf-btn wf-mobile-obs-icon" id="wf-btn-export-pdf" title="Export observations as PDF" aria-label="Export observations as PDF">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg><span>Export PDF</span>
+            </button>
+            <button type="button" class="wf-btn btn-danger wf-mobile-obs-icon" id="wf-btn-clear" title="Clear all observations" aria-label="Clear all observations">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg><span>Clear All</span>
+            </button>
           </div>
         </div>
 
@@ -7037,7 +7074,7 @@
       </section>
 
       <!-- PRESERVED CHALLENGES -->
-      <section class="wf-panel">
+      <section class="wf-panel" id="wf-challenges-card">
         <div class="wf-panel-heading">
           <h2>Thin-Film Interference Challenges</h2>
           <div style="display:flex; gap:8px; align-items:center;">
@@ -7138,7 +7175,7 @@
             <div class="nr-optics-subcard">
               <div class="nr-subcard-title">
                 <span>Top-View Interference Pattern</span>
-                <div class="nr-viewer-actions">
+                <div class="nr-viewer-actions" id="nr-mobile-visual-tools">
                   <div class="nr-zoom-group" role="group" aria-label="Eyepiece Zoom">
                     <button type="button" class="nr-control-btn nr-zoom-btn" data-zoom="2x" title="2× Zoom (2.25 mm FOV)">2×</button>
                     <button type="button" class="nr-control-btn nr-zoom-btn active" data-zoom="1x" title="1× Standard (4.5 mm FOV)">1×</button>
@@ -7186,12 +7223,14 @@
 
           <!-- Traveling Microscope Carriage & Ring Snapping -->
           <div class="nr-stepper-bar">
-            <div class="nr-field-header">
-              <span>Traveling Microscope Position (x)</span>
-              <strong id="nr-pos-slider-val" style="font-family:'JetBrains Mono',monospace; color:#6d28d9;">0.00 mm</strong>
+            <div id="nr-mobile-position-control" style="display:contents;">
+              <div class="nr-field-header">
+                <span>Traveling Microscope Position (x)</span>
+                <strong id="nr-pos-slider-val" style="font-family:'JetBrains Mono',monospace; color:#6d28d9;">0.00 mm</strong>
+              </div>
+              <input type="range" id="nr-pos-slider" class="nr-slider" min="-15" max="15" step="0.01" value="0" />
             </div>
-            <input type="range" id="nr-pos-slider" class="nr-slider" min="-15" max="15" step="0.01" value="0" />
-            <div class="nr-btn-cluster">
+            <div class="nr-btn-cluster" id="nr-mobile-microscope-nudge-actions">
               <button type="button" class="nr-control-btn" id="nr-btn-step-dec-big">-1.0 mm</button>
               <button type="button" class="nr-control-btn" id="nr-btn-step-dec-med">-0.1 mm</button>
               <button type="button" class="nr-control-btn" id="nr-btn-step-dec-fine">-0.01 mm</button>
@@ -7200,7 +7239,7 @@
               <button type="button" class="nr-control-btn" id="nr-btn-step-inc-med">+0.1 mm</button>
               <button type="button" class="nr-control-btn" id="nr-btn-step-inc-big">+1.0 mm</button>
             </div>
-            <div class="nr-btn-cluster">
+            <div class="nr-btn-cluster" id="nr-mobile-microscope-snap-actions">
               <button type="button" class="nr-control-btn" id="nr-btn-snap-selected">Snap to Selected Ring</button>
               <button type="button" class="nr-control-btn" id="nr-btn-snap-l5">Ring 5 Left</button>
               <button type="button" class="nr-control-btn" id="nr-btn-snap-r5">Ring 5 Right</button>
@@ -7276,7 +7315,7 @@
           </div>
 
           <!-- D. FILM MEDIUM -->
-          <div class="nr-field-group">
+          <div class="nr-field-group" id="nr-medium-group">
             <div class="nr-field-header">
               <span class="nr-sec-tag">D. Film Medium (Refractive Index μ)</span>
               <strong id="nr-mu-display" style="font-family:'JetBrains Mono',monospace;">μ = 1.000</strong>
@@ -7294,7 +7333,7 @@
           </div>
 
           <!-- E & F. OBSERVATION & MEASUREMENT MODES -->
-          <div class="nr-field-group">
+          <div class="nr-field-group" id="nr-mode-group">
             <div class="nr-field-header">
               <span class="nr-sec-tag">E. Observation &amp; F. Measurement Mode</span>
             </div>
@@ -7315,7 +7354,7 @@
       </div>
 
       <!-- 7. LIVE RESULTS DASHBOARD (9 CARDS) -->
-      <section class="nr-results-grid" aria-label="Live Results Dashboard">
+      <section class="nr-results-grid" id="nr-results-grid" aria-label="Live Results Dashboard">
         <div class="nr-kpi-card"><span>1. Selected Ring Order</span><strong id="nr-res-order">5</strong><small>m ∈ [1, 20]</small></div>
         <div class="nr-kpi-card"><span>2. Ring Type</span><strong id="nr-res-type">Dark Ring</strong><small id="nr-res-mode-sub">Reflected Light</small></div>
         <div class="nr-kpi-card"><span>3. Ring Radius (r_m)</span><strong id="nr-res-radius">1.716 mm</strong><small id="nr-res-meas-focus">r_m = D_m / 2</small></div>
@@ -7328,7 +7367,7 @@
       </section>
 
       <!-- 6. INTENSITY DISTRIBUTION & REGRESSION GRAPHS -->
-      <div class="nr-two-col">
+      <div class="nr-two-col" id="nr-graphs-grid">
         <section class="nr-panel">
           <div class="nr-panel-heading">
             <h2>Intensity Distribution vs Radial Distance</h2>
@@ -7352,7 +7391,7 @@
       </div>
 
       <!-- 8. INTERACTIVE RING COMPARISON & 10. RADIUS OF CURVATURE CALCULATOR -->
-      <div class="nr-two-col">
+      <div class="nr-two-col" id="nr-tools-grid">
         <section class="nr-panel" id="nr-measurement-tool" data-tour-id="nr-measurement-tool">
           <div class="nr-panel-heading">
             <h2>Interactive Ring Comparison &amp; Spacing Tool</h2>
@@ -7390,7 +7429,7 @@
       </div>
 
       <!-- 9. OBSERVATION TABLE -->
-      <section class="nr-panel" aria-label="Observation Table">
+      <section class="nr-panel" id="nr-observations-card" aria-label="Observation Table">
         <div class="nr-panel-heading">
           <div>
             <h2>Observation Logbook</h2>
@@ -7398,9 +7437,24 @@
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
             <button type="button" class="nr-btn btn-primary" id="nr-btn-record-table">Add Observation</button>
-            <button type="button" class="nr-btn" id="nr-btn-export-csv">Export CSV</button>
-            <button type="button" class="nr-btn" id="nr-btn-export-pdf">Export PDF Report</button>
-            <button type="button" class="nr-btn btn-danger" id="nr-btn-clear-obs">Clear All</button>
+            <button type="button" class="nr-btn nr-mobile-obs-icon" id="nr-btn-export-csv" title="Export observations as CSV" aria-label="Export observations as CSV">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Export CSV</span>
+            </button>
+            <button type="button" class="nr-btn nr-mobile-obs-icon" id="nr-btn-export-pdf" title="Export observations as PDF" aria-label="Export observations as PDF">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              <span>Export PDF</span>
+            </button>
+            <button type="button" class="nr-btn btn-danger nr-mobile-obs-icon" id="nr-btn-clear-obs" title="Clear all observations" aria-label="Clear all observations">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+              <span>Clear All</span>
+            </button>
           </div>
         </div>
 
@@ -7428,7 +7482,7 @@
       </section>
 
       <!-- PRESERVED MASTERY MISSIONS -->
-      <section class="nr-panel">
+      <section class="nr-panel" id="nr-challenges-card">
         <div class="nr-panel-heading">
           <h2>Optics Verification Missions</h2>
           <span class="nr-pill">XP &amp; Badges</span>

@@ -54,21 +54,33 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     code: "EXP-02",
     title: "Optical Fibre Numerical Aperture",
     stageRootSelector: ".of-dashboard",
-    leftCardSelector: "#of-realistic-trainer",
+    leftCardSelector: ".of-bench-card",
     rightCardSelector: "aside.of-screen-panel",
+    leftContentSelectors: [
+      "#exp-optical-section > .results-container",
+      "#exp-optical-section > .lab-workstation-container",
+      "#exp-optical-section > .edu-notes-section"
+    ],
     resetSelector: "#of-btn-sim-reset",
     getStatus: () => ({ text: "Ray Optics Bench", active: true }),
     basicControlSelectors: [
-      "aside.of-screen-panel .of-param-group:nth-of-type(1)", // Core n1
-      "aside.of-screen-panel .of-param-group:nth-of-type(2)", // Cladding n2
-      "aside.of-screen-panel .of-param-group:nth-of-type(4)"  // Incident Angle
+      "#of-control-n1",
+      "#of-control-n2",
+      "#of-control-theta-i"
     ],
-    basicActionSelectors: ["#of-btn-power-switch", "#of-btn-laser-switch", "#of-btn-record", "#of-btn-sim-reset"],
+    basicActionSelectors: [
+      "#of-btn-power-switch",
+      "#of-btn-laser-switch",
+      "#of-btn-sim-start",
+      "#of-btn-sim-pause",
+      "#of-btn-sim-replay",
+      "#of-btn-record"
+    ],
     summaryItems: [
-      { label: "Numerical Aperture", selector: "#of-val-na" },
-      { label: "Acceptance Angle", selector: "#of-val-accept" },
-      { label: "Critical Angle", selector: "#of-val-crit" },
-      { label: "Condition", selector: "#of-val-guidance" }
+      { label: "Numerical Aperture", selector: "#of-hud-na" },
+      { label: "Acceptance Angle", selector: "#of-hud-angle" },
+      { label: "Critical Angle", selector: "#of-hud-critical" },
+      { label: "Condition", selector: "#of-status-acceptance-val" }
     ],
     advancedCategories: [
       {
@@ -82,9 +94,9 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
         title: "External Medium & Wavelength",
         defaultOpen: true,
         selectors: [
-          "aside.of-screen-panel .of-param-group:nth-of-type(3)", // External n0
-          "aside.of-screen-panel .of-param-group:nth-of-type(5)", // Screen Distance L
-          "#of-slider-wavelength"
+          "#of-control-n0",
+          "#of-control-distance",
+          ".of-wl-inline"
         ]
       }
     ]
@@ -97,40 +109,40 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     stageRootSelector: ".cs-workspace-grid",
     leftCardSelector: ".cs-workspace-grid > section:first-child, .cs-workspace-grid > div:first-child",
     rightCardSelector: "#cs-controls-panel",
+    leftContentSelectors: [
+      "#exp-colour-sensor-section > .cs-measurement-section",
+      "#exp-colour-sensor-section > .cs-waveform-grid",
+      "#exp-colour-sensor-section > .cs-observations-card",
+      "#exp-colour-sensor-section > .lab-workstation-container",
+      "#edu-notes-colour-sensor"
+    ],
     resetSelector: "#cs-btn-reset",
-    getStatus: () => ({
-      text: document.getElementById("cs-scan-status-pill")?.textContent?.trim() || "Sensor Ready",
-      active: true
-    }),
     basicControlSelectors: [
-      "#cs-controls-panel .cs-swatch-section",
-      "#cs-controls-panel .cs-distance-section",
-      "#cs-controls-panel .cs-power-section"
+      "#cs-mobile-vcc",
+      "#cs-mobile-swatches",
+      "#cs-mobile-slider-pair"
     ],
-    basicActionSelectors: ["#cs-btn-scan-rgb", "#cs-btn-illum-switch", "#cs-btn-record", "#cs-btn-reset"],
-    summaryItems: [
-      { label: "Detected", selector: "#cs-detected-color-name" },
-      { label: "Red Freq", selector: "#cs-freq-red" },
-      { label: "Green Freq", selector: "#cs-freq-green" },
-      { label: "Blue Freq", selector: "#cs-freq-blue" }
-    ],
+    basicActionSelectors: [],
+    summaryItems: [],
     advancedCategories: [
       {
-        id: "sensor",
-        title: "Sensor Configuration (Supply, Scaling S0/S1, Filter S2/S3)",
-        defaultOpen: true,
-        selectors: ["#cs-controls-panel .cs-scaling-section", "#cs-controls-panel .cs-filter-section"]
+        id: "filter",
+        title: "Filter Selection (S2/S3)",
+        selectors: ["#cs-mobile-filter-controls"]
       },
       {
-        id: "env",
-        title: "Environmental Light & Custom Target",
-        defaultOpen: true,
-        selectors: ["#cs-controls-panel .cs-ambient-section", "#cs-controls-panel .cs-custom-section"]
+        id: "scale",
+        title: "Frequency Scaling (S0/S1)",
+        selectors: ["#cs-mobile-scaling-controls"]
       },
       {
-        id: "cal",
-        title: "Calibration & Mystery Challenge Mode",
-        selectors: ["#cs-controls-panel .cs-calibration-section"]
+        id: "other",
+        title: "Calibration & Sample Options",
+        selectors: [
+          "#cs-btn-reset-calib",
+          "#cs-btn-toggle-mystery",
+          "#cs-mobile-custom-color"
+        ]
       }
     ]
   });
@@ -433,28 +445,49 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     rightCardSelector: "aside.wf-panel",
     resetSelector: "#wf-btn-reset",
     getStatus: () => ({ text: "Straight Parallel Fringes", active: true }),
+    leftContentSelectors: [
+      "#wf-results-grid",
+      "#wf-graphs-grid",
+      "#wf-measurement-methods",
+      "#wf-spacer-calculator",
+      "#wf-observations-card",
+      "#wf-challenges-card",
+      "#exp-wedge-film-section > .edu-notes-section"
+    ],
     basicControlSelectors: [
-      "aside.wf-panel .wf-field-group:nth-of-type(1)", // Wavelength
-      "aside.wf-panel .wf-field-group:nth-of-type(2)"  // Wedge Geometry
+      "#wf-source-group",
+      "#wf-mobile-spacer-control",
+      "#wf-mobile-angle-control",
+      "#wf-mobile-length-control"
     ],
-    basicActionSelectors: ["#wf-btn-start", "#wf-btn-pause", "#wf-btn-record-deck", "#wf-btn-reset"],
-    summaryItems: [
-      { label: "Fringe Width beta", selector: "#wf-res-beta" },
-      { label: "Wedge Angle theta", selector: "#wf-res-theta" },
-      { label: "Spacer t", selector: "#wf-res-thickness" }
-    ],
+    basicActionSelectors: ["#wf-btn-light-toggle", "#wf-btn-record-deck"],
+    summaryItems: [],
     advancedCategories: [
       {
-        id: "medium",
-        title: "Film Medium Refractive Index & Oblique Incidence",
+        id: "medium-incidence",
+        title: "Film Medium & Incidence",
         defaultOpen: true,
-        selectors: ["aside.wf-panel .wf-field-group:nth-of-type(3)"]
+        selectors: ["#wf-medium-incidence-group"]
       },
       {
-        id: "meas",
-        title: "Fringe Order & Measurement Mode",
-        defaultOpen: true,
-        selectors: ["aside.wf-panel .wf-field-group:nth-of-type(4)"]
+        id: "fringe-mode",
+        title: "Fringe Order, Type & Optical Mode",
+        selectors: ["#wf-fringe-mode-group"]
+      },
+      {
+        id: "microscope",
+        title: "Travelling Microscope",
+        selectors: ["#wf-mobile-microscope-control", "#wf-mobile-microscope-actions"]
+      },
+      {
+        id: "viewer-tools",
+        title: "Viewer Tools",
+        selectors: ["#wf-mobile-viewer-tools"]
+      },
+      {
+        id: "simulation",
+        title: "Simulation Controls",
+        selectors: ["#wf-btn-start", "#wf-btn-pause"]
       }
     ]
   });
@@ -468,29 +501,48 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     rightCardSelector: "aside.nr-panel",
     resetSelector: "#nr-btn-reset",
     getStatus: () => ({ text: "Circular Interference Pattern", active: true }),
+    leftContentSelectors: [
+      "#nr-results-grid",
+      "#nr-graphs-grid",
+      "#nr-measurement-tool",
+      "#nr-calc-card",
+      "#nr-observations-card",
+      "#nr-challenges-card",
+      "#exp-newtons-rings-section > .edu-notes-section"
+    ],
     basicControlSelectors: [
       "#nr-source-group",
       "#nr-radius-group",
-      "[data-tour-id='nr-order-group']"
+      "#nr-mobile-position-control"
     ],
-    basicActionSelectors: ["#nr-btn-start", "#nr-btn-pause", "#nr-btn-record", "#nr-btn-reset"],
-    summaryItems: [
-      { label: "Ring Diameter D_n", selector: "#nr-res-dn" },
-      { label: "Radius R_calc", selector: "#nr-res-radius" },
-      { label: "Wavelength", selector: "#nr-res-wl" }
-    ],
+    basicActionSelectors: ["#nr-btn-power-lamp", "#nr-btn-record"],
+    summaryItems: [],
     advancedCategories: [
       {
-        id: "medium",
-        title: "Refractive Index & Film Medium",
+        id: "ring-order",
+        title: "Ring Order Controls",
         defaultOpen: true,
-        selectors: ["aside.nr-panel .nr-field-group:nth-of-type(4)"]
+        selectors: ["[data-tour-id='nr-order-group']"]
       },
       {
-        id: "meas",
-        title: "Observation Configuration & Measurement Mode",
-        defaultOpen: true,
-        selectors: ["aside.nr-panel .nr-field-group:nth-of-type(5)"]
+        id: "film-medium",
+        title: "Film Medium",
+        selectors: ["#nr-medium-group"]
+      },
+      {
+        id: "observation-mode",
+        title: "Observation Mode",
+        selectors: ["#nr-mode-group"]
+      },
+      {
+        id: "ring-visualization",
+        title: "Ring Visualization & Measurement Tools",
+        selectors: ["#nr-mobile-visual-tools", "#nr-mobile-microscope-nudge-actions", "#nr-mobile-microscope-snap-actions"]
+      },
+      {
+        id: "simulation-state",
+        title: "Simulation Controls",
+        selectors: ["#nr-btn-start", "#nr-btn-pause"]
       }
     ]
   });

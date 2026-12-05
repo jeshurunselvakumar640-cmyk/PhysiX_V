@@ -166,12 +166,17 @@ class SimulationModeManager {
     }
     sectionEl?.querySelectorAll(":scope > .sm-rotate-hint, .sm-floating-corner").forEach((el) => el.remove());
     const orig = sectionEl?.querySelector('[data-sm-original-controls="true"]');
+    this.mountedShells.get(expId)?.restoreMovedNodes?.();
     if (orig) {
       orig.classList.remove("hidden");
       orig.removeAttribute("data-sm-original-controls");
     }
     document.getElementById(`sm-right-panel-${expId}`)?.remove();
     document.getElementById("physix-advanced-drawer")?.remove();
+    const cfg = this.configs.get(expId);
+    if (cfg?.stageRootSelector) sectionEl?.querySelector(cfg.stageRootSelector)?.classList.remove("sm-stage");
+    if (cfg?.leftCardSelector) sectionEl?.querySelector(cfg.leftCardSelector)?.classList.remove("sm-left-sim");
+    this.mountedShells.delete(expId);
   }
 
   _buildMobileExperimentShell(expId, sectionEl, cfg) {
@@ -260,15 +265,25 @@ class SimulationModeManager {
         })
         .filter((g) => g.nodes.length > 0);
 
+      const originalPositions = new Map();
+      const moveIntoMobileShell = (node, target) => {
+        if ((expId === "optical" || expId === "colour-sensor" || expId === "newtons-rings" || expId === "wedge-film") && !originalPositions.has(node)) {
+          const placeholder = document.createComment("mobile simulation position");
+          node.parentNode?.insertBefore(placeholder, node);
+          originalPositions.set(node, placeholder);
+        }
+        target.appendChild(node);
+      };
+
       // Move Basic controls & actions into Basic View
       const movedSet = new Set();
       basicNodes.forEach((el) => {
         movedSet.add(el);
-        basicBody.appendChild(el);
+        moveIntoMobileShell(el, basicBody);
       });
       actionNodes.forEach((el) => {
         movedSet.add(el);
-        basicActions.appendChild(el);
+        moveIntoMobileShell(el, basicActions);
       });
 
       // Move Categorized Advanced controls directly into Advanced View (<details> inside right panel!)
@@ -294,7 +309,7 @@ class SimulationModeManager {
         grp.nodes.forEach((n) => {
           if (!movedSet.has(n)) {
             movedSet.add(n);
-            content.appendChild(n);
+            moveIntoMobileShell(n, content);
           }
         });
 
@@ -323,16 +338,15 @@ class SimulationModeManager {
         extraDetails.appendChild(summary);
         const content = document.createElement("div");
         content.className = "sm-adv-group-content";
-        remainingControls.forEach((el) => content.appendChild(el));
+        remainingControls.forEach((el) => moveIntoMobileShell(el, content));
         extraDetails.appendChild(content);
         advBody.appendChild(extraDetails);
       }
 
-      // If Optical Fibre screen canvas lives inside original panel, keep it visible on Left Bench!
-      if (expId === "optical") {
-        const ofScreenWrap = rightEl.querySelector(".of-target-canvas-wrapper");
-        if (ofScreenWrap) leftEl.appendChild(ofScreenWrap);
-      }
+      const leftContentNodes = (cfg.leftContentSelectors || [])
+        .map((sel) => sectionEl.querySelector(sel))
+        .filter(Boolean);
+      leftContentNodes.forEach((el) => moveIntoMobileShell(el, leftEl));
 
       rightEl.classList.add("hidden");
       rightEl.setAttribute("data-sm-original-controls", "true");
@@ -368,7 +382,21 @@ class SimulationModeManager {
         tabAdvEl: rightPanel.querySelector(`#sm-tab-adv-${expId}`),
         summaryEl: rightPanel.querySelector(`#sm-basic-summary-${expId}`),
         fsBtnEl: rightPanel.querySelector(`[data-sm-action="fullscreen"]`),
-        leftEl
+        leftEl,
+        restoreMovedNodes: () => {
+          let pending = Array.from(originalPositions.entries());
+          while (pending.length > 0) {
+            let restoredAny = false;
+            pending = pending.filter(([node, placeholder]) => {
+              if (!placeholder.parentNode) return true;
+              placeholder.parentNode.insertBefore(node, placeholder);
+              placeholder.remove();
+              restoredAny = true;
+              return false;
+            });
+            if (!restoredAny) break;
+          }
+        }
       };
     }
 

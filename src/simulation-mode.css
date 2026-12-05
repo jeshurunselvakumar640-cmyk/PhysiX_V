@@ -569,3 +569,1518 @@ body.sim-mode-active.sm-portrait-fallback .sm-right-panel {
     min-height: 30px;
   }
 }
+
+/* Optical Fibre NA mobile-only simulation layout */
+body.sim-mode-active #exp-optical-section .sm-left-sim {
+  gap: 8px;
+  overflow-x: hidden;
+}
+
+body.sim-mode-active #exp-optical-section .simulation-top-bar,
+body.sim-mode-active #exp-optical-section .of-playback-bar,
+body.sim-mode-active #exp-optical-section .of-physics-status-strip,
+body.sim-mode-active #exp-optical-section .of-hardware-deck,
+body.sim-mode-active #exp-optical-section .of-bench-footer,
+body.sim-mode-active #exp-optical-section .of-target-canvas-wrapper {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-optical-section .of-canvas-wrapper {
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 800 / 380;
+  overflow: hidden;
+}
+
+body.sim-mode-active #exp-optical-section #of-bench-canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 100%;
+  max-height: calc(100dvh - 96px);
+  object-fit: contain;
+}
+
+body.sim-mode-active #exp-optical-section .sm-basic-actions > button {
+  flex: 1 1 calc(50% - 6px);
+  min-width: 44px;
+  min-height: 40px !important;
+}
+
+body.sim-mode-active #exp-optical-section .sm-right-panel input[type="range"] {
+  min-height: 36px;
+}
+
+body.sim-mode-active #exp-optical-section .sm-right-panel input[type="number"] {
+  min-height: 40px;
+  font-size: 16px;
+}
+
+body.sim-mode-active #exp-optical-section .sm-left-sim > .results-container,
+body.sim-mode-active #exp-optical-section .sm-left-sim > .lab-workstation-container,
+body.sim-mode-active #exp-optical-section .sm-left-sim > #edu-notes-optical {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+body.sim-mode-active #exp-optical-section .sm-left-sim > .results-container {
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-optical-section .of-results-grid-5 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-optical-section .of-results-grid-5 .result-box {
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  gap: 0;
+}
+
+body.sim-mode-active #exp-optical-section .of-results-grid-5 .result-icon,
+body.sim-mode-active #exp-optical-section .of-results-grid-5 .result-sub {
+  display: none;
+}
+
+body.sim-mode-active #exp-optical-section .of-results-grid-5 .result-meta {
+  min-width: 0;
+  gap: 3px;
+}
+
+body.sim-mode-active #exp-optical-section .of-results-grid-5 .result-label {
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+body.sim-mode-active #exp-optical-section .of-results-grid-5 .result-val {
+  font-size: 13px;
+}
+
+body.sim-mode-active #exp-optical-section .of-secondary-metrics-strip {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-optical-section .of-secondary-metrics-strip .of-sec-pill {
+  min-width: 0;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+
+body.sim-mode-active #exp-optical-section .of-secondary-metrics-strip .of-sec-pill:nth-child(4) {
+  display: none;
+}
+
+body.sim-mode-active #exp-optical-section .sm-left-sim > .lab-workstation-container {
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-optical-section .lab-workstation-container .workstation-card {
+  min-width: 0;
+  padding: 10px;
+  gap: 10px;
+}
+
+body.sim-mode-active #exp-optical-section .workstation-title-group {
+  min-width: 0;
+}
+
+body.sim-mode-active #exp-optical-section .workstation-title-group h3 {
+  font-size: 14px;
+}
+
+body.sim-mode-active #exp-optical-section .workstation-title-group p,
+body.sim-mode-active #exp-optical-section .of-lab-manual-card {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-optical-section .challenges-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-optical-section .challenge-item {
+  min-width: 0;
+  padding: 10px;
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-optical-section .challenge-info,
+body.sim-mode-active #exp-optical-section .challenge-info p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-optical-section .obs-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-optical-section .obs-actions-group .btn-obs-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 0;
+}
+
+body.sim-mode-active #exp-optical-section .obs-actions-group .btn-obs-action .svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+body.sim-mode-active #exp-optical-section .obs-actions-group .btn-obs-action > span {
+  display: none;
+}
+
+body.sim-mode-active #exp-optical-section .obs-table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.sim-mode-active #exp-optical-section .obs-table {
+  min-width: 720px;
+}
+
+body.sim-mode-active #exp-optical-section #edu-notes-optical {
+  padding: 10px;
+  border: 1px solid var(--sm-border);
+  border-radius: 10px;
+  background: var(--sm-bg-card);
+  color: var(--sm-text);
+}
+
+body.sim-mode-active #exp-optical-section #edu-notes-optical .edu-notes-title,
+body.sim-mode-active #exp-optical-section #edu-notes-optical .edu-note-title {
+  color: var(--sm-text);
+}
+
+body.sim-mode-active #exp-optical-section #edu-notes-optical .edu-note-content {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  body.sim-mode-active #exp-optical-section .of-results-grid-5 .result-label {
+    font-size: 9px;
+  }
+
+  body.sim-mode-active #exp-optical-section .of-secondary-metrics-strip .of-sec-pill {
+    font-size: 9px;
+  }
+}
+
+/* Wedge-Shaped Film mobile-only Simulation Mode layout */
+@media (orientation: landscape) {
+  body.sim-mode-active #exp-wedge-film-section {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  body.sim-mode-active #exp-wedge-film-section .wf-lab-shell {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+}
+
+body:not(.sim-mode-active) #exp-wedge-film-section .wf-mobile-obs-icon svg {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-wedge-film-section .sm-left-sim {
+  gap: 8px;
+  overflow-x: hidden;
+}
+
+body.sim-mode-active #exp-wedge-film-section .sm-left-sim > .wf-panel-heading,
+body.sim-mode-active #exp-wedge-film-section .sm-left-sim > .wf-stepper-bar,
+body.sim-mode-active #exp-wedge-film-section .wf-viewer-status-bar,
+body.sim-mode-active #exp-wedge-film-section #wf-mode-badge,
+body.sim-mode-active #exp-wedge-film-section #wf-viewer-selection-info,
+body.sim-mode-active #exp-wedge-film-section #wf-tools-grid,
+body.sim-mode-active #exp-wedge-film-section .wf-theory-details,
+body.sim-mode-active #exp-wedge-film-section .wf-helper-note {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-optics-stack {
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-optics-subcard {
+  min-width: 0;
+  gap: 7px;
+  padding: 8px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-subcard-title {
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-viewer-toolbar:empty {
+  display: none;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-canvas-frame {
+  min-width: 0;
+  padding: 4px;
+  overflow: hidden;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-reticle-frame {
+  padding: 0;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-canvas-frame canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-results-grid,
+body.sim-mode-active #exp-wedge-film-section #wf-graphs-grid,
+body.sim-mode-active #exp-wedge-film-section #wf-measurement-methods,
+body.sim-mode-active #exp-wedge-film-section #wf-spacer-calculator,
+body.sim-mode-active #exp-wedge-film-section #wf-observations-card,
+body.sim-mode-active #exp-wedge-film-section #wf-challenges-card,
+body.sim-mode-active #exp-wedge-film-section #edu-notes-wedge-film {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-results-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-kpi-card {
+  min-width: 0;
+  padding: 8px;
+  gap: 3px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-kpi-card span {
+  font-size: 9px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-kpi-card strong {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-kpi-card small {
+  font-size: 8px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-graphs-grid,
+body.sim-mode-active #exp-wedge-film-section #wf-tools-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-panel {
+  min-width: 0;
+  padding: 9px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-panel-heading {
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-panel-heading h2 {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-graph-card {
+  min-width: 0;
+  padding: 4px;
+  overflow: hidden;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-graph-card canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-calc-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-calc-field,
+body.sim-mode-active #exp-wedge-film-section .wf-calc-field label,
+body.sim-mode-active #exp-wedge-film-section .wf-calc-result-box {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-calc-field label {
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-btn-measure-methods,
+body.sim-mode-active #exp-wedge-film-section #wf-btn-calc-run {
+  width: 100%;
+  min-height: 40px;
+  margin: 7px 0 0;
+  font-size: 11px;
+  white-space: normal;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-calc-result-box {
+  margin-top: 6px;
+  padding: 8px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-observations-card .wf-panel-heading {
+  align-items: center;
+  justify-content: space-between;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-observations-card .wf-panel-heading > div:last-child {
+  flex: 0 0 auto;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-btn-record {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-mobile-obs-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  font-size: 0;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-mobile-obs-icon svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-mobile-obs-icon span {
+  display: none;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-obs-summary-bar {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-obs-summary-bar .wf-hud-stat {
+  min-width: 0;
+  padding: 6px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-obs-summary-bar .wf-hud-stat span {
+  font-size: 9px;
+  line-height: 1.25;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-obs-summary-bar .wf-hud-stat strong {
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-table {
+  min-width: 650px;
+  font-size: 10px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .wf-table th,
+body.sim-mode-active #exp-wedge-film-section .wf-table td {
+  padding: 6px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .challenges-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .challenge-item {
+  min-width: 0;
+  padding: 9px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .challenge-info,
+body.sim-mode-active #exp-wedge-film-section .challenge-info p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section .challenge-info h4 {
+  font-size: 12px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .challenge-info p {
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+body.sim-mode-active #exp-wedge-film-section .challenge-reward-pill,
+body.sim-mode-active #exp-wedge-film-section .challenge-status-tag {
+  font-size: 9px;
+}
+
+body.sim-mode-active #exp-wedge-film-section #edu-notes-wedge-film {
+  padding: 10px;
+}
+
+body.sim-mode-active #exp-wedge-film-section #sm-basic-body-wedge-film {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-source-group {
+  grid-column: 1 / -1;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-source-group .wf-chips-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-source-group .wf-chip {
+  min-width: 0;
+  padding: 6px 5px;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-source-group .wf-input-row {
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-source-group input[type="range"],
+body.sim-mode-active #exp-wedge-film-section #wf-medium-incidence-group input[type="range"] {
+  writing-mode: horizontal-tb;
+  height: 28px;
+  min-height: 36px;
+  touch-action: pan-y;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-spacer-control,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-angle-control,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-length-control {
+  min-width: 0;
+  align-self: stretch;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 7px 4px;
+  border: 1px solid var(--wf-border);
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-spacer-control .wf-field-header,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-angle-control .wf-field-header,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-length-control .wf-field-header {
+  width: 100%;
+  min-height: 48px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  margin: 0 !important;
+  text-align: center;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-spacer-control label,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-angle-control label,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-length-control label {
+  font-size: 9px !important;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-spacer-control strong,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-angle-control strong,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-length-control strong {
+  font-size: 9px !important;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-spacer-control .wf-input-row,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-angle-control .wf-input-row,
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-length-control .wf-input-row {
+  width: 100%;
+  flex-direction: column;
+  gap: 5px;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-slider-diameter,
+body.sim-mode-active #exp-wedge-film-section #wf-slider-angle,
+body.sim-mode-active #exp-wedge-film-section #wf-slider-length {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 26px !important;
+  min-width: 26px;
+  max-width: 26px;
+  height: 112px !important;
+  min-height: 112px !important;
+  margin: 0 auto;
+  padding: 0;
+  flex: 0 0 112px !important;
+  touch-action: pan-x;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-input-diameter,
+body.sim-mode-active #exp-wedge-film-section #wf-input-angle,
+body.sim-mode-active #exp-wedge-film-section #wf-input-length {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 3px;
+  font-size: 10px;
+  text-align: center;
+}
+
+body.sim-mode-active #exp-wedge-film-section .sm-basic-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding: 0 8px 8px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .sm-basic-actions > button {
+  min-width: 0;
+  min-height: 42px;
+  margin: 0 !important;
+  padding: 6px;
+  font-size: 10px;
+  white-space: normal;
+}
+
+body.sim-mode-active #exp-wedge-film-section .sm-adv-group-content > .wf-field-group {
+  margin: 0 0 8px;
+}
+
+body.sim-mode-active #exp-wedge-film-section .sm-adv-group-content .wf-seg-btn,
+body.sim-mode-active #exp-wedge-film-section .sm-adv-group-content .wf-control-btn,
+body.sim-mode-active #exp-wedge-film-section .sm-adv-group-content .wf-btn {
+  min-height: 38px;
+  height: auto;
+  white-space: normal;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-microscope-control {
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--wf-border);
+  border-radius: 9px;
+  background: var(--wf-bg-surface);
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-microscope-control .wf-slider {
+  width: 100%;
+  min-height: 36px;
+  writing-mode: horizontal-tb;
+  touch-action: pan-y;
+}
+
+body.sim-mode-active #exp-wedge-film-section #wf-mobile-microscope-actions {
+  justify-content: flex-start;
+  gap: 5px;
+}
+
+@media (max-width: 480px) {
+  body.sim-mode-active #exp-wedge-film-section .wf-panel {
+    padding: 8px;
+  }
+
+  body.sim-mode-active #exp-wedge-film-section .wf-kpi-card {
+    padding: 7px;
+  }
+}
+
+/* TCS3200 mobile bench and content layout */
+body.sim-mode-active #exp-colour-sensor-section > .cs-lab-header,
+body.sim-mode-active #exp-colour-sensor-section > .cs-setup-container,
+body.sim-mode-active #exp-colour-sensor-section > .cs-theory-card {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim {
+  gap: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim > .cs-card-head,
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim > .cs-bench-footer {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim > .cs-canvas-wrapper {
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-bench-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  aspect-ratio: 41 / 20;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #sm-basic-body-colour-sensor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-vcc,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-swatches,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-slider-pair {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-vcc .cs-vcc-btn,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-swatches .cs-swatch-chip,
+body.sim-mode-active #exp-colour-sensor-section .sm-adv-group .cs-filter-btn,
+body.sim-mode-active #exp-colour-sensor-section .sm-adv-group .cs-scale-btn {
+  min-height: 40px;
+  touch-action: manipulation;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-swatches {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-slider-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: min(100%, 250px);
+  justify-self: center;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-distance,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-ambient {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 4px;
+  border: 1px solid var(--sm-border);
+  border-radius: 9px;
+  background: var(--sm-bg-subtle);
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-distance .cs-slider-header,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-ambient .cs-slider-header {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 36px;
+  text-align: center;
+  font-size: 11px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-distance .cs-slider-header > span:first-child,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-ambient .cs-slider-header > span:first-child {
+  display: none;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-mobile-distance-label,
+body.sim-mode-active #exp-colour-sensor-section .cs-mobile-ambient-label {
+  display: block !important;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-distance .cs-slider-row,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-ambient .cs-slider-row {
+  display: flex;
+  height: 142px;
+  min-height: 142px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-distance .cs-btn-step {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-distance input[type="range"],
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-ambient input[type="range"] {
+  width: 32px;
+  min-width: 32px;
+  height: 128px;
+  min-height: 128px;
+  padding: 0;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  touch-action: pan-y;
+  accent-color: var(--sm-accent);
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-filter-controls .cs-ctrl-section-title > span:first-child,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-scaling-controls .cs-ctrl-section-title > span:first-child {
+  display: none;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-filter-controls .cs-ctrl-section-title,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-scaling-controls .cs-ctrl-section-title {
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-filter-controls .cs-ctrl-note,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-scaling-controls .cs-ctrl-note {
+  display: none;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-filter-controls .cs-filter-buttons-grid,
+body.sim-mode-active #exp-colour-sensor-section #cs-mobile-scaling-controls .cs-scale-buttons-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #sm-adv-body-colour-sensor > [data-adv-cat="extra"] .cs-controls-body {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim > .cs-measurement-section,
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim > .cs-waveform-grid,
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim > .cs-observations-card,
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim > .lab-workstation-container,
+body.sim-mode-active #exp-colour-sensor-section .sm-left-sim > #edu-notes-colour-sensor {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-measurement-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-measurement-section > .cs-channels-grid {
+  order: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-measurement-section > .cs-rgb-card {
+  order: 2;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-measurement-section > .cs-section-toolbar {
+  display: contents;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-measurement-section > .cs-section-toolbar > div:first-child {
+  order: 0;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-measurement-section > .cs-section-toolbar > .cs-toolbar-btns {
+  order: 3;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-measurement-section > .cs-section-toolbar h2,
+body.sim-mode-active #exp-colour-sensor-section .cs-measurement-section > .cs-section-toolbar p {
+  display: none;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-mobile-output-heading {
+  display: block !important;
+  color: var(--sm-text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-channel-card {
+  min-width: 0;
+  padding: 8px;
+  scroll-snap-align: unset;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-ch-freq {
+  font-size: 16px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-ch-meta {
+  font-size: 9px;
+  white-space: normal;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-rgb-previews {
+  display: none;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-rgb-details-header {
+  align-items: center;
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-rgb-triplets {
+  gap: 5px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-mobile-calibrated-label {
+  display: block !important;
+  flex: 0 0 100%;
+  color: var(--sm-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-mobile-clear-calibrated {
+  display: inline-flex !important;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-rgb-meta-row {
+  gap: 4px;
+  font-size: 10px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-toolbar-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-scan-status-pill {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-btn-scan-rgb,
+body.sim-mode-active #exp-colour-sensor-section #cs-btn-calibrate-white {
+  flex: 1 1 120px;
+  min-height: 42px;
+  text-transform: uppercase;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-waveform-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-osc-wrap {
+  padding: 8px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-osc-canvas {
+  width: 100%;
+  height: auto;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-osc-readout-strip {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  font-size: 10px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-outputs-table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 11px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-outputs-table th,
+body.sim-mode-active #exp-colour-sensor-section .cs-outputs-table td {
+  padding: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-observations-card {
+  padding: 10px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-observations-card .cs-section-toolbar {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-observations-card .cs-section-toolbar p {
+  display: none;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-observations-card .cs-toolbar-btns {
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-observations-card .cs-toolbar-btns > button {
+  min-height: 40px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-btn-export-csv,
+body.sim-mode-active #exp-colour-sensor-section #cs-btn-export-pdf,
+body.sim-mode-active #exp-colour-sensor-section #cs-btn-clear-obs {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  font-size: 0;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-mobile-action-icon {
+  display: block !important;
+  width: 18px;
+  height: 18px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #cs-btn-export-csv > span,
+body.sim-mode-active #exp-colour-sensor-section #cs-btn-export-pdf > span,
+body.sim-mode-active #exp-colour-sensor-section #cs-btn-clear-obs > span {
+  display: none;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-observations-card .obs-table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .cs-observations-card .obs-table {
+  min-width: 760px;
+  font-size: 10px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .lab-workstation-container {
+  gap: 8px;
+}
+
+/* Newton's Rings mobile-only Simulation Mode layout */
+body.sim-mode-active #exp-newtons-rings-section .sm-left-sim {
+  gap: 8px;
+  overflow-x: hidden;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .sm-left-sim > .nr-panel-heading,
+body.sim-mode-active #exp-newtons-rings-section .sm-left-sim > .nr-stepper-bar,
+body.sim-mode-active #exp-newtons-rings-section #nr-mode-diagram-badge,
+body.sim-mode-active #exp-newtons-rings-section .nr-micrometer-hud,
+body.sim-mode-active #exp-newtons-rings-section #nr-diagram-note,
+body.sim-mode-active #exp-newtons-rings-section #nr-caliper-readout,
+body.sim-mode-active #exp-newtons-rings-section #nr-tools-grid,
+body.sim-mode-active #exp-newtons-rings-section .nr-theory-details {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-optics-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-optics-subcard {
+  min-width: 0;
+  gap: 7px;
+  padding: 9px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-subcard-title {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-viewer-actions:empty {
+  display: none;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-eyepiece-ring {
+  width: min(100%, 390px);
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  border-radius: 50%;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-eyepiece-ring canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-bench-wrap {
+  min-width: 0;
+  padding: 4px;
+  overflow: hidden;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-bench-canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-results-grid {
+  flex: 0 0 auto;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-kpi-card {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 9px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-kpi-card span {
+  margin-bottom: 3px;
+  font-size: 9px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-kpi-card strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-kpi-card small {
+  margin-top: 2px;
+  font-size: 8px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-graphs-grid,
+body.sim-mode-active #exp-newtons-rings-section #nr-measurement-tool,
+body.sim-mode-active #exp-newtons-rings-section #nr-calc-card,
+body.sim-mode-active #exp-newtons-rings-section #nr-observations-card,
+body.sim-mode-active #exp-newtons-rings-section #nr-challenges-card,
+body.sim-mode-active #exp-newtons-rings-section #edu-notes-newtons-rings {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-graphs-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-panel {
+  min-width: 0;
+  padding: 10px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-panel-heading {
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-panel-heading h2 {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-graph-card {
+  width: 100%;
+  min-width: 0;
+  padding: 4px;
+  overflow: hidden;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-graph-card canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-helper-note {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-compare-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-calc-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-calc-field label {
+  font-size: 10px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-btn-calc-run {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 11px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-calc-output,
+body.sim-mode-active #exp-newtons-rings-section #nr-compare-output {
+  min-width: 0;
+  margin-top: 8px;
+  padding: 9px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-observations-card .nr-panel-heading {
+  align-items: center;
+  justify-content: space-between;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-observations-card .nr-panel-heading > div:last-child {
+  flex: 0 0 auto;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-btn-record-table {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-mobile-obs-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  font-size: 0;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-mobile-obs-icon svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-mobile-obs-icon span {
+  display: none;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-table {
+  min-width: 760px;
+  font-size: 10px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-table th,
+body.sim-mode-active #exp-newtons-rings-section .nr-table td {
+  padding: 6px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-missions-list {
+  gap: 7px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-mission-item {
+  align-items: flex-start;
+  gap: 7px;
+  padding: 9px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-mission-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-mission-body strong {
+  font-size: 12px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-mission-body p {
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .nr-mission-reward {
+  flex: 0 0 auto;
+  font-size: 9px;
+  padding: 4px 6px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #edu-notes-newtons-rings {
+  padding: 10px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #sm-basic-body-newtons-rings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-source-group {
+  grid-column: 1 / -1;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-group,
+body.sim-mode-active #exp-newtons-rings-section #nr-mobile-position-control {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 6px;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-group {
+  align-items: flex-end;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-mobile-position-control {
+  align-items: flex-start;
+  align-self: start;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-group .nr-field-header,
+body.sim-mode-active #exp-newtons-rings-section #nr-mobile-position-control .nr-field-header {
+  width: 100%;
+  min-height: 46px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  text-align: center;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-group .nr-field-header span,
+body.sim-mode-active #exp-newtons-rings-section #nr-mobile-position-control .nr-field-header span {
+  font-size: 9px;
+  line-height: 1.2;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-group .nr-field-header strong,
+body.sim-mode-active #exp-newtons-rings-section #nr-mobile-position-control .nr-field-header strong {
+  font-size: 10px !important;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-group .nr-input-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-slider,
+body.sim-mode-active #exp-newtons-rings-section #nr-pos-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 26px !important;
+  height: 120px !important;
+  min-height: 120px !important;
+  max-width: 26px;
+  flex: 0 0 120px !important;
+  padding: 0;
+  touch-action: pan-x;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-slider {
+  margin: 0 12px 0 0;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-pos-slider {
+  margin: 0 0 0 12px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section #nr-radius-input {
+  width: 78px;
+  min-height: 36px;
+  padding: 4px;
+  font-size: 13px;
+  text-align: center;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .sm-basic-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding: 0 8px 8px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .sm-basic-actions > button {
+  min-width: 0;
+  min-height: 42px;
+  margin: 0 !important;
+  padding: 6px;
+  font-size: 11px !important;
+  white-space: normal;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .sm-adv-group-content > .nr-field-group {
+  margin: 0 0 8px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .sm-adv-group-content .nr-btn-cluster {
+  justify-content: flex-start;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .sm-adv-group-content .nr-control-btn,
+body.sim-mode-active #exp-newtons-rings-section .sm-adv-group-content .nr-btn {
+  min-height: 38px;
+  height: auto;
+  white-space: normal;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .sm-adv-group-content .nr-viewer-actions {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+body.sim-mode-active #exp-newtons-rings-section .sm-adv-group-content .nr-zoom-group {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  body.sim-mode-active #exp-newtons-rings-section .nr-panel {
+    padding: 8px;
+  }
+
+  body.sim-mode-active #exp-newtons-rings-section .nr-kpi-card {
+    padding: 7px;
+  }
+
+  body.sim-mode-active #exp-newtons-rings-section .nr-kpi-card strong {
+    font-size: 12px;
+  }
+}
+
+body.sim-mode-active #exp-colour-sensor-section .workstation-card {
+  min-width: 0;
+  padding: 10px;
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .workstation-title-group p {
+  display: none;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .challenges-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-colour-sensor-section .challenge-item,
+body.sim-mode-active #exp-colour-sensor-section .challenge-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-colour-sensor-section #edu-notes-colour-sensor {
+  padding: 10px;
+  border: 1px solid var(--sm-border);
+  border-radius: 10px;
+  background: var(--sm-bg-card);
+  color: var(--sm-text);
+}
+
+body.sim-mode-active #exp-colour-sensor-section #edu-notes-colour-sensor .edu-notes-title,
+body.sim-mode-active #exp-colour-sensor-section #edu-notes-colour-sensor .edu-note-title {
+  color: var(--sm-text);
+}
+
+body.sim-mode-active #exp-colour-sensor-section #edu-notes-colour-sensor .edu-note-content {
+  overflow-wrap: anywhere;
+}
