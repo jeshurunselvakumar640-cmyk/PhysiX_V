@@ -1,4 +1,5 @@
 import { renderMathInDOM, formatMarkdownWithMath, initMathRenderer } from "./math-renderer.js";
+import { showToast } from "./toast.js";
 import Matter from "matter-js";
 import "./style.css";
 import "./homepage/homepage.css";
@@ -131,6 +132,7 @@ import {
   updateExperimentNote,
   deleteExperimentNote
 } from "./notes.js";
+window.showToast = showToast;
 
 // ==========================================
 // AUTHORITATIVE PROGRESSION & MULTI-DEVICE SYNC
@@ -269,11 +271,29 @@ let projectilePausedAt = null;
 let staticRenderFrameId = 0;
 let gridBackgroundCanvas = null;
 let gridBackgroundTheme = null;
+let gridBackgroundStyle = null;
 
 function canRenderProjectile() {
   return activeExperimentId === "projectile" &&
     !document.hidden &&
     !document.getElementById("exp-projectile-section")?.classList.contains("hidden");
+}
+
+function isCleanMobileProjectileView() {
+  return document.body.classList.contains("sim-mode-active") && activeExperimentId === "projectile";
+}
+
+function getProjectileDisplayKinematics() {
+  if ((simState.isRunning || simState.flightTime > 0) && simState.kinematics) {
+    return simState.kinematics;
+  }
+  return computeProjectileKinematics({
+    u: Number(velocitySlider.value),
+    thetaDeg: Number(angleSlider.value),
+    g: Number(gravitySlider.value),
+    h0: Number(heightSlider.value),
+    hf: 0
+  });
 }
 
 function stopProjectileRenderLoop() {
@@ -519,8 +539,6 @@ const btnAiSend = document.getElementById("btn-ai-send");
 const btnAiClear = document.getElementById("btn-ai-clear");
 const aiSuggestionChips = document.querySelectorAll(".ai-suggestion-chip");
 
-const toastEl = document.getElementById("toast");
-
 // ==========================================
 // STUDENT PROFILE & AUTH DOM ELEMENTS
 // ==========================================
@@ -654,27 +672,6 @@ let quizState = {
 // ==========================================
 // TOAST NOTIFICATIONS
 // ==========================================
-let toastTimeout = null;
-function showToast(message) {
-  if (toastTimeout) clearTimeout(toastTimeout);
-  const toastMsg = document.getElementById("toast-message");
-  if (toastMsg) toastMsg.textContent = message;
-  toastEl.classList.remove("hidden");
-  toastTimeout = setTimeout(() => {
-    toastEl.classList.add("hidden");
-  }, 3200);
-
-  const closeBtn = document.getElementById("toast-close");
-  if (closeBtn) {
-    const once = () => {
-      toastEl.classList.add("hidden");
-      if (toastTimeout) clearTimeout(toastTimeout);
-      closeBtn.removeEventListener("click", once);
-    };
-    closeBtn.addEventListener("click", once, { once: true });
-  }
-}
-
 // ==========================================
 // BARREL & LAUNCHER POSITIONING
 // ==========================================
@@ -908,6 +905,19 @@ function spawnNewTarget(notify = false) {
   }
 }
 
+function updateTelemetryHud(time, height, distance, speed) {
+  if (isCleanMobileProjectileView()) return;
+  const values = [
+    [hudTime, `${time.toFixed(2)} s`],
+    [hudHeight, `${height.toFixed(2)} m`],
+    [hudDistance, `${distance.toFixed(2)} m`],
+    [hudSpeed, `${speed.toFixed(2)} m/s`]
+  ];
+  values.forEach(([element, value]) => {
+    if (element.textContent !== value) element.textContent = value;
+  });
+}
+
 // ==========================================
 // KINEMATIC UPDATE LOOP (PHYSICAL ACCURACY)
 // ==========================================
@@ -938,10 +948,7 @@ Events.on(engine, "beforeUpdate", () => {
     simState.isRunning = false;
 
     // Update HUD with exact impact values (2 decimal places display only)
-    hudTime.textContent = `${t.toFixed(2)} s`;
-    hudHeight.textContent = `${Math.max(0, finalPt.y).toFixed(2)} m`;
-    hudDistance.textContent = `${finalRangeMeters.toFixed(2)} m`;
-    hudSpeed.textContent = `${finalPt.speed.toFixed(2)} m/s`;
+    updateTelemetryHud(t, Math.max(0, finalPt.y), finalRangeMeters, finalPt.speed);
 
     // Record flight completion using exact centralized kinematics
     const peakHeight = k ? k.peakHeightAboveGround : simState.h0 + (simState.v0y * simState.v0y) / (2 * simState.g);
@@ -984,10 +991,7 @@ Events.on(engine, "beforeUpdate", () => {
   simState.currentSpeed = pt.speed;
 
   // Update HUD (display rounding only)
-  hudTime.textContent = `${t.toFixed(2)} s`;
-  hudHeight.textContent = `${yMeters.toFixed(2)} m`;
-  hudDistance.textContent = `${xMeters.toFixed(2)} m`;
-  hudSpeed.textContent = `${pt.speed.toFixed(2)} m/s`;
+  updateTelemetryHud(t, yMeters, xMeters, pt.speed);
 
   // Add trail point
   const lastPoint = simState.currentTrail[simState.currentTrail.length - 1];
@@ -995,8 +999,7 @@ Events.on(engine, "beforeUpdate", () => {
     simState.currentTrail.push({ x: px, y: py });
   }
 
-  // End of Canvas boundary
-  if (px > CANVAS_WIDTH + 60) {
+  if (px > CANVAS_WIDTH + 60 && !isCleanMobileProjectileView()) {
     simState.isRunning = false;
     return;
   }
@@ -1011,37 +1014,43 @@ Events.on(engine, "beforeUpdate", () => {
 Events.on(render, "afterRender", () => {
   const ctx = render.context;
   if (!ctx) return;
+  const cleanMobileView = isCleanMobileProjectileView();
 
   ctx.save();
 
-  // 1. DRAW METRIC COORDINATE GRID (includes landscape background)
-  drawCachedCoordinateGrid(ctx);
+  drawCachedCoordinateGrid(ctx, cleanMobileView);
+  if (cleanMobileView) {
+    const kinematics = getProjectileDisplayKinematics();
+    const availableWidth = CANVAS_WIDTH - ORIGIN_X - 30;
+    const availableHeight = GROUND_Y - 30;
+    const trajectoryWidth = Math.max(1, kinematics.range * SCALE);
+    const trajectoryHeight = Math.max(1, kinematics.maxHeight * SCALE);
+    const fitScale = Math.min(1, availableWidth / trajectoryWidth, availableHeight / trajectoryHeight);
+    ctx.translate(ORIGIN_X, GROUND_Y);
+    ctx.scale(fitScale, fitScale);
+    ctx.translate(-ORIGIN_X, -GROUND_Y);
+  }
 
-  // 2. DRAW TARGET (if enabled)
   if (simState.targetMode) {
-    drawTarget(ctx);
+    drawTarget(ctx, !cleanMobileView);
   }
 
-  // 3. DRAW GHOST TRAILS
   if (simState.showGhosts) {
-    drawGhostTrails(ctx);
+    drawGhostTrails(ctx, !cleanMobileView);
   }
 
-  // 4. DRAW ACTIVE TRAJECTORY TRAIL
   drawActiveTrail(ctx);
 
-  // 5. DRAW REALISTIC PROJECTILE
   if (projectile && (simState.isRunning || simState.flightTime > 0)) {
     drawRealisticProjectile(ctx, simState.currentX, simState.currentY);
   }
 
-  // 6. DRAW VELOCITY VECTORS
   if (projectile && simState.isRunning && simState.showVectors) {
-    drawVelocityVectors(ctx, simState.currentX, simState.currentY);
+    drawVelocityVectors(ctx, simState.currentX, simState.currentY, !cleanMobileView);
   }
 
-  // 7. DRAW CANNON ACCENTS & ELEVATION PEDESTAL
-  drawCannonAccent(ctx);
+  drawCannonAccent(ctx, cleanMobileView);
+  if (cleanMobileView) drawLandingPoint(ctx, getProjectileDisplayKinematics());
 
   ctx.restore();
 });
@@ -1050,7 +1059,7 @@ Events.on(render, "afterRender", () => {
   if (projectileRenderActive && !simState.isRunning) stopProjectileRenderLoop();
 });
 
-function drawCachedCoordinateGrid(ctx) {
+function drawCachedCoordinateGrid(ctx, cleanMobileView = false) {
   const isLight =
     document.documentElement.getAttribute("data-theme") === "light" ||
     document.body.classList.contains("light-mode");
@@ -1059,13 +1068,41 @@ function drawCachedCoordinateGrid(ctx) {
     gridBackgroundCanvas.width = CANVAS_WIDTH;
     gridBackgroundCanvas.height = CANVAS_HEIGHT;
   }
-  if (gridBackgroundTheme !== isLight) {
+  if (gridBackgroundTheme !== isLight || gridBackgroundStyle !== cleanMobileView) {
     const backgroundContext = gridBackgroundCanvas.getContext("2d");
     if (!backgroundContext) return;
-    drawCoordinateGrid(backgroundContext);
+    if (cleanMobileView) drawCleanSimulationBackground(backgroundContext, isLight);
+    else drawCoordinateGrid(backgroundContext);
     gridBackgroundTheme = isLight;
+    gridBackgroundStyle = cleanMobileView;
   }
   ctx.drawImage(gridBackgroundCanvas, 0, 0);
+}
+
+function drawCleanSimulationBackground(ctx, isLight) {
+  ctx.fillStyle = isLight ? "#f8fafc" : "#080d18";
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  ctx.fillStyle = isLight ? "#e9e5d8" : "#101a25";
+  ctx.fillRect(0, GROUND_Y, CANVAS_WIDTH, CANVAS_HEIGHT - GROUND_Y);
+  ctx.beginPath();
+  ctx.strokeStyle = isLight ? "#64748b" : "#64748b";
+  ctx.lineWidth = 2;
+  ctx.moveTo(0, GROUND_Y);
+  ctx.lineTo(CANVAS_WIDTH, GROUND_Y);
+  ctx.stroke();
+}
+
+function drawLandingPoint(ctx, kinematics) {
+  if (!kinematics.valid) return;
+  const x = ORIGIN_X + kinematics.range * SCALE;
+  ctx.beginPath();
+  ctx.arc(x, GROUND_Y, 7, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, GROUND_Y, 3, 0, Math.PI * 2);
+  ctx.fillStyle = "#10b981";
+  ctx.fill();
 }
 
 function roundRectPolyfill(ctx, x, y, width, height, radius) {
@@ -1269,7 +1306,7 @@ function drawCoordinateGrid(ctx) {
   }
 }
 
-function drawTarget(ctx) {
+function drawTarget(ctx, showLabels = true) {
   const targetX = ORIGIN_X + simState.targetDistance * SCALE;
   const targetY = GROUND_Y;
 
@@ -1356,17 +1393,19 @@ function drawTarget(ctx) {
   ctx.fill();
 
   // 7. Metric Target Distance Text Floating Above Target
-  ctx.save();
-  ctx.font = "700 11px 'Inter', system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = (document.documentElement.getAttribute("data-theme") === "light" || document.body.classList.contains("light-mode"))
-    ? "#B45309"
-    : "#fbbf24";
-  ctx.textAlign = "center";
-  ctx.fillText(`${simState.targetDistance.toFixed(1)}m`, targetX, targetY - 40);
-  ctx.restore();
+  if (showLabels) {
+    ctx.save();
+    ctx.font = "700 11px 'Inter', system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = (document.documentElement.getAttribute("data-theme") === "light" || document.body.classList.contains("light-mode"))
+      ? "#B45309"
+      : "#fbbf24";
+    ctx.textAlign = "center";
+    ctx.fillText(`${simState.targetDistance.toFixed(1)}m`, targetX, targetY - 40);
+    ctx.restore();
+  }
 }
 
-function drawGhostTrails(ctx) {
+function drawGhostTrails(ctx, showLabels = true) {
   simState.ghostTrails.forEach(trail => {
     if (trail.points.length < 2) return;
 
@@ -1384,10 +1423,12 @@ function drawGhostTrails(ctx) {
 
     // Small label near landing
     const lastP = trail.points[trail.points.length - 1];
-    ctx.fillStyle = trail.color;
-    ctx.font = "10px 'JetBrains Mono', monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(trail.label, lastP.x, lastP.y - 12);
+    if (showLabels) {
+      ctx.fillStyle = trail.color;
+      ctx.font = "10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(trail.label, lastP.x, lastP.y - 12);
+    }
   });
 }
 
@@ -1422,7 +1463,7 @@ function drawActiveTrail(ctx) {
   ctx.stroke();
 }
 
-function drawVelocityVectors(ctx, px, py) {
+function drawVelocityVectors(ctx, px, py, showLabels = true) {
   const scaleVec = 2.2; // visual scale factor for arrows
   const vxPix = simState.currentVx * scaleVec;
   const vyPix = -simState.currentVy * scaleVec; // screen y is inverted
@@ -1435,6 +1476,8 @@ function drawVelocityVectors(ctx, px, py) {
 
   // 3. Resultant Velocity Vector (Cyan)
   drawArrow(ctx, px, py, px + vxPix, py + vyPix, "#06b6d4", 3);
+
+  if (!showLabels) return;
 
   // Small telemetry badge next to ball
   ctx.fillStyle = "rgba(8, 13, 24, 0.85)";
@@ -1477,7 +1520,7 @@ function drawArrow(ctx, fromX, fromY, toX, toY, color, width) {
   ctx.fill();
 }
 
-function drawCannonAccent(ctx) {
+function drawCannonAccent(ctx, cleanMobileView = false) {
   const isLight =
     document.documentElement.getAttribute("data-theme") === "light" ||
     document.body.classList.contains("light-mode");
@@ -1523,20 +1566,21 @@ function drawCannonAccent(ctx) {
     ctx.fillRect(towerLeft - 8, towerTop - 5, (towerRight - towerLeft) + 16, 7);
     ctx.strokeRect(towerLeft - 8, towerTop - 5, (towerRight - towerLeft) + 16, 7);
 
-    // Height Marker Tag
-    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.95)" : "rgba(15, 23, 42, 0.9)";
-    ctx.strokeStyle = "#d97706";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    roundRectPolyfill(ctx, ORIGIN_X - 72, pivotY - 5, 44, 18, 5);
-    ctx.fill();
-    ctx.stroke();
+    if (!cleanMobileView) {
+      ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.95)" : "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      roundRectPolyfill(ctx, ORIGIN_X - 72, pivotY - 5, 44, 18, 5);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.fillStyle = isLight ? "#92400E" : "#fbbf24";
-    ctx.font = "700 10px 'Inter', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(`${h0.toFixed(1)}m`, ORIGIN_X - 50, pivotY + 4);
+      ctx.fillStyle = isLight ? "#92400E" : "#fbbf24";
+      ctx.font = "700 10px 'Inter', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${h0.toFixed(1)}m`, ORIGIN_X - 50, pivotY + 4);
+    }
   }
 
   // Artillery Barrel & Breech (drawn cleanly in barrel coordinate space)
@@ -5116,8 +5160,8 @@ const EXPERIMENT_QUIZ_META = {
   }
 };
 
-function getExperimentQuizMeta(expId, fallbackName) {
-  let key = expId;
+function resolveExperimentQuizKey(expId) {
+  let key = typeof expId === "string" ? expId.trim().toLowerCase() : "";
   if (key === "optical-fibre") key = "optical";
   else if (key === "diffraction-grating") key = "diffraction";
   else if (key === "physics-sandbox") key = "sandbox";
@@ -5129,7 +5173,11 @@ function getExperimentQuizMeta(expId, fallbackName) {
   else if (key === "laser" || key === "laser-beam-divergence") key = "laser-divergence";
   else if (key === "ultrasonic" || key === "udm" || key === "ultrasonic-distance") key = "ultrasonic-sensor";
   else if (key === "pof" || key === "optical-attenuation") key = "pof-attenuation";
+  return key;
+}
 
+function getExperimentQuizMeta(expId, fallbackName) {
+  const key = resolveExperimentQuizKey(expId);
   if (EXPERIMENT_QUIZ_META[key]) {
     return EXPERIMENT_QUIZ_META[key];
   }
@@ -5363,7 +5411,12 @@ window.openQuizForExperiment = function (expId) {
   const norm = (typeof normalizeExpId === "function")
     ? normalizeExpId(expId || activeExperimentId || "projectile")
     : (expId || activeExperimentId || "projectile");
-  initQuiz(norm);
+  const quizKey = resolveExperimentQuizKey(norm);
+  if (!EXPERIMENT_QUIZ_META[quizKey]) {
+    showToast("A dedicated quiz is not available for this experiment yet.");
+    return;
+  }
+  initQuiz(quizKey);
   if (quizModal) {
     quizModal.classList.remove("hidden");
   }
@@ -6467,6 +6520,7 @@ let planckExperimentInstance = null;
  * double protection against CSS or JS overrides.
  */
 function hideAllExperimentSections() {
+  simulationModeManager.pauseActiveExperiment();
   const sections = [
     expProjSection, expOptSection, expColourSection, expHallSection,
     expSandboxSection, expDiffractionSection, expDiodeSection,
@@ -6703,6 +6757,11 @@ function switchExperiment(expId, updateUrl = true) {
         physicsSandboxExperimentInstance.renderChallengesDom();
       }
     }
+
+    simulationModeManager.registerLifecycle("sandbox", {
+      pause: () => physicsSandboxExperimentInstance?.pause(),
+      resume: () => physicsSandboxExperimentInstance?.resume()
+    });
 
     showToast("Switched to Exp 6: Physics Sandbox");
   } else if (normalizedId === "hall-effect") {
@@ -8711,10 +8770,12 @@ function injectModeToggleBar(expId, expSection) {
   const bar = document.createElement("div");
   bar.id = "mode-toggle-bar";
   bar.className = "mode-toggle-bar";
+  const quizMeta = getExperimentQuizMeta(expId);
   bar.innerHTML = `
     <span class="mode-toggle-label">Mode:</span>
     <button type="button" id="mode-btn-normal" class="mode-btn mode-btn-normal" aria-label="Normal Mode">Normal Mode</button>
     <button type="button" id="mode-btn-sim" class="mode-btn mode-btn-sim mode-btn-active" aria-label="Simulation Mode">Simulation Mode</button>
+    <button type="button" id="mode-btn-quiz" class="mode-btn mode-btn-quiz" aria-label="Open ${quizMeta.title}" title="${quizMeta.title}">Quiz</button>
   `;
 
   if (header) {
@@ -8725,6 +8786,9 @@ function injectModeToggleBar(expId, expSection) {
 
   const btnNormal = document.getElementById("mode-btn-normal");
   const btnSim = document.getElementById("mode-btn-sim");
+  const btnQuiz = document.getElementById("mode-btn-quiz");
+
+  btnQuiz?.addEventListener("click", () => window.openQuizForExperiment?.(expId));
 
   btnNormal?.addEventListener("click", () => {
     btnNormal.classList.add("mode-btn-active");
@@ -8736,8 +8800,7 @@ function injectModeToggleBar(expId, expSection) {
   btnSim?.addEventListener("click", () => {
     btnSim.classList.add("mode-btn-active");
     btnNormal.classList.remove("mode-btn-active");
-    simulationModeManager.enterSimulationMode(expId, { fromUserGesture: false });
-    document.body.classList.add("sim-mode-active");
+    simulationModeManager.enterSimulationMode(expId, { fromUserGesture: true });
   });
 
 }
@@ -9066,11 +9129,20 @@ window.switchExperiment = function(expId, updateUrl = true) {
   return _origSwitchExperiment(expId, updateUrl);
 };
 
+const _origEnterSim = simulationModeManager.enterSimulationMode.bind(simulationModeManager);
+simulationModeManager.enterSimulationMode = async function(expId, opts = {}) {
+  const result = await _origEnterSim(expId, opts);
+  resumeProjectileRenderLoop();
+  return result;
+};
+
 // Also cleanup on simulation mode exit
 const _origExitSim = simulationModeManager.exitSimulationMode.bind(simulationModeManager);
-simulationModeManager.exitSimulationMode = function(opts = {}) {
+simulationModeManager.exitSimulationMode = async function(opts = {}) {
   cancelAllRaf();
   pauseProjectileRenderLoop();
-  return _origExitSim(opts);
+  const result = await _origExitSim(opts);
+  resumeProjectileRenderLoop();
+  return result;
 };
 

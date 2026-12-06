@@ -144,29 +144,61 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     rightCardSelector: ".sandbox-controller-col",
     resetSelector: "#btn-sandbox-reset",
     getStatus: () => ({ text: "Rigid-Body Engine", active: true }),
-    basicControlSelectors: [
-      ".sandbox-controller-col .shc-col-left",
-      ".sandbox-controller-col .shc-speed-group"
-    ],
-    basicActionSelectors: ["#btn-sandbox-run", "#btn-add-ball", "#btn-add-box", "#btn-sandbox-reset"],
-    summaryItems: [
-      { label: "Objects", selector: "#sandbox-obj-count" },
-      { label: "Gravity", selector: "#sandbox-gravity-val" },
-      { label: "Kinetic E", selector: "#sandbox-ke-val" },
-      { label: "Speed", selector: "#sandbox-speed-val" }
+    basicActionTitle: "Simulation Actions",
+    basicActionSelectors: [".sandbox-hardware-controller .shc-master-actions"],
+    basicSections: [
+      {
+        title: "Object Spawning Controls",
+        selectors: [".sandbox-hardware-controller .shc-box-spawn"]
+      },
+      {
+        title: "Object Properties",
+        selectors: [
+          ".sandbox-hardware-controller .shc-box-props > .shc-box-header",
+          "#inspector-static-notice",
+          "#sandbox-mass-control",
+          "#sandbox-size-control"
+        ]
+      }
     ],
     advancedCategories: [
       {
-        id: "props",
-        title: "Material, Mass & Physical Properties",
+        id: "material",
+        title: "Friction & Restitution",
         defaultOpen: true,
-        selectors: [".sandbox-controller-col .shc-col-right", ".sandbox-controller-col .shc-impulse-group"]
+        selectors: ["#sandbox-friction-control", "#sandbox-restitution-control"]
+      },
+      {
+        id: "velocity",
+        title: "Initial Velocity & Object Color",
+        selectors: ["#sandbox-initial-velocity-controls", "#sandbox-color-control"]
+      },
+      {
+        id: "speed",
+        title: "Simulation Speed",
+        selectors: [".sandbox-hardware-controller .shc-speed-cluster"]
+      },
+      {
+        id: "environment",
+        title: "Planetary Gravity & Perspective",
+        selectors: [".sandbox-hardware-controller .shc-box-gravity", ".sandbox-hardware-controller .shc-box-perspective"]
+      },
+      {
+        id: "force",
+        title: "Force Magnitude & Application",
+        selectors: [".sandbox-hardware-controller .shc-box-force"]
       },
       {
         id: "presets",
-        title: "Scene Presets & Environment",
+        title: "Scene Presets",
         selectors: [".sandbox-presets-bar"]
       }
+    ],
+    skipRemainingControls: true,
+    supportingContentSelectors: [
+      ".shc-box-telemetry",
+      ".shc-box-graphs",
+      "#sandbox-workstation-container"
     ]
   });
 
@@ -216,29 +248,39 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     resetSelector: "#dg-btn-reset",
     getStatus: () => ({ text: "Spectrometer Bench", active: true }),
     basicControlSelectors: [
-      "aside.dg-panel .dg-field-group:nth-of-type(1)", // Wavelength
-      "aside.dg-panel .dg-field-group:nth-of-type(2)", // Grating line density
-      "aside.dg-panel .dg-field-group:nth-of-type(3)"  // Screen distance
+      "aside.dg-panel > .dg-field-group:nth-of-type(3)",
+      "aside.dg-panel > .dg-field-group:nth-of-type(4)"
     ],
-    basicActionSelectors: ["#dg-btn-toggle-laser", "#dg-btn-record", "#dg-btn-reset"],
-    summaryItems: [
-      { label: "1st Order Theta", selector: "#dg-res-theta1" },
-      { label: "Position y_1", selector: "#dg-res-y1" },
-      { label: "Grating d", selector: "#dg-res-d" },
-      { label: "Max Order", selector: "#dg-res-max-order" }
+    basicActionSelectors: [
+      "#dg-btn-toggle-laser",
+      "#dg-btn-measure-mode",
+      "#dg-btn-reset",
+      "#dg-btn-view-results",
+      ".dg-workspace > section.dg-panel > .dg-field-group .dg-action-strip"
     ],
+    summaryItems: [],
     advancedCategories: [
       {
-        id: "align",
-        title: "Incident Angle & Beam Configuration",
+        id: "order-screen",
+        title: "Diffraction Order & Screen Distance",
         defaultOpen: true,
-        selectors: ["aside.dg-panel .dg-field-group:nth-of-type(4)"]
+        selectors: [
+          ".dg-workspace > section.dg-panel > .dg-field-group",
+          "aside.dg-panel > .dg-field-group:nth-of-type(5)"
+        ]
       },
       {
-        id: "slits",
-        title: "Illuminated Slits (Resolving Power)",
-        defaultOpen: true,
-        selectors: ["aside.dg-panel .dg-field-group:nth-of-type(5)"]
+        id: "incident-slits",
+        title: "Incident Angle & Illuminated Slits",
+        selectors: [
+          "aside.dg-panel > .dg-field-group:nth-of-type(6)",
+          "aside.dg-panel > .dg-field-group:nth-of-type(7)"
+        ]
+      },
+      {
+        id: "visual-fit",
+        title: "Visualization",
+        selectors: ["#dg-btn-fit-view"]
       }
     ]
   });
@@ -271,6 +313,7 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     stageRootSelector: ".fa-workspace",
     leftCardSelector: ".fa-main-col",
     rightCardSelector: "aside.fa-side-col",
+    basicControlLayout: "two-column",
     resetSelector: "#pof-btn-reset",
     getStatus: () => ({
       text: document.getElementById("pof-status-pill")?.textContent?.trim() || "Laser ON",
@@ -279,25 +322,30 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     basicControlSelectors: [
       "aside.fa-side-col .fa-field-group:nth-of-type(1)", // Wavelength
       "aside.fa-side-col .fa-field-group:nth-of-type(2)", // Source Power Pin
-      "aside.fa-side-col .fa-field-group:nth-of-type(3)"  // Fibre Length L
+      "aside.fa-side-col .fa-field-group:nth-of-type(3)", // Fibre Length L
+      "aside.fa-side-col .fa-field-group:nth-of-type(4)"  // Attenuation coefficient
     ],
-    basicActionSelectors: ["#pof-btn-power", "#pof-btn-connect", "#pof-btn-measure", "#pof-btn-record-obs"],
-    summaryItems: [
-      { label: "P_in", selector: "#pof-kpi-pin" },
-      { label: "P_out", selector: "#pof-kpi-pout" },
-      { label: "Total Loss", selector: "#pof-kpi-loss" },
-      { label: "Coeff alpha", selector: "#pof-kpi-alpha" }
+    basicActionSelectors: [
+      "#pof-btn-power",
+      "#pof-btn-connect",
+      "#pof-btn-measure",
+      "#pof-btn-zero",
+      "#pof-btn-hold",
+      "#pof-btn-record-obs"
+    ],
+    supportingContentSelectors: [
+      ".fa-main-col > .fa-panel:nth-of-type(2)",
+      ".fa-lab-shell > section.fa-panel:nth-of-type(1)",
+      ".fa-lab-shell > section.fa-panel:nth-of-type(2)",
+      ".fa-lab-shell > section.fa-panel:nth-of-type(3)",
+      "#exp-pof-attenuation-section > .edu-notes-section"
     ],
     advancedCategories: [
       {
-        id: "phys",
-        title: "Attenuation Model & Extrinsic Link Losses",
-        description: "Adjust configurable attenuation coefficient alpha and fixed connector/coupling losses.",
+        id: "losses",
+        title: "Connector & Coupling Losses",
         defaultOpen: true,
-        selectors: [
-          "aside.fa-side-col .fa-field-group:nth-of-type(4)",
-          "aside.fa-side-col .fa-field-group:nth-of-type(5)"
-        ]
+        selectors: ["aside.fa-side-col .fa-field-group:nth-of-type(5)"]
       },
       {
         id: "bend",
@@ -320,6 +368,7 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     stageRootSelector: ".pc-workspace",
     leftCardSelector: "section.pc-panel",
     rightCardSelector: "aside.pc-panel",
+    basicControlLayout: "two-column",
     resetSelector: "#pc-btn-reset",
     getStatus: () => ({ text: "LED Circuit Active", active: true }),
     basicControlSelectors: [
@@ -327,11 +376,13 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
       "aside.pc-panel .pc-field-group:nth-of-type(2)"  // Applied DC voltage
     ],
     basicActionSelectors: ["#pc-btn-power", "#pc-btn-sweep", "#pc-btn-record", "#pc-btn-reset"],
-    summaryItems: [
-      { label: "Current I", selector: "#pc-kpi-current" },
-      { label: "Threshold V_th", selector: "#pc-kpi-vth" },
-      { label: "Frequency nu", selector: "#pc-kpi-freq" },
-      { label: "Measured h", selector: "#pc-kpi-h" }
+    supportingContentSelectors: [
+      ".pc-results-grid",
+      ".pc-regression-summary",
+      ".pc-lab-shell > section.pc-panel:nth-of-type(3)",
+      ".pc-lab-shell > section.pc-panel:nth-of-type(4)",
+      ".pc-lab-shell > section.pc-panel:nth-of-type(5)",
+      "#exp-plancks-constant-section > .edu-notes-section"
     ],
     advancedCategories: [
       {
@@ -359,24 +410,32 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     stageRootSelector: ".ld-dashboard",
     leftCardSelector: ".ld-apparatus-card",
     rightCardSelector: ".ld-hardware-deck",
+    basicControlLayout: "two-column",
     resetSelector: "#ld-btn-reset",
     getStatus: () => ({ text: "Gaussian Beam Bench", active: true }),
     basicControlSelectors: [
       ".ld-hardware-deck .ld-group-distance",
       ".ld-hardware-deck .ld-group-wavelength"
     ],
+    basicSections: [
+      {
+        title: "Initial Beam Diameter / Waist",
+        selectors: [".ld-hardware-deck .ld-subgroup-waist"]
+      }
+    ],
     basicActionSelectors: ["#ld-btn-toggle-laser", "#ld-btn-record", "#ld-btn-reset"],
-    summaryItems: [
-      { label: "Distance z", selector: "#ld-hud-distance" },
-      { label: "Spot Radius", selector: "#ld-hud-radius" },
-      { label: "Divergence", selector: "#ld-hud-theta" }
+    supportingContentSelectors: [
+      ".ld-live-results-section",
+      ".ld-data-section",
+      ".ld-challenges-card",
+      "#exp-laser-divergence-section > .edu-notes-section"
     ],
     advancedCategories: [
       {
-        id: "beam",
-        title: "Source Power & Beam Waist Configuration",
+        id: "source",
+        title: "Laser Source Configuration",
         defaultOpen: true,
-        selectors: [".ld-hardware-deck .ld-group-power-waist"]
+        selectors: [".ld-hardware-deck .ld-subgroup-power"]
       }
     ]
   });
@@ -388,18 +447,32 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     stageRootSelector: "#udm-stage-root",
     leftCardSelector: "#udm-left-stage",
     rightCardSelector: "#udm-controls-container",
+    basicControlLayout: "two-column",
     resetSelector: "#udm-btn-calibrate-reset",
     getStatus: () => ({
       text: document.getElementById("udm-top-status-pill")?.textContent?.trim() || "40 kHz Active",
       active: !document.getElementById("udm-top-status-pill")?.classList.contains("is-error")
     }),
-    basicControlSelectors: ["#udm-ctrl-dist", "#udm-ctrl-temp", "#udm-ctrl-power"],
-    basicActionSelectors: ["#udm-btn-trigger-ping", "#udm-btn-pause-anim", "#udm-btn-record"],
-    summaryItems: [
-      { label: "Target Dist", selector: "#udm-hud-ref-dist" },
-      { label: "Calc Dist", selector: "#udm-hud-meas-dist" },
-      { label: "Echo Time", selector: "#udm-hud-tof" },
-      { label: "Sound Speed", selector: "#udm-hud-speed" }
+    basicControlSelectors: ["#udm-ctrl-dist", "#udm-ctrl-temp"],
+    basicSections: [
+      {
+        title: "Measurement Range",
+        selectors: ["#udm-ctrl-min-range", "#udm-ctrl-max-range"]
+      }
+    ],
+    basicActionSelectors: [
+      "#udm-btn-power",
+      "#udm-btn-trigger-ping",
+      "#udm-btn-pause-anim",
+      "#udm-btn-record",
+      "#udm-btn-calibrate-reset"
+    ],
+    supportingContentSelectors: [
+      ".udm-stage-grid + .udm-panel",
+      ".udm-lower-grid",
+      ".udm-lower-grid + .udm-panel",
+      ".udm-shell > .udm-challenges-card",
+      "#exp-ultrasonic-sensor-section > .edu-notes-section"
     ],
     advancedCategories: [
       {
@@ -542,17 +615,25 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     stageRootSelector: "#rtd-stage-root",
     leftCardSelector: "#rtd-left-stage",
     rightCardSelector: "#rtd-controls-container",
+    basicControlLayout: "two-column",
     getStatus: () => ({
       text: document.getElementById("rtd-kpi-status")?.textContent?.trim() || "Pt100 • 4-Wire",
       active: !document.getElementById("rtd-kpi-status")?.textContent?.includes("OFF")
     }),
     basicControlSelectors: ["#rtd-ctrl-temp", "#rtd-ctrl-sensor", "#rtd-ctrl-wiring"],
+    basicSections: [
+      {
+        title: "Excitation Current",
+        selectors: ['label[for="rtd-current-slider"]', "#rtd-current-slider"]
+      }
+    ],
     basicActionSelectors: ["#rtd-btn-record", "#rtd-btn-power"],
-    summaryItems: [
-      { label: "Bath Temp", selector: "#rtd-kpi-temp" },
-      { label: "Measured R", selector: "#rtd-kpi-resistance" },
-      { label: "Voltage V", selector: "#rtd-kpi-voltage" },
-      { label: "Sensor", selector: "#rtd-kpi-sensor" }
+    supportingContentSelectors: [
+      "#rtd-stage-root + .rtd-panel",
+      "#rtd-stage-root + .rtd-panel + .rtd-panel",
+      "#rtd-stage-root + .rtd-panel + .rtd-panel + .rtd-panel + .rtd-panel",
+      "#rtd-stage-root + .rtd-panel + .rtd-panel + .rtd-panel",
+      "#exp-rtd-sensor-section > .edu-notes-section"
     ],
     advancedCategories: [
       {
@@ -563,7 +644,7 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
       },
       {
         id: "excitation",
-        title: "Excitation Current & Lead Resistance Model",
+        title: "Lead Wire Configuration",
         defaultOpen: true,
         selectors: ["#rtd-adv-excitation"]
       },

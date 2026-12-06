@@ -17209,6 +17209,11 @@ body.on-standalone-page .ai-context-strip {
   opacity: 1 !important;
   max-width: none !important;
   max-height: none !important;
+}
+
+.exp-section-wrapper canvas:not(#diode-vm-canvas):not(#diode-am-canvas),
+.exp-section-wrapper [id*="-canvas"]:not(#diode-wire-canvas):not(#diode-vm-canvas):not(#diode-am-canvas),
+.exp-section-wrapper [id*="-svg"]:not(#diode-wire-canvas) {
   width: auto !important;
   height: auto !important;
 }

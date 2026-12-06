@@ -43,29 +43,43 @@ body.sim-mode-active .exp-section-wrapper:not(.hidden) {
   width: 100% !important;
 }
 
-/* Dismissible Portrait Hint Banner */
-.sm-rotate-hint {
+/* Portrait restriction shown only while mobile Simulation Mode is active. */
+.sm-landscape-restriction {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
   display: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 10px;
-  margin-bottom: 6px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
-  border-radius: 8px;
-  font-size: 11.5px;
-  font-weight: 600;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 24px) calc(env(safe-area-inset-right, 0px) + 24px)
+    calc(env(safe-area-inset-bottom, 0px) + 24px) calc(env(safe-area-inset-left, 0px) + 24px);
+  box-sizing: border-box;
+  background: #0f172a;
+  color: #ffffff;
+  text-align: center;
 }
 
-body.sim-mode-active.sm-needs-landscape .sm-rotate-hint {
+body.sim-mode-active.sm-portrait-blocked .exp-section-wrapper:not(.hidden) {
+  display: none !important;
+}
+
+body.sim-mode-active.sm-portrait-blocked #sm-landscape-restriction {
   display: flex;
 }
 
-@media (orientation: landscape) {
-  .sm-rotate-hint {
+body.sim-mode-active #sm-landscape-restriction p {
+  max-width: 32rem;
+  margin: 0;
+  font: 700 clamp(18px, 4vw, 26px) / 1.4 "Inter", system-ui, sans-serif;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  body.sim-mode-active .exp-section-wrapper:not(.hidden) {
     display: none !important;
+  }
+
+  body.sim-mode-active #sm-landscape-restriction {
+    display: flex !important;
   }
 }
 
@@ -80,12 +94,6 @@ body.sim-mode-active .exp-section-wrapper .sm-stage {
   min-height: 0 !important;
   margin: 0 !important;
   overflow: hidden !important;
-}
-
-@media (orientation: landscape) {
-  body.sim-mode-active .exp-section-wrapper:not(.hidden) .sm-stage ~ * {
-    display: none !important;
-  }
 }
 
 body.sim-mode-active .exp-section-wrapper:not(.hidden) .edu-notes-section {
@@ -288,6 +296,21 @@ body.sim-mode-active .sm-right-panel .sm-mini-exit {
   gap: 7px;
 }
 
+body.sim-mode-active .sm-right-panel .sm-basic-body.sm-basic-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 7px;
+}
+
+body.sim-mode-active .sm-right-panel .sm-basic-body.sm-basic-columns > * {
+  min-width: 0;
+}
+
+body.sim-mode-active .sm-right-panel .sm-basic-summary:empty {
+  display: none !important;
+}
+
 .sm-basic-actions {
   display: flex;
   flex-wrap: wrap;
@@ -464,28 +487,6 @@ body.sim-mode-active .sm-right-panel .sm-mini-exit {
   justify-content: flex-end;
   gap: 6px;
   margin-bottom: 6px;
-}
-
-/* Mobile Portrait Fallback (stacked, proportional height, unclipped scrollable controls) */
-body.sim-mode-active.sm-portrait-fallback .exp-section-wrapper .sm-stage {
-  display: flex !important;
-  flex-direction: column !important;
-  height: auto !important;
-  min-height: calc(100dvh - 50px);
-  overflow: visible !important;
-  gap: 10px !important;
-}
-
-body.sim-mode-active.sm-portrait-fallback .sm-left-sim {
-  height: auto !important;
-  max-height: 46dvh;
-  overflow-y: auto;
-}
-
-body.sim-mode-active.sm-portrait-fallback .sm-right-panel {
-  height: auto !important;
-  max-height: 52dvh;
-  min-height: 280px;
 }
 
 @media (max-width: 768px) {
@@ -2240,4 +2241,620 @@ body.sim-mode-active #exp-colour-sensor-section #edu-notes-colour-sensor .edu-no
 
 body.sim-mode-active #exp-colour-sensor-section #edu-notes-colour-sensor .edu-note-content {
   overflow-wrap: anywhere;
+}
+
+/* Physics Sandbox mobile Simulation Mode: split workspace, then supporting content. */
+.sandbox-speed-mobile-only {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
+  body:not(.sim-mode-active) #mode-toggle-bar {
+    display: flex;
+  }
+}
+
+body.sim-mode-active #exp-sandbox-section:not(.hidden) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-areas:
+    "mode"
+    "workspace"
+    "support"
+    "notes" !important;
+  align-content: start;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  padding: env(safe-area-inset-top, 4px) env(safe-area-inset-right, 6px) env(safe-area-inset-bottom, 6px) env(safe-area-inset-left, 6px) !important;
+  box-sizing: border-box;
+}
+
+body.sim-mode-active #exp-sandbox-section .sandbox-header-banner,
+body.sim-mode-active #exp-sandbox-section > .sm-rotate-hint {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-sandbox-section > #mode-toggle-bar {
+  display: flex !important;
+  grid-area: mode;
+  margin: 0 auto !important;
+  max-width: 100%;
+  padding: 4px 6px;
+  gap: 4px;
+}
+
+body.sim-mode-active #exp-sandbox-section > #mode-toggle-bar .mode-btn {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sandbox-dashboard.sm-stage,
+body.sim-mode-active.sm-portrait-fallback #exp-sandbox-section .sandbox-dashboard.sm-stage {
+  grid-area: workspace;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.15fr) minmax(145px, 0.9fr) !important;
+  grid-template-areas: "sandbox-visual sandbox-controls" !important;
+  align-items: start !important;
+  gap: 6px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+body.sim-mode-active #exp-sandbox-section .sandbox-viewport-col.sm-left-sim {
+  grid-area: sandbox-visual;
+  display: block;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+
+body.sim-mode-active #exp-sandbox-section .sandbox-viewport-top,
+body.sim-mode-active #exp-sandbox-section .sandbox-canvas-bar,
+body.sim-mode-active #exp-sandbox-section .sandbox-edu-card {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-sandbox-section .sandbox-viewport-card {
+  width: 100%;
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+body.sim-mode-active #exp-sandbox-section .sandbox-canvas-wrap {
+  width: 100%;
+  min-height: 0 !important;
+  height: auto;
+  overflow: hidden;
+}
+
+body.sim-mode-active #exp-sandbox-section #sandbox-canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 100%;
+  max-height: none !important;
+  object-fit: contain;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-right-panel {
+  grid-area: sandbox-controls;
+  width: 100%;
+  height: min(72dvh, 620px) !important;
+  max-height: min(72dvh, 620px) !important;
+  min-height: 0 !important;
+  align-self: start;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-panel-topbar {
+  gap: 2px !important;
+  padding: 4px !important;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-mini-guide {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-mini-quiz {
+  background: #eff6ff !important;
+  border-color: #bfdbfe !important;
+  color: #1d4ed8 !important;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-tab-btn {
+  padding-right: 5px !important;
+  padding-left: 5px !important;
+  font-size: 10px !important;
+}
+
+body.sim-mode-active #exp-sandbox-section #sm-basic-view-sandbox {
+  display: flex;
+  flex-direction: column;
+}
+
+body.sim-mode-active #exp-sandbox-section #sm-basic-actions-sandbox {
+  order: -1;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid var(--sm-border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+body.sim-mode-active #exp-sandbox-section #sm-basic-actions-sandbox > .sm-basic-section-title {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+body.sim-mode-active #exp-sandbox-section #sm-basic-actions-sandbox .shc-master-actions {
+  display: flex;
+  justify-content: space-around;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-sandbox-section #sm-basic-actions-sandbox .shc-master-actions > button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px !important;
+  width: auto;
+  padding: 3px !important;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section {
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--sm-border);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section-title {
+  margin: 0 0 6px;
+  color: var(--sm-text);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+body.sim-mode-active #exp-sandbox-section #sm-basic-body-sandbox .sm-basic-section:last-child {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.sim-mode-active #exp-sandbox-section #sm-basic-body-sandbox .sm-basic-section:last-child > .sm-basic-section-title,
+body.sim-mode-active #exp-sandbox-section #sm-basic-body-sandbox .shc-box-header,
+body.sim-mode-active #exp-sandbox-section #inspector-static-notice {
+  grid-column: 1 / -1;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section .shc-box {
+  min-width: 0;
+  padding: 7px;
+  border-color: var(--sm-border);
+  background: #f8fafc;
+  box-shadow: none;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section .shc-box-title {
+  font-size: 9px;
+  letter-spacing: 0.6px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section .shc-slider-line {
+  min-width: 0;
+  gap: 3px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section .shc-slider-label-col {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section .shc-slider-label-col label {
+  font-size: 8px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section .shc-num-val {
+  padding: 1px 3px;
+  font-size: 9px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section .shc-spawn-row {
+  gap: 4px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-basic-section .shc-spawn-row .shc-concave-btn {
+  min-width: 0;
+  padding: 0 2px;
+}
+
+body.sim-mode-active #exp-sandbox-section .shc-scene-objects-list {
+  max-height: 84px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-adv-group-content .shc-box {
+  min-width: 0;
+  padding: 8px;
+  border-color: var(--sm-border);
+  background: #f8fafc;
+  box-shadow: none;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-adv-group-content .shc-slider-line {
+  min-width: 0;
+}
+
+body.sim-mode-active #exp-sandbox-section [data-adv-cat="speed"] .shc-speed-cluster {
+  align-items: stretch;
+  justify-self: stretch;
+  width: 100%;
+}
+
+body.sim-mode-active #exp-sandbox-section [data-adv-cat="speed"] .shc-speed-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+body.sim-mode-active #exp-sandbox-section [data-adv-cat="speed"] .shc-btn-speed {
+  min-width: 0;
+  width: 100%;
+  padding: 0 2px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sandbox-speed-mobile-only {
+  display: inline-flex !important;
+}
+
+body.sim-mode-active #exp-sandbox-section [data-adv-cat="environment"] .sm-adv-group-content {
+  display: flex;
+  flex-direction: column;
+}
+
+body.sim-mode-active #exp-sandbox-section .shc-planet-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body.sim-mode-active #exp-sandbox-section .shc-force-fader-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.sim-mode-active #exp-sandbox-section .shc-force-fader-wrap > * {
+  width: 220px;
+  min-width: 220px;
+}
+
+body.sim-mode-active #exp-sandbox-section .shc-dpad-mini,
+body.sim-mode-active #exp-sandbox-section .shc-impulse-group {
+  flex-shrink: 0;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-support-content {
+  grid-area: support;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 980px;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-support-content > .shc-box {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border-color: var(--sm-border);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-support-content .shc-box-title {
+  color: var(--sm-text);
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  text-shadow: none;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-support-content .shc-vfd-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-support-content .shc-crt-screen-wrap {
+  width: 100%;
+  height: clamp(190px, 48vw, 320px);
+  min-width: 0;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-support-content #sandbox-graphs-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-support-content .shc-graph-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+body.sim-mode-active #exp-sandbox-section .sm-support-content .shc-graph-buttons .shc-concave-btn {
+  min-width: 0;
+  padding: 0 3px;
+}
+
+body.sim-mode-active #exp-sandbox-section #sandbox-workstation-container {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+body.sim-mode-active #exp-sandbox-section #sandbox-challenges-card {
+  padding: 12px;
+  border-radius: 10px;
+}
+
+body.sim-mode-active #exp-sandbox-section #sandbox-challenges-card .workstation-header,
+body.sim-mode-active #exp-sandbox-section #sandbox-challenges-card .workstation-title-group,
+body.sim-mode-active #exp-sandbox-section #sandbox-challenges-card .challenge-item,
+body.sim-mode-active #exp-sandbox-section #sandbox-challenges-card .challenge-info,
+body.sim-mode-active #exp-sandbox-section #sandbox-challenges-card .challenge-title-row {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-sandbox-section #sandbox-challenges-card .challenges-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+body.sim-mode-active #exp-sandbox-section > .edu-notes-section {
+  grid-area: notes;
+  width: 100%;
+  max-width: 980px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 12px;
+  border: 1px solid var(--sm-border);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--sm-text);
+}
+
+body.sim-mode-active #exp-sandbox-section > .edu-notes-section .edu-notes-title,
+body.sim-mode-active #exp-sandbox-section > .edu-notes-section .edu-note-title {
+  color: var(--sm-text);
+}
+
+body.sim-mode-active #exp-sandbox-section > .edu-notes-section .edu-note-content {
+  overflow-wrap: anywhere;
+}
+
+body.sim-mode-active #exp-sandbox-section,
+body.sim-mode-active #exp-sandbox-section * {
+  min-width: 0;
+}
+
+body.sim-mode-active #exp-sandbox-section .sandbox-dashboard.sm-stage ~ * {
+  display: block !important;
+}
+
+/* Requested experiment results stay in page flow below the simulation workspace. */
+body.sim-mode-active #exp-pof-attenuation-section,
+body.sim-mode-active #exp-plancks-constant-section,
+body.sim-mode-active #exp-laser-divergence-section,
+body.sim-mode-active #exp-ultrasonic-sensor-section,
+body.sim-mode-active #exp-rtd-sensor-section {
+  overflow-x: hidden !important;
+  overflow-y: visible !important;
+}
+
+body.sim-mode-active #exp-pof-attenuation-section .sm-support-content,
+body.sim-mode-active #exp-plancks-constant-section .sm-support-content,
+body.sim-mode-active #exp-laser-divergence-section .sm-support-content,
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-support-content,
+body.sim-mode-active #exp-rtd-sensor-section .sm-support-content {
+  display: flex !important;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  margin: 12px auto 0;
+  box-sizing: border-box;
+}
+
+body.sim-mode-active #exp-pof-attenuation-section .fa-lab-shell,
+body.sim-mode-active #exp-plancks-constant-section .pc-lab-shell,
+body.sim-mode-active #exp-ultrasonic-sensor-section .udm-shell,
+body.sim-mode-active #exp-rtd-sensor-section .rtd-lab-shell {
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+body.sim-mode-active #exp-laser-divergence-section .ld-dashboard {
+  max-width: none !important;
+  margin: 0 !important;
+  gap: 0 !important;
+}
+
+body.sim-mode-active #exp-pof-attenuation-section .sm-left-sim,
+body.sim-mode-active #exp-plancks-constant-section .sm-left-sim,
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim,
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-left-sim,
+body.sim-mode-active #exp-rtd-sensor-section .sm-left-sim {
+  overflow: hidden !important;
+  padding: 6px !important;
+}
+
+body.sim-mode-active #exp-pof-attenuation-section .sm-left-sim > .fa-panel:first-child,
+body.sim-mode-active #exp-plancks-constant-section .sm-left-sim,
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim,
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-left-sim,
+body.sim-mode-active #exp-rtd-sensor-section .sm-left-sim {
+  min-height: 0 !important;
+}
+
+body.sim-mode-active #exp-pof-attenuation-section .sm-left-sim .fa-panel-heading,
+body.sim-mode-active #exp-pof-attenuation-section .sm-left-sim .fa-action-strip,
+body.sim-mode-active #exp-pof-attenuation-section .sm-left-sim .fa-meter-strip {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-pof-attenuation-section .sm-left-sim > .fa-panel:first-child {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 4px !important;
+}
+
+body.sim-mode-active #exp-pof-attenuation-section .sm-left-sim .fa-canvas-box,
+body.sim-mode-active #exp-plancks-constant-section .sm-left-sim .pc-canvas-box,
+body.sim-mode-active #exp-rtd-sensor-section .sm-left-sim .rtd-apparatus-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+body.sim-mode-active #exp-pof-attenuation-section .sm-left-sim .fa-canvas-box canvas,
+body.sim-mode-active #exp-plancks-constant-section .sm-left-sim #pc-bench-canvas,
+body.sim-mode-active #exp-rtd-sensor-section .sm-left-sim #rtd-apparatus-canvas {
+  display: block;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: calc(100dvh - 100px) !important;
+  object-fit: contain;
+}
+
+body.sim-mode-active #exp-plancks-constant-section .sm-left-sim .pc-panel-heading,
+body.sim-mode-active #exp-plancks-constant-section .sm-left-sim .pc-circuit-readout-bar,
+body.sim-mode-active #exp-plancks-constant-section .sm-right-panel .pc-led-choice-presets {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim .ld-card-header,
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim .ld-panel-header,
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim .ld-live-results-section {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim .ld-apparatus-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding: 5px !important;
+}
+
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim .ld-views-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 5px !important;
+  margin: 0 !important;
+}
+
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim .ld-view-panel {
+  min-width: 0;
+  min-height: 0;
+  justify-content: center;
+  padding: 3px !important;
+  gap: 0 !important;
+}
+
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim .ld-canvas-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body.sim-mode-active #exp-laser-divergence-section .sm-left-sim .ld-canvas {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: calc(100dvh - 100px) !important;
+  object-fit: contain;
+}
+
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-left-sim .udm-panel-head,
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-left-sim .udm-canvas-tag,
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-left-sim > .udm-action-bar,
+body.sim-mode-active #exp-rtd-sensor-section .sm-left-sim .rtd-panel-heading,
+body.sim-mode-active #exp-rtd-sensor-section .sm-left-sim .rtd-actions,
+body.sim-mode-active #exp-rtd-sensor-section .sm-left-sim .rtd-live-readings {
+  display: none !important;
+}
+
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-left-sim .udm-canvases-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 5px !important;
+}
+
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-left-sim .udm-canvas-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 3px !important;
+  overflow: hidden;
+}
+
+body.sim-mode-active #exp-ultrasonic-sensor-section .sm-left-sim canvas {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: calc(100dvh - 100px) !important;
+  object-fit: contain;
+}
+
+body.sim-mode-active #exp-rtd-sensor-section .sm-left-sim .rtd-panel {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+  padding: 5px !important;
 }

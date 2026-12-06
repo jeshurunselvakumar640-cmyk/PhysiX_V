@@ -57,12 +57,17 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
 
   let animFrameId = null;
   let lastTimestamp = 0;
+  let lastGraphSampleTimestamp = 0;
   let graphs = null;
+  let canvasResizeObserver = null;
+  let lifecycleActive = true;
+  let objectSelectorSignature = null;
 
   // DOM Elements cache
   let canvas = null;
   let ctx = null;
   let graphsCanvas = null;
+  let canvasDpr = 1;
 
   // RoundRect Polyfill for cross-browser compatibility
   function roundRectPolyfill(ctx, x, y, width, height, radius) {
@@ -171,6 +176,12 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
 
     // Resize handling
     window.addEventListener("resize", handleResize, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    const canvasWrap = canvas.closest(".sandbox-canvas-wrap");
+    if (canvasWrap && typeof ResizeObserver !== "undefined") {
+      canvasResizeObserver = new ResizeObserver(handleResize);
+      canvasResizeObserver.observe(canvasWrap);
+    }
     handleResize();
 
     // Load Default Scenario (1 Ball, 1 Box, 1 Platform)
@@ -184,17 +195,24 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
   function handleResize() {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const cssW = Math.max(1, rect.width);
+    if (rect.width <= 0) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvasDpr = dpr;
+    const cssW = rect.width;
     const preferredCssH = Math.max(380, Math.min(620, window.innerHeight * 0.58));
     const cssH = preferredCssH * Math.min(1, cssW / 320);
 
-    canvas.width = Math.round(cssW * dpr);
-    canvas.height = Math.round(cssH * dpr);
+    const pixelWidth = Math.round(cssW * dpr);
+    const pixelHeight = Math.round(cssH * dpr);
+    const dimensionsChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight;
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 
     if (ctx) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
+
+    if (!dimensionsChanged) return;
 
     // Update scale (pixels per meter)
     const logicalWidth = canvas.width / dpr;
@@ -213,15 +231,14 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
    */
   function worldToCanvas(wx, wy) {
     const cx = wx * state.scale;
-    const cy = (canvas.height / (window.devicePixelRatio || 1)) - (wy * state.scale);
+    const cy = (canvas.height / canvasDpr) - (wy * state.scale);
     return { cx, cy };
   }
 
   function canvasToWorld(cx, cy) {
-    const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
-    const logicalWidth = canvas.width / dpr;
-    const logicalHeight = canvas.height / dpr;
+    const logicalWidth = canvas.width / canvasDpr;
+    const logicalHeight = canvas.height / canvasDpr;
     const canvasX = rect.width ? cx * logicalWidth / rect.width : cx;
     const canvasY = rect.height ? cy * logicalHeight / rect.height : cy;
     const wx = canvasX / state.scale;
@@ -451,10 +468,11 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
    * Main Physics & Animation Frame Loop
    */
   function startLoop() {
-    if (animFrameId) cancelAnimationFrame(animFrameId);
+    if (animFrameId !== null || !state.isRunning || !lifecycleActive || document.hidden) return;
 
     function loop(timestamp) {
-      if (!state.isRunning) return;
+      animFrameId = null;
+      if (!state.isRunning || !lifecycleActive || document.hidden) return;
 
       const deltaMs = Math.min(50, timestamp - (lastTimestamp || timestamp));
       lastTimestamp = timestamp;
@@ -472,9 +490,12 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       checkSandboxChallenges(dt);
 
       // Record sample in real-time telemetry graph
-      if (graphs && state.selectedObjectId) {
+      if (graphs && state.selectedObjectId && timestamp - lastGraphSampleTimestamp >= 66) {
         const selObj = world.getObject(state.selectedObjectId);
-        if (selObj) graphs.addSample(world.time, selObj);
+        if (selObj) {
+          graphs.addSample(world.time, selObj);
+          lastGraphSampleTimestamp = timestamp;
+        }
       }
 
       // Render
@@ -488,9 +509,31 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
   }
 
   function stopLoop() {
-    if (animFrameId) {
+    if (animFrameId !== null) {
       cancelAnimationFrame(animFrameId);
       animFrameId = null;
+    }
+  }
+
+  function handleVisibilityChange() {
+    if (document.hidden) {
+      stopLoop();
+    } else if (lifecycleActive && state.isRunning) {
+      lastTimestamp = performance.now();
+      startLoop();
+    }
+  }
+
+  function pause() {
+    lifecycleActive = false;
+    stopLoop();
+  }
+
+  function resume() {
+    lifecycleActive = true;
+    if (state.isRunning && !document.hidden) {
+      lastTimestamp = performance.now();
+      startLoop();
     }
   }
 
@@ -1038,6 +1081,8 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
 
   function selectObject(id) {
     state.selectedObjectId = id;
+    objectSelectorSignature = null;
+    lastGraphSampleTimestamp = 0;
     if (graphs) graphs.setSelectedObject(id);
     updateUI();
     renderCanvas();
@@ -1048,12 +1093,13 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
    */
   function renderCanvas() {
     if (!ctx || !canvas) return;
-    const w = canvas.width / (window.devicePixelRatio || 1);
-    const h = canvas.height / (window.devicePixelRatio || 1);
+    const w = canvas.width / canvasDpr;
+    const h = canvas.height / canvasDpr;
 
     ctx.clearRect(0, 0, w, h);
 
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const showCanvasLabels = !document.body.classList.contains("sim-mode-active");
 
     // ========================================
     // 1. SIMPLE BACKGROUND
@@ -1108,11 +1154,12 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     // ========================================
     // 3. Render Active Simulation Banner Overlays
     // ========================================
-    renderCanvasHUD(w, h);
+    if (showCanvasLabels) renderCanvasHUD(w, h);
   }
 
   function renderObject(obj) {
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const showCanvasLabels = !document.body.classList.contains("sim-mode-active");
     const { cx, cy } = worldToCanvas(obj.x, obj.y);
     const isSelected = (obj.id === state.selectedObjectId);
 
@@ -1209,15 +1256,16 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
         drawSelectionReticle(cx, cy, rPx + 8, rPx + 8);
       }
 
-      // Mass label
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "rgba(0,0,0,0.8)";
-      ctx.lineWidth = 3;
-      ctx.font = "bold 11px 'Space Grotesk', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.strokeText(`${obj.mass.toFixed(1)}kg`, cx, cy);
-      ctx.fillText(`${obj.mass.toFixed(1)}kg`, cx, cy);
+      if (showCanvasLabels) {
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "rgba(0,0,0,0.8)";
+        ctx.lineWidth = 3;
+        ctx.font = "bold 11px 'Space Grotesk', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.strokeText(`${obj.mass.toFixed(1)}kg`, cx, cy);
+        ctx.fillText(`${obj.mass.toFixed(1)}kg`, cx, cy);
+      }
 
     } else if (obj.type === "box") {
       const wPx = obj.width * state.scale;
@@ -1312,15 +1360,16 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
         drawSelectionReticle(cx, cy, wPx / 2 + 8, hPx / 2 + 8);
       }
 
-      // Mass Label
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "rgba(0,0,0,0.8)";
-      ctx.lineWidth = 3;
-      ctx.font = "bold 11px 'Space Grotesk', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.strokeText(`${obj.mass.toFixed(1)}kg`, cx, cy);
-      ctx.fillText(`${obj.mass.toFixed(1)}kg`, cx, cy);
+      if (showCanvasLabels) {
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "rgba(0,0,0,0.8)";
+        ctx.lineWidth = 3;
+        ctx.font = "bold 11px 'Space Grotesk', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.strokeText(`${obj.mass.toFixed(1)}kg`, cx, cy);
+        ctx.fillText(`${obj.mass.toFixed(1)}kg`, cx, cy);
+      }
 
     } else if (obj.type === "platform") {
       const wPx = obj.width * state.scale;
@@ -1380,10 +1429,12 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       ctx.stroke();
 
       // Static Table Tag
-      ctx.fillStyle = isLight ? "rgba(74, 60, 38, 0.8)" : "rgba(180, 155, 120, 0.6)";
-      ctx.font = "9px 'JetBrains Mono', monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("TABLE [STATIC]", cx, cy + 3);
+      if (showCanvasLabels) {
+        ctx.fillStyle = isLight ? "rgba(74, 60, 38, 0.8)" : "rgba(180, 155, 120, 0.6)";
+        ctx.font = "9px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("TABLE [STATIC]", cx, cy + 3);
+      }
 
       if (isSelected) {
         drawSelectionReticle(cx, cy, wPx / 2 + 6, hPx / 2 + 6);
@@ -1397,7 +1448,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       const vEndX = cx + (obj.vx / speed) * scaleV;
       const vEndY = cy - (obj.vy / speed) * scaleV;
 
-      drawArrow(cx, cy, vEndX, vEndY, "#00f0ff", 2, `${speed.toFixed(1)} m/s`);
+      drawArrow(cx, cy, vEndX, vEndY, "#00f0ff", 2, showCanvasLabels ? `${speed.toFixed(1)} m/s` : "");
     }
 
     // 6. Draw Applied Force Vector (Amber/Red Arrow)
@@ -1407,7 +1458,7 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       const fEndX = cx + (obj.fx / Fmag) * scaleF;
       const fEndY = cy - (obj.fy / Fmag) * scaleF;
 
-      drawArrow(cx, cy, fEndX, fEndY, "#ff3b69", 3, `F = ${Fmag.toFixed(0)}N`);
+      drawArrow(cx, cy, fEndX, fEndY, "#ff3b69", 3, showCanvasLabels ? `F = ${Fmag.toFixed(0)}N` : "");
     }
 
     ctx.restore();
@@ -1534,6 +1585,23 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
   /**
    * Update HTML UI Panels (Selected Object Inspector, Telemetry, Educational Feedback)
    */
+  function setTextIfChanged(element, value) {
+    const text = String(value);
+    if (element && element.textContent !== text) element.textContent = text;
+  }
+
+  function setMarkupIfChanged(element, value) {
+    if (element && element.dataset.sandboxMarkup !== value) {
+      element.dataset.sandboxMarkup = value;
+      element.innerHTML = value;
+    }
+  }
+
+  function setInputValueIfChanged(element, value) {
+    const nextValue = String(value);
+    if (element && element.value !== nextValue) element.value = nextValue;
+  }
+
   function updateUI() {
     updateObjectSelectorList();
     updatePropertyInspector();
@@ -1544,6 +1612,10 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
   function updateObjectSelectorList() {
     const listContainer = document.getElementById("sandbox-objects-pills");
     if (!listContainer) return;
+
+    const signature = `${state.selectedObjectId || ""}|${world.objects.map((obj) => `${obj.id}:${obj.name}:${obj.color}`).join("|")}`;
+    if (signature === objectSelectorSignature) return;
+    objectSelectorSignature = signature;
 
     listContainer.innerHTML = "";
     world.objects.forEach(obj => {
@@ -1577,45 +1649,55 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     const inputVy = document.getElementById("prop-vy");
     const inputColor = document.getElementById("prop-color");
     const valColor = document.getElementById("val-prop-color");
+    const dynamicControlRows = [
+      "sandbox-mass-control",
+      "sandbox-friction-control",
+      "sandbox-restitution-control",
+      "sandbox-size-control",
+      "sandbox-initial-velocity-controls",
+      "sandbox-color-control"
+    ].map((id) => document.getElementById(id)).filter(Boolean);
 
     const obj = world.getObject(state.selectedObjectId);
 
     if (!obj) {
-      if (titleEl) titleEl.textContent = "No Object Selected";
-      if (badgeEl) badgeEl.textContent = "NONE";
+      setTextIfChanged(titleEl, "No Object Selected");
+      setTextIfChanged(badgeEl, "NONE");
       if (cardDynamicProps) cardDynamicProps.classList.add("hidden");
       if (cardStaticNotice) cardStaticNotice.classList.add("hidden");
+      dynamicControlRows.forEach((row) => row.classList.add("hidden"));
       return;
     }
 
-    if (titleEl) titleEl.textContent = obj.name;
+    setTextIfChanged(titleEl, obj.name);
     if (badgeEl) {
-      badgeEl.textContent = obj.isStatic ? "STATIC ANCHOR" : `DYNAMIC ${obj.type.toUpperCase()}`;
+      setTextIfChanged(badgeEl, obj.isStatic ? "STATIC ANCHOR" : `DYNAMIC ${obj.type.toUpperCase()}`);
       badgeEl.style.color = obj.isStatic ? "#94a3b8" : "#00f0ff";
     }
 
     if (obj.isStatic) {
       if (cardDynamicProps) cardDynamicProps.classList.add("hidden");
       if (cardStaticNotice) cardStaticNotice.classList.remove("hidden");
+      dynamicControlRows.forEach((row) => row.classList.add("hidden"));
     } else {
       if (cardDynamicProps) cardDynamicProps.classList.remove("hidden");
       if (cardStaticNotice) cardStaticNotice.classList.add("hidden");
+      dynamicControlRows.forEach((row) => row.classList.remove("hidden"));
 
-      if (inputMass) inputMass.value = obj.mass;
-      if (valMass) valMass.textContent = `${obj.mass.toFixed(1)} kg`;
-      if (inputFriction) inputFriction.value = obj.friction;
-      if (valFriction) valFriction.textContent = obj.friction.toFixed(2);
-      if (inputRestitution) inputRestitution.value = obj.restitution;
-      if (valRestitution) valRestitution.textContent = obj.restitution.toFixed(2);
+      setInputValueIfChanged(inputMass, obj.mass);
+      setTextIfChanged(valMass, `${obj.mass.toFixed(1)} kg`);
+      setInputValueIfChanged(inputFriction, obj.friction);
+      setTextIfChanged(valFriction, obj.friction.toFixed(2));
+      setInputValueIfChanged(inputRestitution, obj.restitution);
+      setTextIfChanged(valRestitution, obj.restitution.toFixed(2));
 
       const sizeVal = obj.type === "ball" ? (obj.radius * 2) : obj.width;
-      if (inputSize) inputSize.value = sizeVal;
-      if (valSize) valSize.textContent = `${sizeVal.toFixed(1)} m`;
-
-      if (inputVx && document.activeElement !== inputVx) inputVx.value = obj.vx.toFixed(2);
-      if (inputVy && document.activeElement !== inputVy) inputVy.value = obj.vy.toFixed(2);
-      if (inputColor) inputColor.value = obj.color || "#00f0ff";
-      if (valColor) valColor.textContent = obj.color || "#00f0ff";
+      setInputValueIfChanged(inputSize, sizeVal);
+      setTextIfChanged(valSize, `${sizeVal.toFixed(1)} m`);
+      if (document.activeElement !== inputVx) setInputValueIfChanged(inputVx, obj.vx.toFixed(2));
+      if (document.activeElement !== inputVy) setInputValueIfChanged(inputVy, obj.vy.toFixed(2));
+      setInputValueIfChanged(inputColor, obj.color || "#00f0ff");
+      setTextIfChanged(valColor, obj.color || "#00f0ff");
     }
   }
 
@@ -1631,23 +1713,23 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     const obj = world.getObject(state.selectedObjectId);
 
     if (!obj) {
-      if (telMass) telMass.textContent = "-- kg";
-      if (telPos) telPos.textContent = "(--, --) m";
-      if (telVel) telVel.textContent = "(--, --) m/s";
-      if (telSpeed) telSpeed.textContent = "-- m/s";
-      if (telAcc) telAcc.textContent = "(--, --) m/s²";
-      if (telForce) telForce.textContent = "-- N";
-      if (telEnergy) telEnergy.textContent = "-- J";
+      setTextIfChanged(telMass, "-- kg");
+      setTextIfChanged(telPos, "(--, --) m");
+      setTextIfChanged(telVel, "(--, --) m/s");
+      setTextIfChanged(telSpeed, "-- m/s");
+      setTextIfChanged(telAcc, "(--, --) m/s²");
+      setTextIfChanged(telForce, "-- N");
+      setTextIfChanged(telEnergy, "-- J");
       return;
     }
 
-    if (telMass) telMass.textContent = obj.isStatic ? "∞ kg" : `${obj.mass.toFixed(2)} kg`;
-    if (telPos) telPos.textContent = `(${obj.x.toFixed(2)}, ${obj.y.toFixed(2)}) m`;
-    if (telVel) telVel.textContent = `(${obj.vx.toFixed(2)}, ${obj.vy.toFixed(2)}) m/s`;
-    if (telSpeed) telSpeed.textContent = `${obj.getSpeed().toFixed(2)} m/s`;
-    if (telAcc) telAcc.textContent = `(${obj.ax.toFixed(2)}, ${obj.ay.toFixed(2)}) m/s²`;
-    if (telForce) telForce.textContent = `${obj.getNetForceMagnitude().toFixed(1)} N`;
-    if (telEnergy) telEnergy.textContent = `${obj.getKineticEnergy().toFixed(1)} J`;
+    setTextIfChanged(telMass, obj.isStatic ? "∞ kg" : `${obj.mass.toFixed(2)} kg`);
+    setTextIfChanged(telPos, `(${obj.x.toFixed(2)}, ${obj.y.toFixed(2)}) m`);
+    setTextIfChanged(telVel, `(${obj.vx.toFixed(2)}, ${obj.vy.toFixed(2)}) m/s`);
+    setTextIfChanged(telSpeed, `${obj.getSpeed().toFixed(2)} m/s`);
+    setTextIfChanged(telAcc, `(${obj.ax.toFixed(2)}, ${obj.ay.toFixed(2)}) m/s²`);
+    setTextIfChanged(telForce, `${obj.getNetForceMagnitude().toFixed(1)} N`);
+    setTextIfChanged(telEnergy, `${obj.getKineticEnergy().toFixed(1)} J`);
   }
 
   function updateEducationalFeedback() {
@@ -1657,8 +1739,8 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     const obj = world.getObject(state.selectedObjectId);
 
     if (!obj || obj.isStatic) {
-      if (fmaEq) fmaEq.innerHTML = `<span>F<sub>net</sub> = m · a</span> &nbsp;⟺&nbsp; <span>a = F<sub>net</sub> / m</span>`;
-      if (explText) explText.textContent = "Select a dynamic body to observe Newton's Second Law in real-time.";
+      setMarkupIfChanged(fmaEq, `<span>F<sub>net</sub> = m · a</span> &nbsp;⟺&nbsp; <span>a = F<sub>net</sub> / m</span>`);
+      setTextIfChanged(explText, "Select a dynamic body to observe Newton's Second Law in real-time.");
       return;
     }
 
@@ -1667,23 +1749,25 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
     const acc = Math.hypot(obj.ax, obj.ay);
 
     if (fmaEq) {
-      fmaEq.innerHTML = `
+      setMarkupIfChanged(fmaEq, `
         <span style="color:#ff3b69;">F<sub>net</sub> (${netF.toFixed(1)} N)</span> = 
         <span style="color:#00f0ff;">m (${mass.toFixed(1)} kg)</span> × 
         <span style="color:#10e7a8;">a (${acc.toFixed(2)} m/s²)</span>
-      `;
+      `);
     }
 
     if (explText) {
+      let explanation;
       if (state.continuousForceDir) {
-        explText.innerHTML = `<strong>Active Force:</strong> An external thrust of ${state.appliedForceMagnitude} N causes an instantaneous acceleration of <strong>${(state.appliedForceMagnitude / mass).toFixed(2)} m/s²</strong>. Doubling mass would halve this acceleration.`;
+        explanation = `<strong>Active Force:</strong> An external thrust of ${state.appliedForceMagnitude} N causes an instantaneous acceleration of <strong>${(state.appliedForceMagnitude / mass).toFixed(2)} m/s²</strong>. Doubling mass would halve this acceleration.`;
       } else if (world.gravityEnabled && Math.abs(obj.vy) > 0.1 && obj.y > 0.8) {
-        explText.innerHTML = `<strong>Gravitational Kinematics:</strong> Under gravity <em>g = ${world.gravity.toFixed(2)} m/s²</em>, all bodies experience identical downward acceleration regardless of mass!`;
+        explanation = `<strong>Gravitational Kinematics:</strong> Under gravity <em>g = ${world.gravity.toFixed(2)} m/s²</em>, all bodies experience identical downward acceleration regardless of mass!`;
       } else if (Math.abs(obj.vx) > 0.1) {
-        explText.innerHTML = `<strong>Friction & Drag:</strong> Kinetic friction opposes the object's velocity, exerting a counter-force that bleeds kinetic energy into thermal dissipation.`;
+        explanation = `<strong>Friction & Drag:</strong> Kinetic friction opposes the object's velocity, exerting a counter-force that bleeds kinetic energy into thermal dissipation.`;
       } else {
-        explText.innerHTML = `<strong>Newton's First Law:</strong> Object is in equilibrium (Net force is balanced by contact normal force). It remains at rest unless acted upon by an unbalanced force.`;
+        explanation = `<strong>Newton's First Law:</strong> Object is in equilibrium (Net force is balanced by contact normal force). It remains at rest unless acted upon by an unbalanced force.`;
       }
+      setMarkupIfChanged(explText, explanation);
     }
   }
 
@@ -1895,8 +1979,8 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       const tagMain = document.getElementById("sb-ch-tag-1");
       const speed = (selObj && !selObj.isStatic) ? selObj.getSpeed().toFixed(1) : "0.0";
       const txt = selObj && !selObj.isStatic && selObj.getSpeed() > 1.0 ? `Current: ${speed} / 12.0 m/s` : "Target: |v| ≥ 12.0 m/s";
-      if (tagDeck) tagDeck.textContent = txt;
-      if (tagMain) tagMain.textContent = txt;
+      setTextIfChanged(tagDeck, txt);
+      setTextIfChanged(tagMain, txt);
     }
 
     // Challenge 2 tag
@@ -1905,8 +1989,8 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       const tagMain = document.getElementById("sb-ch-tag-2");
       const ke = (selObj && !selObj.isStatic) ? selObj.getKineticEnergy().toFixed(1) : "0.0";
       const txt = selObj && !selObj.isStatic && selObj.getKineticEnergy() > 1.0 ? `Current: ${ke} / 100.0 J` : "Target: KE ≥ 100.0 J";
-      if (tagDeck) tagDeck.textContent = txt;
-      if (tagMain) tagMain.textContent = txt;
+      setTextIfChanged(tagDeck, txt);
+      setTextIfChanged(tagMain, txt);
     }
 
     // Challenge 3 tag
@@ -1915,8 +1999,8 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
       const tagMain = document.getElementById("sb-ch-tag-3");
       const sec = (ch.zerog.timerSec || 0).toFixed(1);
       const txt = `${sec}s / 3.0s`;
-      if (tagDeck) tagDeck.textContent = txt;
-      if (tagMain) tagMain.textContent = txt;
+      setTextIfChanged(tagDeck, txt);
+      setTextIfChanged(tagMain, txt);
     }
   }
 
@@ -2052,10 +2136,15 @@ export function createPhysicsSandboxExperiment(callbacks = {}) {
   function destroy() {
     stopLoop();
     window.removeEventListener("resize", handleResize);
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+    canvasResizeObserver?.disconnect();
+    graphs?.destroy();
   }
 
   return {
     init,
+    pause,
+    resume,
     renderAll: () => {
       handleResize();
       renderCanvas();

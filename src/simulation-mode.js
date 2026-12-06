@@ -84,19 +84,33 @@ class SimulationModeManager {
     this.onExitSimulation = null;
     this.onShowToast = () => {};
     this._boundGlobalListeners = false;
+    this.landscapeLockRequest = null;
   }
 
   init({ onStartGuided, onExitSimulation, showToast } = {}) {
     if (onStartGuided) this.onStartGuided = onStartGuided;
     if (onExitSimulation) this.onExitSimulation = onExitSimulation;
     if (showToast) this.onShowToast = showToast;
+    if (detectMobileDevice()) this._ensureLandscapeRestrictionScreen();
     if (!this._boundGlobalListeners) {
       this._boundGlobalListeners = true;
       document.addEventListener("visibilitychange", () => this._handleVisibilityChange());
       document.addEventListener("fullscreenchange", () => this._handleFullscreenChange());
       window.addEventListener("resize", () => this._handleViewportResize());
-      window.addEventListener("orientationchange", () => this._handleViewportResize());
+      window.addEventListener("orientationchange", () => this._handleOrientationChange());
+      window.screen?.orientation?.addEventListener?.("change", () => this._handleOrientationChange());
     }
+  }
+
+  _ensureLandscapeRestrictionScreen() {
+    if (document.getElementById("sm-landscape-restriction")) return;
+    const restriction = document.createElement("div");
+    restriction.id = "sm-landscape-restriction";
+    restriction.className = "sm-landscape-restriction";
+    restriction.setAttribute("role", "alert");
+    restriction.setAttribute("aria-live", "assertive");
+    restriction.innerHTML = "<p>Simulation Mode requires landscape orientation. Rotate your device to continue.</p>";
+    document.body.appendChild(restriction);
   }
 
   registerConfig(expId, config) {
@@ -107,6 +121,15 @@ class SimulationModeManager {
     if (!expId) return;
     const prev = this.lifecycles.get(expId) || {};
     this.lifecycles.set(expId, { ...prev, ...hooks });
+  }
+
+  pauseActiveExperiment() {
+    if (!this.activeExpId) return;
+    try {
+      this.lifecycles.get(this.activeExpId)?.pause?.();
+    } catch (error) {
+      console.error(`Failed to pause active experiment "${this.activeExpId}".`, error);
+    }
   }
 
   activateExperiment(expId, sectionEl) {
@@ -159,7 +182,7 @@ class SimulationModeManager {
   teardownMobileShellOnDesktop(expId, sectionEl) {
     this.isSimModeActive = false;
     this.isAdvancedOpen = false;
-    document.body.classList.remove("sim-mode-active", "sm-needs-landscape", "sm-portrait-fallback");
+    document.body.classList.remove("sim-mode-active", "sm-needs-landscape", "sm-portrait-fallback", "sm-portrait-blocked");
     if (this.statusTimer) {
       clearInterval(this.statusTimer);
       this.statusTimer = null;
@@ -176,6 +199,7 @@ class SimulationModeManager {
     const cfg = this.configs.get(expId);
     if (cfg?.stageRootSelector) sectionEl?.querySelector(cfg.stageRootSelector)?.classList.remove("sm-stage");
     if (cfg?.leftCardSelector) sectionEl?.querySelector(cfg.leftCardSelector)?.classList.remove("sm-left-sim");
+    this.mountedShells.get(expId)?.supportEl?.remove();
     this.mountedShells.delete(expId);
   }
 
@@ -183,17 +207,6 @@ class SimulationModeManager {
     // Clean any legacy oversized header/drawer artifacts
     sectionEl.querySelectorAll(":scope > .sm-header-bar, :scope > .sm-rotate-hint, .sm-floating-corner").forEach((el) => el.remove());
     document.getElementById("physix-advanced-drawer")?.remove();
-
-    const hint = document.createElement("div");
-    hint.className = "sm-rotate-hint";
-    hint.innerHTML = `
-      <span>Rotate phone to landscape for widest bench &amp; controls split.</span>
-      <button type="button" class="sm-mini-btn" data-sm-dismiss-hint>OK</button>
-    `;
-    hint.querySelector("[data-sm-dismiss-hint]")?.addEventListener("click", () => {
-      document.body.classList.remove("sm-needs-landscape");
-    });
-    sectionEl.prepend(hint);
 
     const hasSplitConfig =
       Boolean(cfg.stageRootSelector && cfg.leftCardSelector && cfg.rightCardSelector) &&
@@ -221,6 +234,7 @@ class SimulationModeManager {
           </div>
           <div class="sm-panel-icon-actions">
             <button type="button" class="sm-mini-btn sm-mini-guide" id="sm-btn-guided-${expId}" data-sm-action="guided" title="Start Guided Experiment">Guide</button>
+            <button type="button" class="sm-mini-btn sm-mini-quiz" id="sm-btn-quiz-${expId}" data-sm-action="quiz" aria-label="Open experiment quiz" title="Open experiment quiz">?</button>
             <button type="button" class="sm-mini-btn" id="sm-btn-fs-${expId}" data-sm-action="fullscreen" aria-label="Toggle Fullscreen" title="Fullscreen">&#x26F6;</button>
             <button type="button" class="sm-mini-btn sm-mini-exit" id="sm-btn-exit-${expId}" data-sm-action="exit-sim" aria-label="Exit Simulation" title="Exit Simulation">&#10005;</button>
           </div>
@@ -247,11 +261,22 @@ class SimulationModeManager {
       const basicBody = rightPanel.querySelector(`#sm-basic-body-${expId}`);
       const basicActions = rightPanel.querySelector(`#sm-basic-actions-${expId}`);
       const advBody = rightPanel.querySelector(`#sm-adv-body-${expId}`);
+      if (cfg.basicControlLayout === "two-column") {
+        basicBody?.classList.add("sm-basic-columns");
+      }
 
       // Resolve ALL Basic + Advanced selectors upfront BEFORE moving any node (:nth-of-type accuracy!)
       const basicNodes = (cfg.basicControlSelectors || [])
         .map((sel) => sectionEl.querySelector(sel))
         .filter(Boolean);
+      const basicGroups = (cfg.basicSections || [])
+        .map((group) => ({
+          ...group,
+          nodes: (group.selectors || [])
+            .map((sel) => sectionEl.querySelector(sel))
+            .filter(Boolean)
+        }))
+        .filter((group) => group.nodes.length > 0);
       const actionNodes = (cfg.basicActionSelectors || [])
         .map((sel) => sectionEl.querySelector(sel))
         .filter(Boolean);
@@ -267,7 +292,7 @@ class SimulationModeManager {
 
       const originalPositions = new Map();
       const moveIntoMobileShell = (node, target) => {
-        if ((expId === "optical" || expId === "colour-sensor" || expId === "newtons-rings" || expId === "wedge-film") && !originalPositions.has(node)) {
+        if (!originalPositions.has(node) && node.parentNode) {
           const placeholder = document.createComment("mobile simulation position");
           node.parentNode?.insertBefore(placeholder, node);
           originalPositions.set(node, placeholder);
@@ -281,6 +306,27 @@ class SimulationModeManager {
         movedSet.add(el);
         moveIntoMobileShell(el, basicBody);
       });
+      basicGroups.forEach((group) => {
+        const section = document.createElement("section");
+        section.className = "sm-basic-section";
+        const heading = document.createElement("h3");
+        heading.className = "sm-basic-section-title";
+        heading.textContent = group.title;
+        section.appendChild(heading);
+        group.nodes.forEach((el) => {
+          if (!movedSet.has(el)) {
+            movedSet.add(el);
+            moveIntoMobileShell(el, section);
+          }
+        });
+        if (section.children.length > 1) basicBody.appendChild(section);
+      });
+      if (cfg.basicActionTitle && actionNodes.length > 0) {
+        const heading = document.createElement("h3");
+        heading.className = "sm-basic-section-title";
+        heading.textContent = cfg.basicActionTitle;
+        basicActions.appendChild(heading);
+      }
       actionNodes.forEach((el) => {
         movedSet.add(el);
         moveIntoMobileShell(el, basicActions);
@@ -320,7 +366,7 @@ class SimulationModeManager {
       });
 
       // Also capture any extra non-heading interactive control block still in rightEl so ZERO controls are orphaned/hidden
-      const remainingControls = Array.from(rightEl.children).filter((child) => {
+      const remainingControls = cfg.skipRemainingControls ? [] : Array.from(rightEl.children).filter((child) => {
         if (movedSet.has(child)) return false;
         const tag = child.tagName?.toLowerCase();
         if (["h1", "h2", "h3", "header"].includes(tag)) return false;
@@ -348,9 +394,25 @@ class SimulationModeManager {
         .filter(Boolean);
       leftContentNodes.forEach((el) => moveIntoMobileShell(el, leftEl));
 
+      const supportingNodes = (cfg.supportingContentSelectors || [])
+        .map((sel) => sectionEl.querySelector(sel))
+        .filter(Boolean);
+      let supportEl = null;
+      if (supportingNodes.length > 0) {
+        supportEl = document.createElement("div");
+        supportEl.className = "sm-support-content";
+        supportEl.id = `sm-support-content-${expId}`;
+        stageRoot.parentNode?.insertBefore(supportEl, stageRoot.nextSibling);
+        supportingNodes.forEach((el) => moveIntoMobileShell(el, supportEl));
+      }
+
       rightEl.classList.add("hidden");
       rightEl.setAttribute("data-sm-original-controls", "true");
-      rightEl.parentNode?.insertBefore(rightPanel, rightEl);
+      if (leftEl.contains(rightEl)) {
+        stageRoot.insertBefore(rightPanel, leftEl.nextSibling);
+      } else {
+        rightEl.parentNode?.insertBefore(rightPanel, rightEl);
+      }
 
       // Bind panel events directly once
       rightPanel.querySelector(`[data-sm-tab="basic"]`)?.addEventListener("click", () => this.showBasicView(expId));
@@ -359,6 +421,9 @@ class SimulationModeManager {
       rightPanel.querySelector(`[data-sm-action="back-basic"]`)?.addEventListener("click", () => this.showBasicView(expId));
       rightPanel.querySelector(`[data-sm-action="guided"]`)?.addEventListener("click", () => {
         this.onStartGuided?.(expId);
+      });
+      rightPanel.querySelector(`[data-sm-action="quiz"]`)?.addEventListener("click", () => {
+        window.openQuizForExperiment?.(expId);
       });
       rightPanel.querySelector(`[data-sm-action="fullscreen"]`)?.addEventListener("click", () => {
         this.toggleFullscreen();
@@ -383,6 +448,7 @@ class SimulationModeManager {
         summaryEl: rightPanel.querySelector(`#sm-basic-summary-${expId}`),
         fsBtnEl: rightPanel.querySelector(`[data-sm-action="fullscreen"]`),
         leftEl,
+        supportEl,
         restoreMovedNodes: () => {
           let pending = Array.from(originalPositions.entries());
           while (pending.length > 0) {
@@ -510,12 +576,13 @@ class SimulationModeManager {
   async enterSimulationMode(expId, { fromUserGesture = false } = {}) {
     if (!detectMobileDevice()) {
       this.isSimModeActive = false;
-      document.body.classList.remove("sim-mode-active", "sm-needs-landscape");
+      document.body.classList.remove("sim-mode-active", "sm-needs-landscape", "sm-portrait-fallback", "sm-portrait-blocked");
       return;
     }
 
     this.isSimModeActive = true;
     document.body.classList.add("sim-mode-active");
+    this._handleViewportResize();
 
     if (fromUserGesture) {
       // Request fullscreen on documentElement so overlay elements (Guided Tour, toasts) stay in Top Layer!
@@ -523,14 +590,12 @@ class SimulationModeManager {
         if (document.documentElement?.requestFullscreen && !document.fullscreenElement) {
           await document.documentElement.requestFullscreen();
         }
-      } catch {}
-      try {
-        if (screen?.orientation?.lock) {
-          await screen.orientation.lock("landscape");
-        }
-      } catch {}
+      } catch (error) {
+        console.info("Simulation Mode could not enter fullscreen; the landscape restriction remains active.", error);
+      }
     }
 
+    await this._requestLandscapeOrientation();
     this._handleViewportResize();
   }
 
@@ -539,7 +604,7 @@ class SimulationModeManager {
     const wasSimActive = this.isSimModeActive;
     this.isSimModeActive = false;
     this.isAdvancedOpen = false;
-    document.body.classList.remove("sim-mode-active", "sm-needs-landscape", "sm-portrait-fallback");
+    document.body.classList.remove("sim-mode-active", "sm-needs-landscape", "sm-portrait-fallback", "sm-portrait-blocked");
 
     if (prevExp) {
       const hook = this.lifecycles.get(prevExp);
@@ -552,13 +617,20 @@ class SimulationModeManager {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
       }
-    } catch {}
+    } catch (error) {
+      console.warn("Simulation Mode could not exit fullscreen cleanly.", error);
+    }
     try {
-      if (screen?.orientation?.lock) {
-        await screen.orientation.lock("portrait").catch(() => {});
-      }
-      screen?.orientation?.unlock?.();
-    } catch {}
+      window.screen?.orientation?.unlock?.();
+    } catch (error) {
+      console.warn("Simulation Mode could not release the orientation lock.", error);
+    }
+
+    if (!returnToDetails && prevExp) {
+      try {
+        this.lifecycles.get(prevExp)?.resume?.();
+      } catch {}
+    }
 
     if (returnToDetails && wasSimActive && detectMobileDevice() && prevExp && typeof this.onExitSimulation === "function") {
       this.onExitSimulation(prevExp);
@@ -569,22 +641,64 @@ class SimulationModeManager {
     if (document.fullscreenElement) {
       try {
         await document.exitFullscreen();
-      } catch {}
+      } catch (error) {
+        console.warn("Could not exit fullscreen.", error);
+      }
     } else {
       try {
         await document.documentElement?.requestFullscreen?.();
-      } catch {}
+        if (this.isSimModeActive) await this._requestLandscapeOrientation();
+      } catch (error) {
+        console.warn("Could not enter fullscreen.", error);
+      }
+    }
+  }
+
+  _isPortraitViewport() {
+    const portraitQuery = window.matchMedia?.("(orientation: portrait)");
+    return portraitQuery ? portraitQuery.matches : window.innerHeight > window.innerWidth;
+  }
+
+  _requestLandscapeOrientation() {
+    if (!this.isSimModeActive || !detectMobileDevice()) return Promise.resolve(false);
+    if (this.landscapeLockRequest) return this.landscapeLockRequest;
+
+    const orientation = window.screen?.orientation;
+    if (typeof orientation?.lock !== "function") return Promise.resolve(false);
+
+    let request;
+    try {
+      request = orientation.lock("landscape");
+    } catch (error) {
+      console.info("Landscape orientation lock is unavailable; the portrait restriction screen will remain active.", error);
+      return Promise.resolve(false);
+    }
+
+    this.landscapeLockRequest = Promise.resolve(request)
+      .then(() => true)
+      .catch((error) => {
+        console.info("Landscape orientation lock was denied; the portrait restriction screen will remain active.", error);
+        return false;
+      })
+      .finally(() => {
+        this.landscapeLockRequest = null;
+      });
+    return this.landscapeLockRequest;
+  }
+
+  _handleOrientationChange() {
+    this._handleViewportResize();
+    if (this.isSimModeActive && this._isPortraitViewport()) {
+      this._requestLandscapeOrientation();
     }
   }
 
   _handleViewportResize() {
     if (!this.isSimModeActive || !detectMobileDevice()) {
-      document.body.classList.remove("sm-needs-landscape", "sm-portrait-fallback");
+      document.body.classList.remove("sm-needs-landscape", "sm-portrait-fallback", "sm-portrait-blocked");
       return;
     }
-    const isPortrait = window.innerHeight > window.innerWidth;
-    document.body.classList.toggle("sm-portrait-fallback", isPortrait);
-    document.body.classList.toggle("sm-needs-landscape", isPortrait);
+    document.body.classList.toggle("sm-portrait-blocked", this._isPortraitViewport());
   }
 
   _handleFullscreenChange() {
@@ -601,7 +715,11 @@ class SimulationModeManager {
     if (!hook) return;
     try {
       if (document.hidden) hook.pause?.();
-      else hook.resume?.();
+      else if (this.activeSection && !this.activeSection.classList.contains("hidden") && !this.activeSection.hasAttribute("hidden")) {
+        hook.resume?.();
+      } else {
+        hook.pause?.();
+      }
     } catch {}
   }
 }

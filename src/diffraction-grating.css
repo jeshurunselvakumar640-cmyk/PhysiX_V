@@ -747,3 +747,375 @@ body.light-mode #exp-diffraction-section {
     font-size: 18.5px;
   }
 }
+
+.dg-kpi-card .dg-label-mobile {
+  display: none;
+}
+
+/* Diffraction Grating mobile Simulation Mode */
+@media (max-width: 768px) {
+  body.sim-mode-active #exp-diffraction-section:not(.hidden) {
+    width: 100% !important;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-lab-shell {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 14px;
+    gap: 10px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-lab-header {
+    display: none !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section > .sm-rotate-hint {
+    display: none !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-workspace.sm-stage,
+  body.sim-mode-active.sm-portrait-fallback #exp-diffraction-section .dg-workspace.sm-stage {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.1fr) minmax(170px, 0.95fr) !important;
+    grid-template-rows: auto !important;
+    grid-template-areas: "dg-visual dg-controls" !important;
+    align-items: start !important;
+    gap: 6px !important;
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim {
+    grid-area: dg-visual !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    padding: 7px !important;
+    overflow: hidden !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-panel-heading {
+    display: none !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-canvas-box,
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-screen-box {
+    width: 100%;
+    min-width: 0;
+    padding: 3px;
+    overflow: hidden !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-canvas-box canvas,
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-screen-box canvas {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-measure-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 6px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-measure-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-measure-item span {
+    font-size: 9px;
+    line-height: 1.2;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-left-sim .dg-measure-item strong {
+    min-width: 0;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-right-panel {
+    grid-area: dg-controls !important;
+    width: 100%;
+    min-width: 0;
+    height: min(72dvh, 620px) !important;
+    max-height: min(72dvh, 620px) !important;
+    min-height: 0 !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-right-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-mini-guide {
+    display: none !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-panel-topbar {
+    gap: 2px !important;
+    padding-right: 3px !important;
+    padding-left: 3px !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-tab-btn {
+    padding-right: 4px !important;
+    padding-left: 4px !important;
+    font-size: 10px !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 6px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group[data-adv-cat="visual-fit"] .sm-adv-group-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-body > .dg-field-group,
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content > .dg-field-group {
+    min-width: 0;
+    padding: 7px;
+    gap: 6px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-body .dg-field-header,
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content .dg-field-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-body .dg-sec-tag,
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content .dg-sec-tag {
+    font-size: 9px;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-body .dg-val-badge,
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content .dg-val-badge {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: 3px;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-body .dg-input-row,
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content .dg-input-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-body .dg-slider,
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content .dg-slider {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-body .dg-num-input,
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content .dg-num-input {
+    width: 58px;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content .dg-order-pills-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-adv-group-content .dg-order-select-btn {
+    min-width: 0;
+    min-height: 28px;
+    padding: 0 2px;
+    font-size: 10px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px !important;
+    padding: 6px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-actions > button {
+    min-width: 0;
+    min-height: 36px !important;
+    padding: 4px !important;
+    font-size: 10px !important;
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-actions > .dg-action-strip {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    min-width: 0;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-basic-actions .dg-action-strip > button {
+    min-width: 0;
+    min-height: 36px;
+    padding: 4px;
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-stage ~ .dg-results-grid {
+    display: grid !important;
+    grid-area: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-stage ~ #dg-allowed-orders-panel,
+  body.sim-mode-active #exp-diffraction-section .sm-stage ~ #dg-theory-panel {
+    display: none !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-stage ~ #dg-graphs-panel,
+  body.sim-mode-active #exp-diffraction-section .sm-stage ~ #dg-observations-panel,
+  body.sim-mode-active #exp-diffraction-section .sm-stage ~ #dg-challenges-panel {
+    display: flex !important;
+    min-width: 0;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .sm-stage ~ .dg-two-col {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-kpi-card {
+    min-width: 0;
+    padding: 8px;
+    gap: 3px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-kpi-card span {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-label-desktop {
+    display: none;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-label-mobile {
+    display: inline;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-kpi-card strong {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-kpi-card small {
+    display: none;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-graphs-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-graph-card {
+    min-width: 0;
+    padding: 5px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-graph-card canvas {
+    width: 100% !important;
+    max-width: 100%;
+    height: auto !important;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-calc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-panel,
+  body.sim-mode-active #exp-diffraction-section .dg-calc-field,
+  body.sim-mode-active #exp-diffraction-section .dg-result-box {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-action-strip {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-action-strip > button {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  body.sim-mode-active #exp-diffraction-section #dg-mystery-guess-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-challenges-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  body.sim-mode-active #exp-diffraction-section .dg-lab-shell > #dg-allowed-orders-panel,
+  body.sim-mode-active #exp-diffraction-section .dg-lab-shell > #dg-theory-panel {
+    display: none !important;
+  }
+}
+
+@media (max-width: 380px) {
+  body.sim-mode-active #exp-diffraction-section .dg-workspace.sm-stage,
+  body.sim-mode-active.sm-portrait-fallback #exp-diffraction-section .dg-workspace.sm-stage {
+    grid-template-columns: minmax(0, 1fr) minmax(148px, 1fr) !important;
+  }
+}

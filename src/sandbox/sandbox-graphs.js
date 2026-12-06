@@ -15,25 +15,40 @@ export class SandboxGraphs {
     this.maxPoints = 150;
     this.history = [];
     this.selectedObjectId = null;
+    this.resizeObserver = null;
+    this.handleWindowResize = () => this.resize();
 
     this.resize();
-    window.addEventListener("resize", () => this.resize(), { passive: true });
+    window.addEventListener("resize", this.handleWindowResize, { passive: true });
+    const container = this.canvas?.parentElement;
+    if (container && typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(container);
+    }
   }
 
   resize() {
     if (!this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
+    if (rect.width <= 0) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.width = Math.max(260, rect.width);
     this.height = Math.max(160, rect.height || 180);
 
-    this.canvas.width = this.width * dpr;
-    this.canvas.height = this.height * dpr;
+    const pixelWidth = Math.round(this.width * dpr);
+    const pixelHeight = Math.round(this.height * dpr);
+    if (this.canvas.width !== pixelWidth) this.canvas.width = pixelWidth;
+    if (this.canvas.height !== pixelHeight) this.canvas.height = pixelHeight;
 
     if (this.ctx) {
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     this.render();
+  }
+
+  destroy() {
+    this.resizeObserver?.disconnect();
+    window.removeEventListener("resize", this.handleWindowResize);
   }
 
   setMode(mode) {

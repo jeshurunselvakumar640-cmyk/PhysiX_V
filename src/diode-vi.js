@@ -142,6 +142,7 @@ export function createDiodeExperiment(callbacks = {}) {
 
   // Animation frame id for meter needle damping
   let animFrameId = null;
+  let chassisResizeObserver = null;
 
   // --------------------------------------------------------------------------
   // TERMINAL COORDINATES & SOCKET SPECIFICATIONS
@@ -783,10 +784,16 @@ export function createDiodeExperiment(callbacks = {}) {
   function renderWiresSvg() {
     const svg = document.getElementById("diode-wire-canvas");
     if (!svg) return;
-    const chassis = document.querySelector(".diode-chassis-card");
+    const chassis = svg.closest(".diode-chassis-card");
     if (!chassis) return;
 
-    // Use SVG overlay element's client bounding rect for exact 1:1 pixel coordinates
+    const chassisWidth = chassis.clientWidth;
+    const chassisHeight = chassis.clientHeight;
+    if (chassisWidth === 0 || chassisHeight === 0) return;
+
+    svg.style.width = `${chassisWidth}px`;
+    svg.style.height = `${chassisHeight}px`;
+
     const svgRect = svg.getBoundingClientRect();
     if (svgRect.width === 0 || svgRect.height === 0) return;
 
@@ -795,8 +802,8 @@ export function createDiodeExperiment(callbacks = {}) {
     svg.innerHTML = "";
 
     state.wires.forEach(wire => {
-      const fromEl = document.querySelector(`[data-terminal="${wire.from}"]`);
-      const toEl = document.querySelector(`[data-terminal="${wire.to}"]`);
+      const fromEl = chassis.querySelector(`[data-terminal="${wire.from}"]`);
+      const toEl = chassis.querySelector(`[data-terminal="${wire.to}"]`);
       if (!fromEl || !toEl) return;
 
       const fromHole = fromEl.querySelector(".terminal-hole") || fromEl;
@@ -2045,12 +2052,14 @@ export function createDiodeExperiment(callbacks = {}) {
     document.getElementById("diode-btn-reset-exp")?.addEventListener("click", resetExperiment);
     document.getElementById("diode-btn-export-pdf")?.addEventListener("click", exportLabReportPdf);
 
-    // Window Resize -> Re-render wires and redraw canvases
-    window.addEventListener("resize", () => {
+    // Viewport and chassis changes can move terminals relative to the SVG overlay.
+    const redrawResponsiveElements = () => {
       renderWiresSvg();
       drawForwardGraph();
       drawReverseGraph();
-    });
+    };
+    window.addEventListener("resize", redrawResponsiveElements, { passive: true });
+    window.addEventListener("orientationchange", redrawResponsiveElements, { passive: true });
   }
 
   // --------------------------------------------------------------------------
@@ -2059,6 +2068,11 @@ export function createDiodeExperiment(callbacks = {}) {
   return {
     init() {
       bindDomEvents();
+      const chassis = document.querySelector("#exp-diode-section .diode-chassis-card");
+      if (chassis && typeof ResizeObserver !== "undefined") {
+        chassisResizeObserver = new ResizeObserver(renderWiresSvg);
+        chassisResizeObserver.observe(chassis);
+      }
       setBiasMode("forward");
       renderChallengesDom();
       renderObservationTable();

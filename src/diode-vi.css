@@ -244,6 +244,7 @@
 
 /* Analog Needle Canvas */
 .meter-canvas {
+  display: block;
   position: absolute;
   top: 0;
   left: 0;
@@ -640,6 +641,7 @@
    8. INTERACTIVE SVG WIRING OVERLAY
    -------------------------------------------------------------------------- */
 .diode-wires-overlay {
+  display: block;
   position: absolute;
   top: 0;
   left: 0;
@@ -1590,5 +1592,35 @@ body.light-mode #exp-diode-section .diode-obs-table td,
 body.light-mode #exp-diode-section .diode-obs-table tbody tr:hover,
 [data-theme="light"] #exp-diode-section .diode-obs-table tbody tr:hover {
   background: #f0f9ff !important;
+}
+
+@media (pointer: coarse) {
+  #exp-diode-section > #sm-right-panel-diode {
+    display: none !important;
+  }
+
+  body:has(#exp-diode-section:not(.hidden)) #btn-ai-fab {
+    display: none !important;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  #exp-diode-section .diode-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #exp-diode-section .diode-chassis-card {
+    min-width: 0;
+  }
+
+  #exp-diode-section .diode-meters-row {
+    grid-template-columns: minmax(0, 1fr) clamp(64px, 12vw, 100px) minmax(0, 1fr);
+    gap: clamp(4px, 1vw, 12px);
+  }
+
+  #exp-diode-section .diode-lower-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.35fr) minmax(0, 1.1fr);
+    gap: clamp(4px, 1vw, 12px);
+  }
 }
 

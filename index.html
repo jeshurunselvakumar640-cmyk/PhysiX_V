@@ -3470,6 +3470,11 @@
                   <span class="btn-dish"></span>
                   <span class="btn-label">1×</span>
                 </button>
+                <button type="button" class="shc-concave-btn shc-btn-speed sandbox-speed-btn sandbox-speed-mobile-only" data-speed="1.5">
+                  <span class="btn-recess"></span>
+                  <span class="btn-dish"></span>
+                  <span class="btn-label">1.5×</span>
+                </button>
                 <button type="button" class="shc-concave-btn shc-btn-speed sandbox-speed-btn" data-speed="2.0">
                   <span class="btn-recess"></span>
                   <span class="btn-dish"></span>
@@ -3546,7 +3551,7 @@
                 <!-- Dynamic Object Fader Sliders Form -->
                 <div id="inspector-dynamic-props" class="shc-faders-stack">
                   <!-- Mass (m) Slider -->
-                  <div class="shc-slider-line">
+                  <div id="sandbox-mass-control" class="shc-slider-line">
                     <div class="shc-slider-label-col">
                       <label for="prop-mass">MASS (m)</label>
                       <span id="val-prop-mass" class="shc-num-val">2.0 kg</span>
@@ -3560,7 +3565,7 @@
                   </div>
 
                   <!-- Friction Coeff (μ) Slider -->
-                  <div class="shc-slider-line">
+                  <div id="sandbox-friction-control" class="shc-slider-line">
                     <div class="shc-slider-label-col">
                       <label for="prop-friction">FRICTION COEFF (μ)</label>
                       <span id="val-prop-friction" class="shc-num-val">0.20</span>
@@ -3574,7 +3579,7 @@
                   </div>
 
                   <!-- Restitution (e) Slider -->
-                  <div class="shc-slider-line">
+                  <div id="sandbox-restitution-control" class="shc-slider-line">
                     <div class="shc-slider-label-col">
                       <label for="prop-restitution">RESTITUTION (e)</label>
                       <span id="val-prop-restitution" class="shc-num-val">0.75</span>
@@ -3588,7 +3593,7 @@
                   </div>
 
                   <!-- Size Slider -->
-                  <div class="shc-slider-line">
+                  <div id="sandbox-size-control" class="shc-slider-line">
                     <div class="shc-slider-label-col">
                       <label for="prop-size">SIZE</label>
                       <span id="val-prop-size" class="shc-num-val">1.2 m</span>
@@ -3602,7 +3607,7 @@
                   </div>
 
                   <!-- Initial Velocity Compact Drawer -->
-                  <div class="shc-init-vel-row">
+                  <div id="sandbox-initial-velocity-controls" class="shc-init-vel-row">
                     <div class="shc-vel-input-wrap">
                       <label for="prop-vx">Init Vx (m/s):</label>
                       <input type="number" id="prop-vx" step="0.5" value="0" class="sandbox-num-input shc-vel-num" />
@@ -3614,7 +3619,7 @@
                   </div>
 
                   <!-- Object Color Picker -->
-                  <div class="shc-slider-line">
+                  <div id="sandbox-color-control" class="shc-slider-line">
                     <div class="shc-slider-label-col">
                       <label for="prop-color">OBJECT COLOR</label>
                       <span id="val-prop-color" class="shc-num-val">#00f0ff</span>
@@ -4617,7 +4622,7 @@
           <small>d = 1 / (lines/m)</small>
         </div>
         <div class="dg-kpi-card">
-          <span>Selected Order (m)</span>
+          <span><span class="dg-label-desktop">Selected Order (m)</span><span class="dg-label-mobile">Selected Diffraction Order (m)</span></span>
           <strong id="dg-kpi-order">+1</strong>
           <small>Discrete principal order</small>
         </div>
@@ -4627,17 +4632,17 @@
           <small>Signed wrt grating normal</small>
         </div>
         <div class="dg-kpi-card">
-          <span>sin(&theta;<sub>m</sub>) Value</span>
+          <span><span class="dg-label-desktop">sin(&theta;<sub>m</sub>) Value</span><span class="dg-label-mobile">sin(θₘ)</span></span>
           <strong id="dg-kpi-sin">0.3192</strong>
           <small>Propagating if |sin&theta;<sub>m</sub>| &le; 1</small>
         </div>
         <div class="dg-kpi-card is-primary">
-          <span>Screen Position (y<sub>m</sub>)</span>
+          <span><span class="dg-label-desktop">Screen Position (y<sub>m</sub>)</span><span class="dg-label-mobile">Fringe Position (yₘ)</span></span>
           <strong id="dg-fringe-val">+33.68 cm</strong>
           <small>y<sub>m</sub> = L tan(&theta;<sub>m</sub>)</small>
         </div>
         <div class="dg-kpi-card">
-          <span>Max Allowed Orders</span>
+          <span><span class="dg-label-desktop">Max Allowed Orders</span><span class="dg-label-mobile">Maximum Diffraction Orders</span></span>
           <strong id="dg-max-order-val">-3 to +3</strong>
           <small id="dg-hud-limits">7 total principal maxima</small>
         </div>
@@ -4657,14 +4662,14 @@
           <small>0&deg; order at &theta;<sub>0</sub> = &alpha;</small>
         </div>
         <div class="dg-kpi-card">
-          <span>Order Validity</span>
+          <span><span class="dg-label-desktop">Order Validity</span><span class="dg-label-mobile">Validity</span></span>
           <strong id="dg-kpi-status">Order Valid</strong>
           <small>Laser coherent &amp; physical</small>
         </div>
       </section>
 
       <!-- PHYSICALLY ALLOWED DIFFRACTION ORDERS TABLE -->
-      <section class="dg-panel">
+      <section id="dg-allowed-orders-panel" class="dg-panel">
         <div class="dg-panel-heading">
           <h2>Physically Allowed Diffraction Orders (|sin&theta;<sub>m</sub>| &le; 1)</h2>
           <span class="dg-pill" id="dg-orders-summary-pill">Symmetric about m = 0</span>
@@ -4688,7 +4693,7 @@
       </section>
 
       <!-- THREE SCIENTIFIC GRAPHS -->
-      <section class="dg-panel">
+      <section id="dg-graphs-panel" class="dg-panel">
         <div class="dg-panel-heading">
           <h2>Quantitative Wave Optics Graphs</h2>
           <span class="dg-pill">Finite-N Multi-Slit &amp; Grating Equation Analysis</span>
@@ -4775,7 +4780,7 @@
       </section>
 
       <!-- OBSERVATION LOGBOOK -->
-      <section class="dg-panel">
+      <section id="dg-observations-panel" class="dg-panel">
         <div class="dg-panel-heading">
           <h2>Experimental Observation Logbook</h2>
           <div class="dg-action-strip">
@@ -4815,7 +4820,7 @@
       </section>
 
       <!-- SPECTROSCOPY MASTERY CHALLENGES -->
-      <section class="dg-panel">
+      <section id="dg-challenges-panel" class="dg-panel">
         <div class="dg-panel-heading">
           <h2>Wave Optics Mastery Challenges</h2>
           <span class="dg-pill">XP &amp; Lab Verification</span>
@@ -4824,7 +4829,7 @@
       </section>
 
       <!-- EDUCATIONAL THEORY, PROCEDURE & ERROR ANALYSIS -->
-      <section class="dg-panel">
+      <section id="dg-theory-panel" class="dg-panel">
         <div class="dg-panel-heading">
           <h2>Theory, Experimental Procedure &amp; Error Analysis</h2>
           <span class="dg-pill">Undergraduate Wave Optics Reference</span>
@@ -6549,11 +6554,11 @@
               <label style="font-size:11.5px;flex:1;" for="udm-input-freq">Frequency (kHz)</label>
               <input type="number" id="udm-input-freq" min="20" max="100" step="1" value="40" />
             </div>
-            <div class="udm-input-row">
+            <div class="udm-input-row" id="udm-ctrl-min-range">
               <label style="font-size:11.5px;flex:1;" for="udm-input-min-range">Min Range (cm)</label>
               <input type="number" id="udm-input-min-range" min="1" max="100" step="1" value="2" />
             </div>
-            <div class="udm-input-row">
+            <div class="udm-input-row" id="udm-ctrl-max-range">
               <label style="font-size:11.5px;flex:1;" for="udm-input-max-range">Max Range (cm)</label>
               <input type="number" id="udm-input-max-range" min="50" max="600" step="10" value="400" />
             </div>
@@ -7874,7 +7879,7 @@
               <input type="number" id="pc-wl-input" class="pc-num-input" min="400" max="700" step="1" value="525" aria-label="Custom LED wavelength nm" />
               <span class="pc-helper-note">nm</span>
             </div>
-            <div class="pc-presets-bar">
+            <div class="pc-presets-bar pc-led-choice-presets">
               <button type="button" class="pc-led-preset-btn" data-wl="405">Violet 405</button>
               <button type="button" class="pc-led-preset-btn" data-wl="450">Blue 450</button>
               <button type="button" class="pc-led-preset-btn active" data-wl="525">Green 525</button>
@@ -13132,7 +13137,7 @@
   <!-- Toast Notification Container -->
   <div id="toast" class="toast hidden" role="alert" aria-live="polite">
     <span id="toast-message"></span>
-    <button id="toast-close" class="toast-close" aria-label="Dismiss notification">&times;</button>
+    <button type="button" id="toast-close" class="toast-close" aria-label="Dismiss notification">&times;</button>
   </div>
 
   <!-- Module Script Entry -->

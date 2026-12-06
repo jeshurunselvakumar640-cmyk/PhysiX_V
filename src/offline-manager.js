@@ -4,6 +4,7 @@
  */
 
 import { setNetworkStatusOverride as setNetworkStatusOverrideUDS } from "./user-data-service.js";
+import { showToast } from "./toast.js";
 
 let isOnline = navigator.onLine;
 let networkQuality = "unknown"; // "online" | "offline" | "slow" | "unknown"
@@ -255,20 +256,6 @@ async function cacheCurrentPageAssets() {
     console.log("[PWA] Proactively cached page assets for offline use:", urls.size);
   } catch (err) {
     console.warn("[PWA] Asset caching warning:", err);
-  }
-}
-
-/**
- * Show a toast notification (uses existing showToast if available)
- */
-function showToast(message) {
-  const toastEl = document.getElementById("toast");
-  if (toastEl) {
-    toastEl.textContent = message;
-    toastEl.classList.remove("hidden");
-    setTimeout(() => toastEl.classList.add("hidden"), 4000);
-  } else {
-    console.log("[Toast]", message);
   }
 }
 
