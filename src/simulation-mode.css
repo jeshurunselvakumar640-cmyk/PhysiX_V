@@ -1850,6 +1850,163 @@ body.sim-mode-active #exp-newtons-rings-section .nr-mobile-obs-icon span {
   display: none;
 }
 
+/* Projectile Motion: keep the complete simulation and its controls side by side on mobile. */
+@media (max-width: 768px) {
+  body.sim-mode-active #exp-projectile-section:not(.hidden) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas:
+      "mode"
+      "hint"
+      "workspace"
+      "outputs"
+      "workstation"
+      "notes" !important;
+    align-content: start;
+    gap: 10px !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section > #mode-toggle-bar {
+    grid-area: mode;
+  }
+
+  body.sim-mode-active #exp-projectile-section > .sm-rotate-hint {
+    grid-area: hint;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-stage {
+    grid-area: workspace;
+    grid-template-areas: "projectile-simulation projectile-controls" !important;
+    grid-template-rows: auto !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-stage,
+  body.sim-mode-active.sm-portrait-fallback #exp-projectile-section .sm-stage {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.1fr) minmax(164px, 0.95fr) !important;
+    align-items: start !important;
+    gap: 6px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-left-sim {
+    grid-area: projectile-simulation !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+  }
+
+  body.sim-mode-active #exp-projectile-section #simulation {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 5 / 3;
+    overflow: hidden !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section #simulation canvas {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    object-fit: contain;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-right-panel {
+    grid-area: projectile-controls !important;
+    width: 100%;
+    min-width: 0;
+    height: min(72dvh, 600px) !important;
+    max-height: min(72dvh, 600px) !important;
+    min-height: 0 !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-right-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-basic-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px !important;
+    padding: 7px;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-basic-actions > button {
+    min-width: 0;
+    min-height: 40px !important;
+    padding: 4px !important;
+    white-space: normal;
+    line-height: 1.15;
+    font-size: 10px !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-panel-topbar {
+    gap: 2px !important;
+    padding-right: 3px !important;
+    padding-left: 3px !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-mini-guide {
+    display: none !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-tab-btn {
+    padding-right: 4px !important;
+    padding-left: 4px !important;
+    font-size: 10px !important;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-basic-body .control-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-basic-body .control-name,
+  body.sim-mode-active #exp-projectile-section .sm-adv-body .control-name,
+  body.sim-mode-active #exp-projectile-section .sm-adv-body .toggle-text {
+    font-size: 11px !important;
+    line-height: 1.25;
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-basic-body .height-presets,
+  body.sim-mode-active #exp-projectile-section .sm-adv-body .planetary-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body.sim-mode-active #exp-projectile-section .sm-stage ~ * {
+    display: block !important;
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  body.sim-mode-active #exp-projectile-section > .results-container {
+    grid-area: outputs;
+  }
+
+  body.sim-mode-active #exp-projectile-section > .lab-workstation-container {
+    grid-area: workstation;
+  }
+
+  body.sim-mode-active #exp-projectile-section > .edu-notes-section {
+    grid-area: notes;
+  }
+}
+
 body.sim-mode-active #exp-newtons-rings-section .nr-table-wrap {
   max-width: 100%;
   overflow-x: auto;

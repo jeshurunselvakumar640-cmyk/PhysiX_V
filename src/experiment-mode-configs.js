@@ -15,36 +15,24 @@ export function registerAllSimulationModeConfigs(simulationModeManager) {
     resetSelector: "#reset",
     getStatus: () => ({ text: "Kinematics Ready", active: true }),
     basicControlSelectors: [
-      "aside.controls-card .control-group:nth-of-type(1)", // Initial Velocity
-      "aside.controls-card .control-group:nth-of-type(2)", // Launch Angle
-      "aside.controls-card .control-group:nth-of-type(3)"  // Initial Height
+      "aside.controls-card > .control-group:nth-of-type(2)",
+      "aside.controls-card > .control-group:nth-of-type(3)",
+      "aside.controls-card > .control-group:nth-of-type(4)"
     ],
-    basicActionSelectors: ["#launch", "#reset"],
-    summaryItems: [
-      { label: "Max Height", selector: "#res-max-height" },
-      { label: "Flight Time", selector: "#res-flight-time" },
-      { label: "Range", selector: "#res-range" },
-      { label: "Impact Vel", selector: "#res-impact-vel" }
-    ],
+    basicActionSelectors: ["#launch", "#record-observation", "#reset", "#clear-trails"],
+    summaryItems: [],
     advancedCategories: [
       {
         id: "env",
-        title: "Environmental Conditions (Gravity)",
-        description: "Select Earth, Moon, Mars, or Jupiter gravitational acceleration.",
+        title: "Planetary Gravity",
         defaultOpen: true,
-        selectors: ["aside.controls-card .control-group:nth-of-type(4)"]
+        selectors: [".projectile-advanced-content > .control-group"]
       },
       {
         id: "viz",
-        title: "Display & Visualization Overlays",
-        description: "Toggle velocity vectors, ghost traces, and target markers.",
+        title: "Visualization Options",
         defaultOpen: true,
-        selectors: ["aside.controls-card .toggles-group", "#btn-randomize-target"]
-      },
-      {
-        id: "meas",
-        title: "Measurement & Trail Management",
-        selectors: ["#clear-trails", "#btn-record-obs-table"]
+        selectors: [".projectile-advanced-content .toggles-group", "#target-banner"]
       }
     ]
   });

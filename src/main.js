@@ -179,7 +179,6 @@ export function setAuthoritativeUserXp(uid, xp, persistToStorage = true) {
 const {
   Engine,
   Render,
-  Runner,
   Bodies,
   Composite,
   Body,
@@ -263,6 +262,69 @@ const render = Render.create({
     background: "transparent",
     showVelocity: false
   }
+});
+
+let projectileRenderActive = false;
+let projectilePausedAt = null;
+let staticRenderFrameId = 0;
+let gridBackgroundCanvas = null;
+let gridBackgroundTheme = null;
+
+function canRenderProjectile() {
+  return activeExperimentId === "projectile" &&
+    !document.hidden &&
+    !document.getElementById("exp-projectile-section")?.classList.contains("hidden");
+}
+
+function stopProjectileRenderLoop() {
+  if (projectileRenderActive) {
+    Render.stop(render);
+    projectileRenderActive = false;
+  }
+}
+
+function renderProjectileOnce() {
+  if (!canRenderProjectile() || projectileRenderActive || simState.isRunning) return;
+  Render.world(render);
+}
+
+function queueProjectileRender() {
+  if (!canRenderProjectile() || projectileRenderActive || simState.isRunning || staticRenderFrameId) return;
+  staticRenderFrameId = requestAnimationFrame(() => {
+    staticRenderFrameId = 0;
+    renderProjectileOnce();
+  });
+}
+
+function startProjectileRenderLoop() {
+  if (!canRenderProjectile() || projectileRenderActive) return;
+  if (staticRenderFrameId) {
+    cancelAnimationFrame(staticRenderFrameId);
+    staticRenderFrameId = 0;
+  }
+  projectileRenderActive = true;
+  Render.run(render);
+}
+
+function pauseProjectileRenderLoop() {
+  if (simState.isRunning && projectilePausedAt === null) {
+    projectilePausedAt = performance.now();
+  }
+  stopProjectileRenderLoop();
+}
+
+function resumeProjectileRenderLoop() {
+  if (!canRenderProjectile()) return;
+  if (projectilePausedAt !== null) {
+    launchTimestamp += performance.now() - projectilePausedAt;
+    projectilePausedAt = null;
+  }
+  if (simState.isRunning) startProjectileRenderLoop();
+  else queueProjectileRender();
+}
+
+Events.on(render, "beforeRender", () => {
+  Engine.update(engine, 1000 / 60);
 });
 
 // Create Ground
@@ -631,6 +693,7 @@ function updateLauncher(angleDeg, heightMeters) {
   // Position base and wheel under pivot
   Body.setPosition(launcherBase, { x: ORIGIN_X - 10, y: pivotY + 14 });
   Body.setPosition(launcherWheel, { x: ORIGIN_X, y: pivotY + 10 });
+  queueProjectileRender();
 }
 
 // ==========================================
@@ -739,6 +802,7 @@ function launchProjectile() {
   simState.isRunning = true;
   simState.flightTime = 0;
   launchTimestamp = performance.now();
+  startProjectileRenderLoop();
 
   // Track telemetry and check launch achievements
   recordLaunchTelemetry(v0, angleDeg, h0, g);
@@ -768,6 +832,8 @@ function resetSimulation() {
   simState.isRunning = false;
   simState.flightTime = 0;
   simState.currentTrail = [];
+  projectilePausedAt = null;
+  stopProjectileRenderLoop();
 
   const h0 = Number(heightSlider.value);
   hudTime.textContent = "0.00 s";
@@ -776,6 +842,7 @@ function resetSimulation() {
   hudSpeed.textContent = "0.00 m/s";
 
   calculateTheoreticalResults();
+  queueProjectileRender();
 }
 
 // ==========================================
@@ -948,7 +1015,7 @@ Events.on(render, "afterRender", () => {
   ctx.save();
 
   // 1. DRAW METRIC COORDINATE GRID (includes landscape background)
-  drawCoordinateGrid(ctx);
+  drawCachedCoordinateGrid(ctx);
 
   // 2. DRAW TARGET (if enabled)
   if (simState.targetMode) {
@@ -978,6 +1045,28 @@ Events.on(render, "afterRender", () => {
 
   ctx.restore();
 });
+
+Events.on(render, "afterRender", () => {
+  if (projectileRenderActive && !simState.isRunning) stopProjectileRenderLoop();
+});
+
+function drawCachedCoordinateGrid(ctx) {
+  const isLight =
+    document.documentElement.getAttribute("data-theme") === "light" ||
+    document.body.classList.contains("light-mode");
+  if (!gridBackgroundCanvas) {
+    gridBackgroundCanvas = document.createElement("canvas");
+    gridBackgroundCanvas.width = CANVAS_WIDTH;
+    gridBackgroundCanvas.height = CANVAS_HEIGHT;
+  }
+  if (gridBackgroundTheme !== isLight) {
+    const backgroundContext = gridBackgroundCanvas.getContext("2d");
+    if (!backgroundContext) return;
+    drawCoordinateGrid(backgroundContext);
+    gridBackgroundTheme = isLight;
+  }
+  ctx.drawImage(gridBackgroundCanvas, 0, 0);
+}
 
 function roundRectPolyfill(ctx, x, y, width, height, radius) {
   if (typeof ctx.roundRect === "function") {
@@ -5494,10 +5583,12 @@ planetBtns.forEach(btn => {
 // Display Toggles
 toggleVectors.addEventListener("change", (e) => {
   simState.showVectors = e.target.checked;
+  queueProjectileRender();
 });
 
 toggleGhosts.addEventListener("change", (e) => {
   simState.showGhosts = e.target.checked;
+  queueProjectileRender();
 });
 
 toggleTarget.addEventListener("change", (e) => {
@@ -5505,6 +5596,7 @@ toggleTarget.addEventListener("change", (e) => {
     toggleTarget.checked = false;
     simState.targetMode = false;
     targetBanner.classList.add("hidden");
+    queueProjectileRender();
     openLoginModal("Target Landing Challenge requires account sign-in. Sign in to test your artillery precision and score points!");
     return;
   }
@@ -5515,6 +5607,7 @@ toggleTarget.addEventListener("change", (e) => {
   } else {
     targetBanner.classList.add("hidden");
   }
+  queueProjectileRender();
 });
 
 const btnRandomizeTarget = document.getElementById("btn-randomize-target");
@@ -5524,6 +5617,7 @@ btnRandomizeTarget?.addEventListener("click", () => {
     return;
   }
   spawnNewTarget(true);
+  queueProjectileRender();
 });
 
 // Simulation Action Buttons
@@ -5536,6 +5630,7 @@ document.getElementById("btn-export-proj-pdf")?.addEventListener("click", export
 clearTrailsButton.addEventListener("click", () => {
   simState.ghostTrails = [];
   simState.currentTrail = [];
+  queueProjectileRender();
   showToast("Trajectory comparison trails cleared");
 });
 
@@ -6478,6 +6573,8 @@ function switchExperiment(expId, updateUrl = true) {
   else if (expId === "optical-fibre") normalizedId = "optical";
   else if (expId === "physics-sandbox") normalizedId = "sandbox";
 
+  if (activeExperimentId !== normalizedId) pauseProjectileRenderLoop();
+
   // Ensure standalone / landing page wrappers don't suppress the simulator
   document.body.classList.add("physix-loaded");
   document.body.classList.remove("on-homepage");
@@ -6945,6 +7042,7 @@ function switchExperiment(expId, updateUrl = true) {
     // Automatic first-time interactive guided onboarding tour
     tutorialManager.maybeTriggerFirstTimeTutorial(normalizedId);
   renderMathInDOM(document.body); // Update math on experiment switch
+  resumeProjectileRenderLoop();
 }
 window.switchExperiment = switchExperiment;
 
@@ -8593,9 +8691,7 @@ function updateAuthStateRestrictions() {
   updateLauncher(DEFAULT_ANGLE, DEFAULT_HEIGHT);
   calculateTheoreticalResults();
 
-const runner = Runner.create();
-Runner.run(runner, engine);
-Render.run(render);
+resumeProjectileRenderLoop();
 
 // ==========================================
 // MOBILE NORMAL MODE / SIMULATION MODE SWITCHING
@@ -8952,14 +9048,14 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     animationPaused = true;
     cancelAllRaf();
-    // Pause Matter.js runner if available
-    if (window.Matter && window.Runner) {
-      try {
-        // Matter.js runners are paused globally via engine.enabled
-      } catch {}
+    if (staticRenderFrameId) {
+      cancelAnimationFrame(staticRenderFrameId);
+      staticRenderFrameId = 0;
     }
+    pauseProjectileRenderLoop();
   } else {
     animationPaused = false;
+    resumeProjectileRenderLoop();
   }
 });
 
@@ -8974,6 +9070,7 @@ window.switchExperiment = function(expId, updateUrl = true) {
 const _origExitSim = simulationModeManager.exitSimulationMode.bind(simulationModeManager);
 simulationModeManager.exitSimulationMode = function(opts = {}) {
   cancelAllRaf();
+  pauseProjectileRenderLoop();
   return _origExitSim(opts);
 };
 
